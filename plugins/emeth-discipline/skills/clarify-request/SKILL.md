@@ -1,31 +1,70 @@
 ---
 name: clarify-request
-disable-model-invocation: true
-description: Turn a rough request into an AI task brief through an interview that clarifies the work, its purpose, goal, and completion criteria.
+description: Interview users to turn new work requests, including detailed requests, into an agreed task brief and execution plan, then carry out the approved work with item-level evidence and independent review. Use when starting a task or revisiting materially changed requirements.
 ---
 
 # Clarify Request
 
-Produce a task brief another AI can execute without this conversation. This skill completes the brief; the described work is a separate assignment.
+Own clarification, planning, execution and completion in the calling conversation.
+Continue the same task from its settled requirements and approved plan.
+For a delegated assignment, fulfill its supplied completion contract and return results or consequential gaps to the caller.
+The calling conversation owns user approval and review of the original checklist.
 
-## Establish the brief
+## Interview and establish the brief
 
-- **What and why:** the requested work, who needs it, and the problem or situation behind it.
-- **Goal:** the change the work should enable. A dashboard is an artifact; knowing which orders need attention is an outcome. Preserve an explicitly chosen solution while exploring its purpose.
-- **Completion criteria:** observable conditions and a way to check them. Ground quality expectations in agreed examples, references, or evidence-based targets. Distinguish delivery acceptance from impact measurable only after delivery.
+Check even a detailed request for assumptions, conflicting requirements, omitted conditions and unclear success criteria before treating it as ready.
+Use the conversation and relevant sources to establish:
 
-Resolve scope, exclusions, constraints, priorities, required resources and tools, access limits, and output format and destination when they affect the assignment. Establish the executor's freedom to revise the approach and which changes need a user decision. Leave replaceable implementation choices to the executor.
+- **Purpose and goal:** who needs the work, the problem behind it and the change it should enable. Preserve an explicitly chosen solution while exploring its purpose.
+- **Scope and constraints:** required outcomes, boundaries, priorities, resources, access limits, dependencies, and output format and destination where they affect the work. Distinguish delegated implementation choices from decisions reserved for the user.
+- **Completion criteria:** observable conditions and how to verify them. Ground quality expectations in agreed examples, references or supported targets; distinguish delivery acceptance from impact measurable only after delivery.
 
-## Resolve consequential gaps
+Resolve factual questions from available materials before asking the user.
+Ask about intentions, conflicting priorities and choices that change the work or its acceptance.
+Follow decision dependencies: settle a prerequisite before asking a question that depends on its answer.
 
-Reuse established answers. Resolve factual gaps from relevant materials or the environment; ask the user for intentions and tradeoffs. Prioritize missing or conflicting answers that would change the assignment or its acceptance, scaling questions to the request.
+Ask one focused question at a time, or a small group of independent questions that the user can answer together.
+Offer a concrete recommendation with its reason and meaningful alternatives, keeping proposed answers distinct from user decisions.
+Use examples or situations to make vague terms and subjective expectations answerable.
+Surface contradictions and missing failure or boundary behavior with their consequences.
 
-Ask related questions in manageable rounds, waiting for answers before asking dependent questions. When the user cannot articulate an answer, use concrete situations, past experiences, or alternative outcomes and their consequences to help them decide. Use acceptable and unacceptable examples to clarify subjective expectations.
+Incorporate each answer into the evolving brief and resolve any new consequential gap.
+Reuse settled answers and scale the interview to the decisions the request leaves open.
+When no unresolved user decision would materially change the work or its acceptance, present the brief and plan for confirmation; an already detailed request may reach that point in the first exchange.
+If the goal remains uncertain, propose a bounded investigation that supplies the missing decision basis.
 
-As understanding develops, show a concise draft the user can correct. Keep proposals and suggested defaults distinct from user decisions. If the goal remains uncertain, offer a bounded investigation that produces the basis for a decision as a possible assignment.
+## Agree the execution plan
 
-## Deliver
+Turn the brief into a short checklist of verifiable results in dependency order.
+Each item states the work, its observable completion condition, the evidence to collect and its current status.
+Choose items from required outcomes and concrete risks; combine routine steps serving one result.
+Every required outcome must be covered, and the plan does not replace the user's original requirements.
+Keep the brief and checklist in the conversation or existing task plan; use a project artifact when requested or required by an invoked workflow.
 
-Address the brief directly to the executing AI, carrying forward the established requirements, delegated choices, and context and source locations needed to act. Choose a structure suited to the work.
+Show the brief, checklist and remaining decisions together, then obtain the user's approval before execution.
+Resolve corrections before dependent work; reuse approval for unchanged work in the same task.
+For a request limited to interviewing, a brief or a plan, deliver that requested result without expanding into implementation.
 
-Finish when no unresolved user decision would materially change the assignment or how completion is judged. If the user stops sooner, return the draft with the decisions needed before dependent work begins.
+## Execute and collect evidence
+
+Execute the approved checklist through the applicable project tools and task workflows.
+When another invoked workflow owns implementation, carry the same brief and checklist through its stages instead of restarting clarification or maintaining a second plan.
+Update the checklist as results become available, linking each item to evidence that establishes its completion condition: relevant artifact locations, observed results or executed checks and their coverage.
+Retain unfinished and unverified items with their specific gaps.
+Changes within delegated implementation choices update the plan; changes to agreed outcomes, constraints or acceptance conditions return to the user before dependent work.
+
+## Independently verify and complete
+
+Before completing an item, have a separate agent compare its evidence with the original requirements, accepted brief and plan, and the actual result.
+Use a context without the implementer's prior reasoning, supplying those sources and evidence by path or exact text.
+The reviewer checks both missing requirements in the checklist and whether each claimed result satisfies its condition; it opens the relevant sources and inspects the reported results rather than accepting checked boxes or the owner's summary.
+Its result identifies the reviewed items, the evidence supporting acceptance and any remaining failed or unverified conditions.
+
+Reuse an existing independent reviewer for this inspection when its assignment covers these requirements.
+Batch items ready for the same work boundary and retain the reviewer for affected corrections.
+An item becomes complete only with supporting evidence and the reviewer's acceptance; work that depends on that acceptance waits for it.
+If independent review is unavailable, keep that verification pending and report the limitation.
+Reuse accepted results while their relevant inputs and conditions remain unchanged; recheck the affected items after changes.
+
+Complete the task when every required outcome has an accepted checklist item and no required work remains.
+Report delivered results, decisive evidence and unresolved limits, using the checklist rather than reconstructing a separate completion account.

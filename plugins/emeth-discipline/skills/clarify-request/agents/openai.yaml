@@ -1,7 +1,7 @@
 interface:
   display_name: "Emeth: Clarify Request"
-  short_description: "대화로 막연한 요청의 의도와 목표, 완료 기준을 구체화해 AI 작업 지시서 작성"
-  default_prompt: "$clarify-request 대화로 제가 원하는 작업과 그 이유, 목표와 완료 기준을 끌어내고 다른 AI에게 전달할 작업 지시서로 정리해 주세요."
+  short_description: "인터뷰로 요청을 구체화하고 승인된 작업계획을 실행해 근거와 독립 검사로 완료 확인"
+  default_prompt: "$clarify-request 요청의 빈틈을 인터뷰로 확인하고 작업 지시서와 계획을 제시해 주세요. 제가 승인하면 계획대로 실행하고 항목별 근거와 다른 에이전트의 검사로 완료를 확인해 주세요."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

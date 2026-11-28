@@ -146,7 +146,7 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
-| `/emeth-discipline:clarify-request` | 막연한 요청 구체화 | 목표와 완료 기준을 담은 작업 지시서 |
+| `/emeth-discipline:clarify-request` | 새 요청의 빈틈 확인, 자동 선택 가능 | 인터뷰로 구체화한 지시서와 승인된 작업계획, 실행 근거와 독립 검사 |
 | `/emeth-discipline:development-design` | 개발 설계 작성과 수정 | 설계와 검증 기준을 담은 문서 묶음(Design) |
 | `/emeth-discipline:tenet-me` | 설계와 구현 검토 | 요구 결과를 막는 빈틈과 반례 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
