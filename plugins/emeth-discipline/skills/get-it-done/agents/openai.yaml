@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Get It Done"
+  short_description: "Choose and complete the workflows your task needs"
+  default_prompt: "Use $get-it-done to choose and complete the workflows needed for the requested outcome."
+
+policy:
+  allow_implicit_invocation: false

@@ -32,9 +32,9 @@ Sketch 시작 시 후보 생성과 설계 재사용 중 어느 경로를 택하�
 
 ## 진입과 작업별 절차
 
-[figure-it-out](../plugins/emeth-discipline/skills/figure-it-out/SKILL.md)은 요청한 산출물에 맞춰 조사, 아키텍처 협의, Design 작성, 검토, 테스트, 측정과 구현 흐름을 선택하고 조합한다.
+[get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 요청한 산출물에 맞춰 조사, 아키텍처 협의, Design 작성, 검토, 테스트, 측정과 구현 흐름을 선택하고 조합한다.
 각 흐름은 요청한 결과와 범위에서 완료한다.
-테스트와 측정은 기존 프로젝트 도구를 활용하는 figure-it-out의 상세 절차를 따른다.
+테스트와 측정은 기존 프로젝트 도구를 활용하는 [작업별 절차](../plugins/emeth-discipline/references/workflow/outcome-routing.md)를 따른다.
 구현 요청에서는 실행 흐름 선택, Design 준비, `tenet-me` 검토와 [start-implementation](../plugins/emeth-discipline/skills/start-implementation/SKILL.md)을 조율한다.
 이미 검토한 Design과 유효한 산출물은 이어서 사용한다.
 구현은 사용자 요청과 이후 합의에서 허용한 범위에서 시작하며, 선택한 흐름의 필수 설계 검토를 먼저 마친다.
@@ -74,7 +74,7 @@ Codex 서브에이전트는 호스트의 완료 기능으로 결과를 반환한
 ## 요청 원문과 번호 안내
 
 `lib/document-number.js`는 issue-ledger와 development-design의 직접 호출에 다음 문서 번호를 안내한다.
-`lib/request-source.js`는 Codex의 figure-it-out, development-design과 start-implementation 호출 원문을 번호 안내와 독립적으로 보존한다.
+`lib/request-source.js`는 Codex에서 `get-it-done`, `get-it-done-legacy`, `development-design`, `start-implementation` 호출 원문을 번호 안내와 독립적으로 보존한다.
 실제 Design 생성 시에는 document-writer가 번호를 계산한다.
 
 ## 출처와 검증

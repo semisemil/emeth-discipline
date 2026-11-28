@@ -1,8 +1,8 @@
 ---
 name: tenet-me
-when_to_use: "Explicit request or figure-it-out: review prerequisites and forward counterexamples."
+when_to_use: "Review prerequisites and forward counterexamples on explicit request or during a coordinated workflow's review."
 disable-model-invocation: true
-description: Review a Design, legacy plan, or implementation through backward prerequisite tracing and forward counterexamples. Use when explicitly invoked or figure-it-out owns the workflow.
+description: Review a Design, legacy plan, or implementation through backward prerequisite tracing and forward counterexamples. Use when explicitly invoked or the selected workflow calls for review.
 argument-hint: "[DESIGN-ID or target]"
 ---
 

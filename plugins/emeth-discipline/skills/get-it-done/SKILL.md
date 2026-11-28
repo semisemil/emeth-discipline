@@ -1,13 +1,16 @@
 ---
-name: figure-it-out-lite
-when_to_use: "Explicit request only: use the experimental lightweight Figure It Out workflow."
+name: get-it-done
+when_to_use: "Explicit request to coordinate the work needed for the requested outcome."
 disable-model-invocation: true
-description: Complete the requested workflow with selective delegation and concise handoffs.
+description: Choose and complete the workflows needed for the requested investigation, design, implementation, verification, or measurement.
 ---
 
-Group tool work up to the next decision and return its needed evidence. For outcomes other than implementation, use [Figure It Out outcome routing](../figure-it-out/SKILL.md).
+Group tool work up to the next decision and return its needed evidence.
+For outcomes beyond implementation, use [outcome routing](../../references/workflow/outcome-routing.md). Combine the relevant procedures when the request spans several outcomes.
 
-For implementation, get the current decision criteria with `node "<skill-dir>/scripts/guide.js" <stage>`:
+## Implementation
+
+Get the current decision criteria with `node "<skill-dir>/scripts/guide.js" <stage>`:
 
 - `route` at entry to ground the request and select the implementation workflow. Pair it with the first relevant project reads.
 - `sketch` when selecting or reusing the internal design.
@@ -22,7 +25,7 @@ Run the selected workflow's required independent assignments. When Sketch calls 
 
 The coordinator aims for 8,000 generated tokens across the task, including tool arguments and artifacts. Reuse completed work by reference and edit only what changes. Scope each tool query to the next decision. Filter results inside the tool batch. Return selected matches or excerpts for reads, and exit status with actionable failures for checks. Aim for 1,000 input tokens per batch. Fetch more when needed to resolve a material question or verify the result.
 
-For Lite assignments, use the following context choice in place of the playbook's fresh-session default.
+The following context rules take precedence over playbook defaults for delegated assignments.
 When a delegate needs context already gathered by the parent, prefer a host-supported fork that can reuse the shared prefix.
 On Codex, use `fork_turns: "all"` when the inherited settings suit the role.
 Give the fork only its assignment and the decision its result must support. Before forking, read only what is needed to select the workflow and give candidates and independent test authors a shared factual baseline. Dispatch them once they can start from that baseline. Read role-specific evidence and later-stage references in the session that needs them. Read reporting references when preparing the response they govern.
@@ -47,4 +50,5 @@ Use the review target selected in the implementation workflow. Give the judge th
 For Separate implementation and tests, close the judge's Design assignment at clearance. Verify implementation through the independent executable tests and coordinator checks. Resume the judge when the approved Design contract or its supporting evidence changes, with the affected Design passages and relevant evidence as the review target. For Combined implementation and tests, review the completed implementation where required. Apply any additional review requested by the user at its specified boundary.
 
 Run the independent suite and the project's required checks on the integrated result. Use the handoff and successful checks as the evidence for their covered outcomes. For a coverage gap, choose the smallest existing check or direct observation that can resolve it. If lasting coverage is needed, extend the relevant suite for that gap. Reopen the test assignment when a new outcome requires independent derivation.
+When project instructions name a test harness, follow its [full-run and reporting requirements](../../references/workflow/verification.md#project-harness).
 Proceed from that reply or report. Ask for a specific missing fact first; inspect the relevant session excerpt only if conflicting or missing evidence still prevents a decision.

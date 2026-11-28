@@ -11,4 +11,4 @@ If correctness or comparability is unresolved, report that limit with the result
 
 For agent-workflow usage or cost comparisons, include the participating agents and distinguish recorded usage from estimated costs.
 Report the commands, conditions, results and evidence needed to assess the claim.
-For requested improvements, combine measurement with the [implementation workflow](../SKILL.md#implementation) and repeat the comparison on the resulting artifact.
+When the user requests improvements, use the calling skill's implementation procedure and repeat the comparison on the resulting artifact.

@@ -20,8 +20,8 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 
 - **None**: 플러그인 미사용
 - **Core**: 플러그인 활성화, 명시적인 스킬 호출 없음
-- **Workflow**: figure-it-out 호출
-- **Lite**: figure-it-out-lite 호출
+- **Workflow**: 측정 당시 figure-it-out 호출 (현재 get-it-done-legacy)
+- **Lite**: 측정 당시 figure-it-out-lite 호출 (현재 get-it-done)
 
 | 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간 | 비교용 추정 비용 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -93,10 +93,10 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 
 ### 작업 맡기기
 
-`figure-it-out`에 목표와 원하는 결과를 전달하면 필요한 설계, 구현과 검증을 조율합니다.
+`get-it-done`에 목표와 원하는 결과를 전달하면 필요한 설계, 구현과 검증을 조율합니다.
 
 ```text
-/emeth-discipline:figure-it-out 파일 업로드 실패 원인을 찾아 수정하고 검증해 줘
+/emeth-discipline:get-it-done 파일 업로드 실패 원인을 찾아 수정하고 검증해 줘
 ```
 
 조사나 설계만 필요하면 요청에 범위를 적으세요.
@@ -150,8 +150,8 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 | `/emeth-discipline:development-design` | 개발 설계 작성과 수정 | 설계와 검증 기준을 담은 문서 묶음(Design) |
 | `/emeth-discipline:tenet-me` | 설계와 구현 검토 | 요구 결과를 막는 빈틈과 반례 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
-| `/emeth-discipline:figure-it-out` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
-| `/emeth-discipline:figure-it-out-lite` | 위임 비용 절감, 실험판 | 설계와 검토를 유지하는 경량 워크플로 |
+| `/emeth-discipline:get-it-done` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
+| `/emeth-discipline:get-it-done-legacy` | 기존 워크플로를 사용하고 싶을 때 | 기존 Figure It Out 절차로 작업 완료 |
 | `/emeth-discipline:start-implementation` | 준비된 설계 구현 | 구현과 검증을 마친 변경 사항 |
 
 ### 코드 이해와 후보 비교

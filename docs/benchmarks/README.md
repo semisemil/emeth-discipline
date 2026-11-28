@@ -4,8 +4,8 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 
 - **None**: 플러그인 미사용
 - **Core**: 플러그인 활성화, 명시적인 스킬 호출 없음
-- **Workflow**: [`/emeth-discipline:figure-it-out`](../../plugins/emeth-discipline/skills/figure-it-out/SKILL.md) 호출
-- **Lite**: [`/emeth-discipline:figure-it-out-lite`](../../plugins/emeth-discipline/skills/figure-it-out-lite/SKILL.md) 호출
+- **Workflow**: 측정 당시 `/emeth-discipline:figure-it-out` 호출 (현재 [`get-it-done-legacy`](../../plugins/emeth-discipline/skills/get-it-done-legacy/SKILL.md))
+- **Lite**: 측정 당시 `/emeth-discipline:figure-it-out-lite` 호출 (현재 [`get-it-done`](../../plugins/emeth-discipline/skills/get-it-done/SKILL.md))
 
 | 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간 | 비교용 추정 비용 |
 | --- | --- | ---: | ---: | ---: | ---: |

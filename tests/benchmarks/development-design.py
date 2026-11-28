@@ -25,7 +25,8 @@ after = [
     'skills/development-design/SKILL.md',
     'skills/development-design/references/document-operations.md',
     'skills/tenet-me/SKILL.md',
-    'skills/figure-it-out/SKILL.md',
+    'skills/get-it-done-legacy/SKILL.md',
+    'references/workflow/outcome-routing.md',
 ]
 memory = ['skills/architecture-memory/SKILL.md', 'skills/architecture-memory/references/recording.md']
 

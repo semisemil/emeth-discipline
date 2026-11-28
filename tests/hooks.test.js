@@ -76,9 +76,9 @@ test('numbering and memory notices compose independently, including a failed num
   assert.equal(entry.filePath, issues);
 });
 
-test('Codex figure-it-out preserves the exact request without a Design number', (t) => {
+test('Codex workflow commands preserve the exact request without a Design number', (t) => {
   const f = fixture(t);
-  for (const [index, invocation] of ['/emeth-discipline:figure-it-out', '$emeth-discipline:figure-it-out', '/emeth-discipline:figure-it-out-lite', '$emeth-discipline:figure-it-out-lite'].entries()) {
+  for (const [index, invocation] of ['/emeth-discipline:get-it-done', '$emeth-discipline:get-it-done', '/emeth-discipline:get-it-done-legacy', '$emeth-discipline:get-it-done-legacy'].entries()) {
     const prompt = `${invocation}\r\n상태는 \`new\`, \`done\`, \`failed\`입니다.\r\n[계약](docs/contract.md)와 "원문"\\literal, 🧪을 유지하세요.  \n`;
     const input = { session_id: `session-${index}`, turn_id: 'turn-a', prompt };
     const response = output(f.run(input));
@@ -115,9 +115,11 @@ test('direct Codex design and implementation entries retain their request source
 test('ordinary text and similar skill names do not number or capture a request', (t) => {
   const f = fixture(t);
   const prompts = [
-    'figure-it-out을 사용해 조사해 주세요.',
-    '다음 작업은 $emeth-discipline:figure-it-out으로 진행합니다.',
-    '/emeth-discipline:figure-it-out-later 조사해 주세요.',
+    'get-it-done을 사용해 조사해 주세요.',
+    '다음 작업은 $emeth-discipline:get-it-done으로 진행합니다.',
+    '/emeth-discipline:get-it-done-later 조사해 주세요.',
+    '/emeth-discipline:figure-it-out 조사해 주세요.',
+    '/emeth-discipline:figure-it-out-lite 조사해 주세요.',
     '$emeth-discipline:development-design-review 검토해 주세요.',
     '/emeth-discipline:start-implementation-later 구현해 주세요.',
   ];
@@ -240,7 +242,7 @@ test('host-specific Memory state stays separate for the same project and session
   assert.equal(fs.existsSync(path.join(claudeEnv.CLAUDE_PLUGIN_DATA, 'rules-mode')), false);
 });
 
-test('Lite budget notices apply once to the invoking coordinator and its independent test author', (t) => {
+test('Get It Done budget notices apply once to the coordinator and its independent test author', (t) => {
   const f = fixture(t);
   const codexHome = path.join(f.root, 'codex-home');
   const manifest = JSON.parse(fs.readFileSync(path.join(f.plugin, 'hooks/codex-hooks.json'), 'utf8'));
@@ -270,18 +272,18 @@ test('Lite budget notices apply once to the invoking coordinator and its indepen
     }));
   }
 
-  capture('normal', '$emeth-discipline:figure-it-out\n\nOriginal task.');
+  capture('normal', '$emeth-discipline:get-it-done-legacy\n\nOriginal task.');
   assert.deepEqual(usage('normal', 'root-turn', 'normal', 9000), {});
   assert.deepEqual(usage('normal-test', 'test-turn', 'normal', 2000, '/root/lite_test_author'), {});
 
-  capture('lite', '$emeth-discipline:figure-it-out-lite\n\nOriginal task.');
+  capture('lite', '$emeth-discipline:get-it-done\n\nOriginal task.');
   assert.deepEqual(usage('lite', 'root-turn', 'lite', 2999), {});
   const coordinator = usage('lite', 'root-turn', 'lite', 3000);
-  assert.match(coordinator.hookSpecificOutput.additionalContext, /Lite coordinator turn has generated 3000 tokens/);
+  assert.match(coordinator.hookSpecificOutput.additionalContext, /coordinator turn has generated 3000 tokens/);
   assert.deepEqual(usage('lite', 'root-turn', 'lite', 4000), {});
   assert.deepEqual(usage('judge', 'judge-turn', 'lite', 2000, '/root/judge'), {});
   assert.deepEqual(usage('test-author', 'test-turn', 'lite', 999, '/root/lite_test_author'), {});
   const author = usage('test-author', 'test-turn', 'lite', 1000, '/root/lite_test_author');
-  assert.match(author.hookSpecificOutput.additionalContext, /Lite test assignment has generated 1000 tokens/);
+  assert.match(author.hookSpecificOutput.additionalContext, /test assignment has generated 1000 tokens/);
   assert.deepEqual(usage('test-author', 'followup', 'lite', 2000, '/root/lite_test_author'), {});
 });

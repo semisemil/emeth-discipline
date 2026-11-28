@@ -68,3 +68,5 @@ Reuse accepted results while their relevant inputs and conditions remain unchang
 
 Complete the task when every required outcome has an accepted checklist item and no required work remains.
 Report delivered results, decisive evidence and unresolved limits, using the checklist rather than reconstructing a separate completion account.
+
+For a development workflow with independent agent review, guide the user to [get-it-done](../get-it-done/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: start-implementation
-when_to_use: "Explicit request or figure-it-out: implement a ready Design with pstack playbooks."
+when_to_use: "Implement a ready Design with pstack playbooks on explicit request or during a coordinated implementation workflow."
 description: Execute the pstack implementation playbook for a reviewed Design.
 disable-model-invocation: true
 argument-hint: "<DESIGN-ID>"

@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { dataDir } = require('../lib/host');
+const { getItDoneInvocation, skillInvocation } = require('../lib/request-source');
 
 const sessionKey = /^[a-zA-Z0-9_-]{1,128}$/;
-const liteInvocation = '/emeth-discipline:figure-it-out-lite';
 const testAuthorPath = '/root/lite_test_author';
 
 function sessionTranscript(file) {
@@ -47,10 +47,10 @@ function currentUsage(file, threadId, turnId) {
   }
 }
 
-function liteSource(source) {
+function isGetItDoneSource(source) {
   if (!fs.existsSync(path.join(source, 'input.md'))) return false;
   const prompt = fs.readFileSync(path.join(source, 'input.md'), 'utf8');
-  return prompt.trimStart().split(/\s/, 1)[0].replace(/^\$/, '/') === liteInvocation;
+  return skillInvocation(prompt) === getItDoneInvocation;
 }
 
 function noticeFor(source, filename, output, limit, notice) {
@@ -68,10 +68,10 @@ function testAuthorNotice(file, transcript, sources, sessionId, turnId) {
   if (usage?.session_id !== role.parent || !sessionKey.test(usage?.root_turn_id || '')) return;
   const source = path.join(sources, role.parent, usage.root_turn_id);
   const marker = 'lite-test-author-budget-' + role.id + '.json';
-  if (fs.existsSync(path.join(source, marker)) || !liteSource(source)) return;
+  if (fs.existsSync(path.join(source, marker)) || !isGetItDoneSource(source)) return;
   const output = usage.thread_token_usage?.output_tokens ?? usage.turn_token_usage?.output_tokens;
   return noticeFor(source, marker, output, 1_000,
-    `This Lite test assignment has generated ${output} tokens. Finish the executable test and hand off its path, run command and result or prerequisite. Add a case only for a required independent observation the current test and existing checks do not cover.`);
+    `This test assignment has generated ${output} tokens. Finish the executable test and hand off its path, run command and result or prerequisite. Add a case only for a required independent observation the current test and existing checks do not cover.`);
 }
 
 function budgetNotice(input) {
@@ -81,7 +81,7 @@ function budgetNotice(input) {
   if (!data) return;
   const sources = path.join(data, 'request-sources');
   const source = path.join(sources, sessionId, turnId);
-  const isCoordinator = liteSource(source);
+  const isCoordinator = isGetItDoneSource(source);
   if (isCoordinator && fs.existsSync(path.join(source, 'lite-budget-notice.json'))) return;
   const transcript = sessionTranscript(transcriptPath);
   if (!transcript) return;
@@ -92,7 +92,7 @@ function budgetNotice(input) {
     const usage = currentUsage(file, sessionId, turnId);
     const output = usage?.turn_token_usage?.output_tokens;
     return noticeFor(source, 'lite-budget-notice.json', output, 3_000,
-      `This Lite coordinator turn has generated ${output} tokens. Reuse completed work and evidence. Group the remaining changes and checks needed for the requested deliverable and its verification.`);
+      `This coordinator turn has generated ${output} tokens. Reuse completed work and evidence. Group the remaining changes and checks needed for the requested deliverable and its verification.`);
   } finally {
     fs.closeSync(file);
   }

@@ -40,16 +40,22 @@ test('both marketplaces install the same plugin package', () => {
   assert.equal(path.resolve(repoRoot, claude.plugins[0].source), packageRoot);
 });
 
-test('Codex skill metadata keeps invocation policies and the figure-it-out entry', () => {
+test('Codex skill metadata keeps invocation policies and the get-it-done entry', () => {
   for (const [name, implicit] of [
     ['start-implementation', false], ['ensemble', false], ['code-exploration', false],
     ['architecture-memory-init', false], ['architecture-memory', true],
-    ['architecture-memory-update', true], ['architecture-memory-maintain', true], ['figure-it-out', false],
-    ['figure-it-out-lite', false], ['clarify-request', true], ['map', true], ['sharpen', false], ['../codex-skills/adaptive-reasoning', false],
+    ['architecture-memory-update', true], ['architecture-memory-maintain', true], ['get-it-done', false],
+    ['get-it-done-legacy', false], ['clarify-request', true], ['map', true], ['sharpen', false], ['../codex-skills/adaptive-reasoning', false],
   ]) {
     const metadata = parse(fs.readFileSync(path.join(packageRoot, 'skills', name, 'agents/openai.yaml'), 'utf8'));
     assert.equal(metadata.policy.allow_implicit_invocation, implicit, name);
     assert.ok(metadata.interface.default_prompt.includes('$' + path.basename(name)), name);
+  }
+  for (const name of ['get-it-done', 'get-it-done-legacy']) {
+    const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
+    const metadata = parse(skill.split('---', 2)[1]);
+    assert.equal(metadata.name, name);
+    assert.equal(metadata['disable-model-invocation'], true, name);
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, '.codex-plugin/plugin.json'), 'utf8'));
   assert.deepEqual(manifest.skills, ['./skills/', './codex-skills/']);
@@ -57,7 +63,7 @@ test('Codex skill metadata keeps invocation policies and the figure-it-out entry
   assert.equal(claudeManifest.skills, undefined, 'Claude Code scans only the shared skills/ directory');
   assert.ok(manifest.interface.defaultPrompt.length <= 3);
   assert.ok(manifest.interface.defaultPrompt.every(prompt => prompt.length <= 128));
-  assert.ok(manifest.interface.defaultPrompt.some(prompt => prompt.startsWith('/emeth-discipline:figure-it-out')));
+  assert.ok(manifest.interface.defaultPrompt.some(prompt => prompt.startsWith('/emeth-discipline:get-it-done ')));
 });
 
 test('isolated package delivers host rules and numbering through its hook CLI', t => {
