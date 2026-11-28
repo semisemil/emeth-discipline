@@ -5,7 +5,7 @@ description: "Reorganize connected architecture documents for easier retrieval w
 
 # Architecture Memory Maintenance
 
-Maintain the documents connected through `.emeth/architecture.json` within the requested topics.
+Maintain the connected Architecture Memory documents within the requested topics.
 Use this skill for accumulated content and retrieval structure.
 Factual reconciliation with code belongs to [architecture-memory-update](../architecture-memory-update/SKILL.md).
 Keep the Git checkpoint and document verification fields unchanged.

@@ -7,12 +7,13 @@ const { spawnSync } = require('node:child_process');
 const { parseManifest, loadArchitecture, readArchitectureDocument } = require('../../../dashboard/architecture.js');
 const { recordsFromSources } = require('./memory.js');
 const S = require('./storage.js');
+const { CONFIG } = require('../../../lib/document-roots.js');
 const BASE = [
   ['architecture-index', 'index', 'README.md'], ['system-context', 'system-context', '01-system-context.md'],
   ['containers', 'containers', '02-containers.md'], ['context', 'context', '04-context.md'],
   ['decision-index', 'decision-index', 'decisions/README.md'],
 ];
-const MANIFEST = '.architecture-memory/manifest.json';
+const { MANIFEST } = S;
 const MAX_OUTPUT = 12000;
 
 function git(project, args, optional = false) {
@@ -49,7 +50,7 @@ function paths(project, revision, root) {
 }
 function owned(name, root, project) {
   const relativeRoot = path.relative(project, path.resolve(project, root)).split(path.sep).join('/');
-  return name === S.BINDING || name === '.emeth/documents.json' || name === relativeRoot || name.startsWith(`${relativeRoot}/`);
+  return name === CONFIG || name === relativeRoot || name.startsWith(`${relativeRoot}/`);
 }
 function delta(project, base, revision, root) {
   if (!base) return null;
@@ -66,15 +67,12 @@ function delta(project, base, revision, root) {
   }
   return changes;
 }
-function locate(project, requested) {
-  const linked = S.binding(project);
+function locate(project) {
   let existing = null;
-  try { existing = loadArchitecture({ root: project }, { allowDisabled: true }); }
+  try { existing = loadArchitecture({ root: project }, { allowDisabled: true, allowUnpublished: true }); }
   catch (error) { if (error.code !== 'architecture-not-found') throw error; }
-  const found = existing ? path.relative(project, existing.architectureRoot).split(path.sep).join('/') : null;
-  const root = requested || S.architectureSetting(project) || linked?.root || found || 'docs/architecture';
-  const directory = S.rootPath(project, root);
-  if ((existing && path.relative(directory, existing.architectureRoot) !== '') || (linked && path.relative(directory, S.rootPath(project, linked.root)) !== '')) S.fail('memory-root-conflict', 'Existing memory belongs to another root.');
+  const directory = existing?.architectureRoot || S.architectureRoot(project);
+  const root = path.relative(project, directory).split(path.sep).join('/') || '.';
   return { root, directory, existing };
 }
 function publicationPath(project, found, name) {
@@ -129,19 +127,16 @@ function candidate(project, directory, requireBaseline = true) {
 }
 function report(state, directory) {
   const pending = state.changes.filter((change) => !change.paths.every((name) => state.classifications[name]));
-  return { status: state.phase, mode: state.mode, root: state.root, connection_only: state.connection_only || false, source_revision: state.snapshot.revision, checkpoint: state.base,
+  return { status: state.phase, mode: state.mode, root: state.root, source_revision: state.snapshot.revision, checkpoint: state.base,
     inventory_count: state.inventory.length, pending_changes: pending.length,
-    draft: draftDirectory(directory), next: state.phase === 'applied' ? 'done' : state.phase === 'applying' || state.connection_only ? 'apply' : state.mode === 'update' ? 'changes / classify / apply' : 'inventory / source / apply' };
+    draft: draftDirectory(directory), next: state.phase === 'applied' ? 'done' : state.phase === 'applying' ? 'apply' : state.mode === 'update' ? 'changes / classify / apply' : 'inventory / source / apply' };
 }
 function begin(project, mode, options = {}) {
-  const found = locate(project, options.root);
-  if (mode === 'update') {
-    const linked = S.binding(project);
-    if (!linked || linked.enabled === false || !found.existing || !found.existing.manifest.managed) S.fail('memory-not-initialized', 'Memory must be connected and enabled before Git reconciliation.');
-  }
+  const found = locate(project);
+  if (mode === 'update' && !found.existing?.manifest.managed) S.fail('memory-not-initialized', 'Git reconciliation requires a managed Architecture Memory.');
   if (!found.existing && fs.existsSync(found.directory) && !fs.existsSync(statePath(found.directory))
       && fs.readdirSync(found.directory).some((name) => !['.architecture-memory', '.emeth-project.json'].includes(name))) {
-    S.fail('memory-root-conflict', 'Existing documents are not managed; choose an empty --root or establish an integration scope.');
+    S.fail('memory-root-conflict', 'Existing documents are not managed; configure an empty location in documents.json or establish an integration scope.');
   }
   S.prepareRoot(project, found.directory);
   return S.exclusive(found.directory, () => {
@@ -154,7 +149,7 @@ function begin(project, mode, options = {}) {
     }
     if (!found.existing) {
       const conflicting = fs.readdirSync(found.directory).filter((name) => !['.architecture-memory', '.emeth-project.json'].includes(name));
-      if (conflicting.length) S.fail('memory-root-conflict', 'Existing documents are not managed; choose an empty --root or establish an integration scope.');
+      if (conflicting.length) S.fail('memory-root-conflict', 'Existing documents are not managed; configure an empty location in documents.json or establish an integration scope.');
     }
     const snap = snapshot(project);
     const original = found.existing?.manifest || null;
@@ -162,6 +157,17 @@ function begin(project, mode, options = {}) {
     if (mode === 'update' && !snap.revision) S.fail('memory-no-commit', 'Git reconciliation requires a committed HEAD.');
     let changes = mode === 'update' ? delta(project, base, snap.revision, found.root) : [];
     if (mode === 'update' && base && changes.length === 0) return { status: base === snap.revision ? 'current' : 'ignored', checkpoint: base };
+    const sources = new Map((original?.documents || []).map(document => [document.path,
+      mode === 'init' && !fs.existsSync(S.safePath(found.directory, document.path)) ? null : readArchitectureDocument(found.existing, document.id).content]));
+    if (mode === 'init' && original?.managed) {
+      try {
+        baseline(original, sources);
+        recordsFromSources(found.existing, sources);
+        return { status: 'current', root: found.root, checkpoint: base };
+      } catch (error) {
+        if (error.code !== 'memory-baseline-incomplete' && error.code !== 'memory-document-missing') throw error;
+      }
+    }
     const inventory = paths(project, snap.revision, found.root);
     if (changes === null) changes = inventory.map((name) => ({ status: 'seed', paths: [name] }));
     const state = { schema_version: 1, mode, phase: 'draft', snapshot: snap, base, root: found.root,
@@ -178,21 +184,15 @@ function begin(project, mode, options = {}) {
         manifest.documents.push({ id, kind, path: file, order: manifest.documents.length * 10, verified_at: null, source_revision: null });
       }
     }
-    for (const document of original?.documents || []) {
-      const target = S.safePath(found.directory, document.path);
-      const source = mode === 'init' && !fs.existsSync(target) ? null : readArchitectureDocument(found.existing, document.id).content;
-      state.before[`${found.root}/${document.path}`] = S.hash(source);
-      if (source !== null) S.atomicWrite(S.safePath(draft, document.path), source);
+    for (const [file, source] of sources) {
+      state.before[`${found.root}/${file}`] = S.hash(source);
+      if (source !== null) S.atomicWrite(S.safePath(draft, file), source);
     }
     state.before[`${found.root}/${MANIFEST}`] = S.hash(S.textFile(S.safePath(found.directory, MANIFEST), 256 * 1024));
-    for (const file of state.mode === 'init' ? [S.BINDING, 'AGENTS.md'] : [S.BINDING]) state.before[file] = S.hash(S.textFile(S.safePath(project, file)));
+    state.before[CONFIG] = S.hash(S.textFile(S.safePath(project, CONFIG)));
+    if (mode === 'init') state.before['AGENTS.md'] = S.hash(S.textFile(S.safePath(project, 'AGENTS.md')));
     S.saveJson(S.safePath(draft, MANIFEST), manifest);
     saveState(found.directory, state);
-    // An already complete baseline needs only a connection refresh; preserve its original source checkpoint.
-    if (mode === 'init' && original) {
-      try { candidate(project, found.directory); state.connection_only = true; state.snapshot = original.git_checkpoint; saveState(found.directory, state); }
-      catch (error) { if (error.code !== 'memory-baseline-incomplete' && error.code !== 'memory-document-missing') throw error; }
-    }
     return report(state, found.directory);
   });
 }
@@ -213,14 +213,14 @@ function page(items, options = {}) {
   if (!result.items.length && result.next_offset !== null) S.fail('memory-output-budget', 'One path record exceeds the output budget.');
   return result;
 }
-function work(project, options) {
-  const found = locate(project, options.root);
+function work(project) {
+  const found = locate(project);
   const state = loadState(found.directory);
   if (state.root !== found.root) S.fail('memory-state-invalid', 'Work root does not match the selected memory.');
   return { ...found, state };
 }
 function inspect(project, command, options = {}) {
-  const { directory, state } = work(project, options);
+  const { directory, state } = work(project);
   if (command === 'status') return report(state, directory);
   if (command === 'inventory') {
     if (options.refresh) return S.exclusive(directory, () => {
@@ -239,7 +239,7 @@ function inspect(project, command, options = {}) {
   return { ...page(changes, options), groups: groups(changes.flatMap((change) => change.paths)) };
 }
 function classify(project, options) {
-  const found = work(project, options);
+  const found = work(project);
   return S.exclusive(found.directory, () => {
     const state = loadState(found.directory);
     if (state.phase !== 'draft') S.fail('memory-phase-invalid', 'Classify only draft work.');
@@ -253,7 +253,7 @@ function classify(project, options) {
   });
 }
 function source(project, options) {
-  const found = work(project, options);
+  const found = work(project);
   const readSource = () => {
     const state = loadState(found.directory);
     if (state.phase !== 'draft') S.fail('memory-phase-invalid', 'Read evidence while preparing the draft.');
@@ -292,18 +292,17 @@ function prepareEntries(project, found, state) {
   if (state.mode === 'update' && state.changes.some((change) => !change.paths.every((name) => state.classifications[name]))) {
     S.fail('memory-unclassified', 'Classify the remaining changed paths before applying.');
   }
-  if (!state.snapshot.revision && !state.connection_only) {
+  if (!state.snapshot.revision) {
     const current = paths(project, null, found.root);
     if (JSON.stringify(current) !== JSON.stringify(state.inventory)) S.fail('memory-source-changed', 'Uncommitted inventory changed during initialization.');
     for (const [name, hash] of Object.entries(state.observations)) if (S.hash(S.textFile(S.safePath(project, name))) !== hash) S.fail('memory-source-changed', `Changed source: ${name}`);
   }
   const result = candidate(project, found.directory, state.mode === 'init');
-  if (state.connection_only) result.manifest.git_checkpoint = found.existing.manifest.git_checkpoint;
-  else result.manifest.git_checkpoint = state.snapshot;
+  result.manifest.git_checkpoint = state.snapshot;
   const files = [...result.sources].map(([name, body]) => [`${found.root}/${name}`, body]);
   // Deletion is explicit: remove a registration and its draft file together.
   for (const file of Object.keys(state.before)) {
-    if (file.startsWith(`${found.root}/`) && file !== `${found.root}/${MANIFEST}` && !files.some(([name]) => name === file)) {
+    if (file !== CONFIG && file.startsWith(`${found.root}/`) && file !== `${found.root}/${MANIFEST}` && !files.some(([name]) => name === file)) {
       const local = file.slice(found.root.length + 1);
       if (fs.existsSync(S.safePath(draftDirectory(found.directory), local))) S.fail('memory-deletion-ambiguous', `Remove the unregistered draft file to confirm deletion: ${local}`);
       files.push([file, null]);
@@ -318,13 +317,12 @@ function prepareEntries(project, found, state) {
       if (starts !== ends || starts > 1) S.fail('memory-pointer-invalid', 'Existing memory instruction block is ambiguous.');
       if (starts === 1) files.push(['AGENTS.md', instructions.replace(/<!-- architecture-memory:start -->[\s\S]*?<!-- architecture-memory:end -->\r?\n?/, '')]);
     }
-    files.push([S.BINDING, JSON.stringify({ schema_version: 1, root: found.root }, null, 2) + '\n']);
   }
   return files.map(([file, after]) => ({ file, before: state.before[file] ?? null, after, after_hash: S.hash(after) }))
     .filter((entry) => entry.before !== entry.after_hash);
 }
-function apply(project, options = {}, testOptions = {}) {
-  const found = work(project, options);
+function apply(project, { afterWrite } = {}) {
+  const found = work(project);
   return S.exclusive(found.directory, () => {
     const state = loadState(found.directory);
     if (state.phase === 'applied') return report(state, found.directory);
@@ -338,7 +336,7 @@ function apply(project, options = {}, testOptions = {}) {
     if (!Array.isArray(state.entries)) S.fail('memory-state-invalid', 'Applying work has no publication journal.');
     const targets = new Set();
     for (const entry of state.entries) {
-      if ((!entry.file.startsWith(`${found.root}/`) && ![S.BINDING, 'AGENTS.md'].includes(entry.file))
+      if ((!entry.file.startsWith(`${found.root}/`) && entry.file !== 'AGENTS.md')
           || entry.file.startsWith(`${found.root}/.architecture-memory/`) && entry.file !== `${found.root}/${MANIFEST}`
           || S.hash(entry.after) !== entry.after_hash || targets.has(entry.file)) S.fail('memory-state-invalid', 'Invalid journal target or content.');
       publicationPath(project, found, entry.file);
@@ -356,24 +354,22 @@ function apply(project, options = {}, testOptions = {}) {
       if (current === entry.after_hash) continue;
       if (current !== entry.before) S.fail('memory-target-changed', `External edit preserved; resume only after resolving: ${entry.file}`);
       if (entry.file === 'AGENTS.md' && entry.after !== currentText?.replace(/<!-- architecture-memory:start -->[\s\S]*?<!-- architecture-memory:end -->\r?\n?/, '')) S.fail('memory-state-invalid', 'AGENTS changes may only remove the old memory pointer.');
-      if (entry.file === S.BINDING && entry.after !== JSON.stringify({ schema_version: 1, root: found.root }, null, 2) + '\n') S.fail('memory-state-invalid', 'Invalid project connection journal.');
       if (entry.after === null) fs.unlinkSync(file); else S.atomicWrite(file, entry.after);
       written += 1;
-      if (testOptions.afterWrite) testOptions.afterWrite(entry.file, written);
+      afterWrite?.(entry.file, written);
     }
     for (const entry of state.entries) if (S.hash(S.textFile(publicationPath(project, found, entry.file))) !== entry.after_hash) S.fail('memory-target-changed', `Target changed during publication: ${entry.file}`);
     state.phase = 'applied'; saveState(found.directory, state);
-    return { status: 'applied', changed_files: state.entries.length, checkpoint: state.snapshot.revision,
-      binding: state.mode === 'init' ? S.BINDING : undefined };
+    return { status: 'applied', changed_files: state.entries.length, checkpoint: state.snapshot.revision };
   });
 }
 function parseArgs(args) {
   const [command, ...rest] = args;
   const allowed = {
-    init: ['project-root', 'root', 'language'], update: ['project-root', 'root'], status: ['project-root', 'root'],
-    inventory: ['project-root', 'root', 'prefix', 'offset', 'limit', 'refresh'], changes: ['project-root', 'root', 'prefix', 'offset', 'limit'],
-    source: ['project-root', 'root', 'path', 'offset', 'limit', 'diff', 'refresh'],
-    classify: ['project-root', 'root', 'path', 'prefix', 'effect', 'reason'], apply: ['project-root', 'root'],
+    init: ['project-root', 'language'], update: ['project-root'], status: ['project-root'],
+    inventory: ['project-root', 'prefix', 'offset', 'limit', 'refresh'], changes: ['project-root', 'prefix', 'offset', 'limit'],
+    source: ['project-root', 'path', 'offset', 'limit', 'diff', 'refresh'],
+    classify: ['project-root', 'path', 'prefix', 'effect', 'reason'], apply: ['project-root'],
   };
   if (!allowed[command]) S.fail('memory-command-invalid', 'Commands: init, update, status, inventory, changes, source, classify, apply.');
   const options = {};
@@ -396,7 +392,7 @@ function main(args = process.argv.slice(2)) {
     const { command, options, project } = parseArgs(args);
     let result;
     if (['init', 'update'].includes(command)) result = begin(project, command, options);
-    else if (command === 'apply') result = apply(project, options);
+    else if (command === 'apply') result = apply(project);
     else if (command === 'classify') result = classify(project, options);
     else if (command === 'source') result = source(project, options);
     else result = inspect(project, command, options);

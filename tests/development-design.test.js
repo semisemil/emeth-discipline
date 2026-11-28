@@ -49,7 +49,8 @@ test('the first Design is saved, indexed and executable with a minimal connected
   assert.equal(manifest.documents.length, 1);
   assert.equal(manifest.git_checkpoint.revision, null);
   assert.equal(fs.existsSync(path.join(f.project, 'docs/architecture/.architecture-memory/work/state.json')), false);
-  assert.ok(notice({ cwd: f.project, thread_id: 'design-test' }, { dataRoot: path.join(f.root, 'hooks') }).includes('.emeth/architecture.json'));
+  assert.match(notice({ cwd: f.project, thread_id: 'design-test' }, { dataRoot: path.join(f.root, 'hooks') }), /via its managed manifest/);
+  assert.equal(fs.existsSync(path.join(f.project, '.emeth/architecture.json')), false);
   const contract = resolveContract(f.project, 'DESIGN-0001');
   assert.equal(contract.id, 'DESIGN-0001');
   assert.equal(contract.status, 'ready');
@@ -132,10 +133,11 @@ test('disabled Memory and an absent connection are preserved by existing Design 
   };
   assert.equal(create(f, {}, ['--memory', 'off']).value.memory.status, 'disabled');
   assert.equal(fs.existsSync(path.join(f.project, 'docs')), false);
-  f.write('.emeth/architecture.json', JSON.stringify({ schema_version: 1, root: 'docs/architecture', enabled: false }));
+  recording.ensureMemory(f.project);
+  const manifestFile = 'docs/architecture/.architecture-memory/manifest.json';
+  f.write(manifestFile, JSON.stringify({ ...JSON.parse(f.read(manifestFile)), managed: false }));
   assert.equal(patch('처리 ID', '접수 ID').memory.status, 'disabled');
-  assert.equal(fs.existsSync(path.join(f.project, 'docs')), false);
-  fs.unlinkSync(path.join(f.project, '.emeth/architecture.json'));
+  fs.renameSync(path.join(f.project, 'docs/architecture'), path.join(f.project, 'docs/architecture-archive'));
   f.write('docs/architecture/manual.md', 'Keep existing user documentation.');
   const result = patch('접수 ID', '확정 ID');
   assert.equal(result.memory.status, 'not-connected');
@@ -197,7 +199,7 @@ test('interrupted conversation publication blocks retrieval and survey until rec
   assert.equal(corpus.byId.has('AM-a'), true);
   assert.equal(corpus.byId.has('AM-b'), true);
   assert.equal(corpus.state.manifest.git_checkpoint.revision, null);
-  f.write('.emeth/architecture.json', JSON.stringify({ schema_version: 1, root: 'docs/architecture', enabled: false }));
+  f.write('docs/architecture/.architecture-memory/manifest.json', JSON.stringify({ ...corpus.state.manifest, managed: false }));
   assert.throws(() => workflow.begin(f.project, 'update'), error => error.code === 'memory-not-initialized');
   assert.throws(() => recording.patch(f.project, { document: 'context' }, { edits: [{ id: 'AM-c', expected: null, text: section('AM-c', 'Disabled.') }] }), error => error.code === 'memory-disabled');
 });

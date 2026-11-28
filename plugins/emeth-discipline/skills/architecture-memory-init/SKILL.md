@@ -2,11 +2,11 @@
 name: architecture-memory-init
 when_to_use: "Explicit request only: initialize project architecture documents from an existing codebase."
 disable-model-invocation: true
-description: Initialize human-readable project architecture documents from an existing codebase and connect them through .emeth/architecture.json.
+description: Initialize human-readable project architecture documents from an existing codebase.
 ---
 
 Explicit requests only.
-Initialization connects project architecture documents through `.emeth/architecture.json` and enables their maintenance during conversation.
+Initialization publishes the managed manifest for automatic connection.
 
 Resolve `<plugin-root>` from this file. Before code or template reads, run:
 
@@ -14,13 +14,13 @@ Resolve `<plugin-root>` from this file. Before code or template reads, run:
 node <plugin-root>/skills/architecture-memory/scripts/workflow.js init --project-root <project> --language <BCP-47-tag>
 ```
 
-For `applying` or `connection_only: true`, proceed to `apply`. For `draft`, follow [references/initialization.md](references/initialization.md), reusing its existing draft and evidence. Edit only the returned draft directory.
+For `applying`, proceed to `apply`. For `draft`, follow [references/initialization.md](references/initialization.md), reusing its existing draft and evidence. Edit only the returned draft directory. For `current`, proceed to project registration.
 
 ```text
 node <plugin-root>/skills/architecture-memory/scripts/workflow.js apply --project-root <project>
 ```
 
-Completion requires `applied`; `apply` checks structure, not factual accuracy. For custom roots, conflicts or interrupted work, use [../architecture-memory/references/workflow.md](../architecture-memory/references/workflow.md).
+The document stage completes on `applied` or `current`. `apply` validates document structure. For custom roots, conflicts or interrupted work, use [../architecture-memory/references/workflow.md](../architecture-memory/references/workflow.md).
 
 After successful initialization, register the project:
 

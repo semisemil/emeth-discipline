@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { loadArchitecture, readArchitectureDocument } = require('../../../dashboard/architecture.js');
-const { jsonFile, safePath, WORK, hash } = require('./storage.js');
+const { hash } = require('./storage.js');
 
 const MAX_CORPUS_BYTES = 32 * 1024 * 1024;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -92,10 +92,6 @@ function outsideFences(source) {
 function loadRecords(projectRoot) {
   const root = path.normalize(fs.realpathSync(projectRoot));
   const state = loadArchitecture({ root });
-  const pending = jsonFile(safePath(state.architectureRoot, `${WORK}/state.json`), 128 * 1024 * 1024);
-  if (pending && (pending.schema_version !== 1 || !['draft', 'applying', 'applied'].includes(pending.phase))) fail('memory-state-invalid', 'Invalid publication state; inspect the pending workflow before retrieval.');
-  if (pending?.phase === 'applying') fail('memory-applying', 'Memory publication is incomplete; resume workflow.js apply first.');
-  if (jsonFile(safePath(state.architectureRoot, `${WORK}/record.json`), 128 * 1024 * 1024)) fail('memory-record-pending', 'Resume record.js ensure before relying on an interrupted record publication');
   const sources = new Map(state.manifest.documents.map((document) => [document.path, readArchitectureDocument(state, document.id).content]));
   return recordsFromSources(state, sources);
 }

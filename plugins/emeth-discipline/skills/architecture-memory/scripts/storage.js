@@ -2,13 +2,11 @@
 
 const fs = require('node:fs');
 const { withFileLock } = require('../../../lib/file-lock');
-const { migrateProject } = require('../../../lib/storage-migration');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const roots = require('../../../lib/document-roots.js');
 const { TextDecoder } = require('node:util');
 
-const BINDING = '.emeth/architecture.json';
 const WORK = '.architecture-memory/work';
 function fail(code, message) { throw Object.assign(new Error(message), { code }); }
 function relative(value) {
@@ -46,21 +44,11 @@ function atomicWrite(file, text) {
 }
 function hash(value) { return value === null ? null : crypto.createHash('sha256').update(value).digest('hex'); }
 function saveJson(file, value) { atomicWrite(file, `${JSON.stringify(value, null, 2)}\n`); }
-function rootPath(project, value) {
-  const directory = roots.rootPath(project, value);
-  roots.checkOwner(project, directory);
-  return directory;
-}
-function binding(project) {
-  migrateProject(project);
-  const value = jsonFile(safePath(project, BINDING), 4096);
-  if (value === null) return null;
-  if (value.schema_version !== 1 || Object.keys(value).some(key => !['root', 'schema_version', 'enabled'].includes(key))
-      || (value.enabled !== undefined && typeof value.enabled !== 'boolean')
-      || typeof value.root !== 'string' || !value.root.trim()) fail('memory-binding-invalid', 'Invalid project memory binding.');
-  const root = roots.architectureSetting(project) || value.root;
-  roots.rootPath(project, root);
-  return { ...value, root };
+function assertPublished(directory) {
+  const pending = jsonFile(safePath(directory, `${WORK}/state.json`), 128 * 1024 * 1024);
+  if (pending && (pending.schema_version !== 1 || !['draft', 'applying', 'applied'].includes(pending.phase))) fail('memory-state-invalid', 'Invalid publication state; inspect the pending workflow before retrieval.');
+  if (pending?.phase === 'applying') fail('memory-applying', 'Memory publication is incomplete; resume workflow.js apply first.');
+  if (jsonFile(safePath(directory, `${WORK}/record.json`), 128 * 1024 * 1024)) fail('memory-record-pending', 'Resume record.js ensure before relying on an interrupted record publication');
 }
 function exclusive(root, action) {
   const file = safePath(root, `${WORK}/lock`);
@@ -69,5 +57,5 @@ function exclusive(root, action) {
   if (!fs.existsSync(ignored)) fs.writeFileSync(ignored, '*\n');
   return withFileLock(file, action, { code: 'memory-locked', message: 'Memory is locked; inspect its owner before removing it.' });
 }
-module.exports = { BINDING, WORK, fail, relative, safePath, textFile, jsonFile, atomicWrite, hash, saveJson, binding, exclusive,
-  rootPath, prepareRoot: roots.prepareRoot, architectureSetting: roots.architectureSetting };
+module.exports = { WORK, fail, relative, safePath, textFile, jsonFile, atomicWrite, hash, saveJson, assertPublished, exclusive,
+  MANIFEST: roots.ARCHITECTURE_MANIFEST, architectureRoot: roots.architectureRoot, prepareRoot: roots.prepareRoot };

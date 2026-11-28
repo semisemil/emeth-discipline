@@ -5,7 +5,7 @@ const { migrateProject } = require('./storage-migration');
 const path = require('node:path');
 const { logDiagnostic } = require('./rules-state');
 const host = require('./host');
-const { designStorage } = require('./document-roots');
+const { designStorage, workingProjectRoot } = require('./document-roots');
 const issueModel = require('../skills/issue-ledger/lib/issue-model');
 
 const ISSUE_DOCUMENT = Object.freeze({
@@ -81,9 +81,7 @@ function notice(input) {
     if (!documentSkill) {
       return '';
     }
-    const projectRoot = typeof input.cwd === 'string' && input.cwd.length > 0
-      ? path.resolve(input.cwd)
-      : process.cwd();
+    const projectRoot = workingProjectRoot(typeof input.cwd === 'string' ? input.cwd : process.cwd());
     return `Next ${documentSkill.label} number: ${nextDocumentId(projectRoot, documentSkill)}`;
   } catch (error) {
     logDiagnostic({

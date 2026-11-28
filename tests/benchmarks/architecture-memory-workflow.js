@@ -47,7 +47,7 @@ try {
   capture('update', 'workflow.js classify --project-root <project> --path src/server.js --effect architecture --reason "Storage changed to database."', () => W.classify(root, { path: 'src/server.js', effect: 'architecture', reason: 'Storage changed to database.' }));
   fs.appendFileSync(path.join(update.draft, '02-containers.md'), '\nStorage now uses database.\n');
   capture('interruption', 'workflow.js apply --project-root <project>', () => {
-    try { W.apply(root, {}, { afterWrite() { throw new Error('simulated interruption'); } }); }
+    try { W.apply(root, { afterWrite() { throw new Error('simulated interruption'); } }); }
     catch (error) { return { error: error.message }; }
     throw Error('Expected interruption');
   });

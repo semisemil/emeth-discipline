@@ -29,8 +29,10 @@ function fixture(t) {
     fs.writeFileSync(target, text);
   };
   const memory = () => {
-    write('.emeth/architecture.json', JSON.stringify({ schema_version: 1, root: 'docs/architecture' }));
-    write('docs/architecture/.architecture-memory/manifest.json', JSON.stringify({ schema_version: 2, managed: true }));
+    write('docs/architecture/.architecture-memory/manifest.json', JSON.stringify({
+      schema_version: 2, managed: true, language: 'en',
+      git_checkpoint: { revision: null, branch_at_check: null, checked_at: null }, documents: [],
+    }));
   };
   const run = (event, options = {}) => spawnSync(process.execPath, [path.join(plugin, 'hooks/run.js')], {
     encoding: 'utf8', windowsHide: true, env: { ...env, ...options.env },
@@ -56,9 +58,9 @@ test('numbering and memory notices compose independently, including a failed num
   const f = fixture(t); f.memory();
   const response = output(f.run({ prompt: '/emeth-discipline:development-design' }));
   assert.match(response.hookSpecificOutput.additionalContext, /\bDESIGN-0001\b/);
-  assert.ok(response.hookSpecificOutput.additionalContext.includes('.emeth/architecture.json'));
+  assert.match(response.hookSpecificOutput.additionalContext, /connected at "docs\/architecture" via its managed manifest/);
   const issues = path.join(f.root, '.emeth/issues');
-  fs.mkdirSync(issues);
+  fs.mkdirSync(issues, { recursive: true });
   const preload = path.join(f.root, 'deny-issue-read.cjs');
   fs.writeFileSync(preload, `const fs = require('node:fs'); const read = fs.readdirSync;
     fs.readdirSync = (file, ...args) => {
@@ -68,12 +70,33 @@ test('numbering and memory notices compose independently, including a failed num
   const fallback = output(f.run({ session_id: 'session-b', prompt: '/emeth-discipline:issue-ledger' }, {
     env: { NODE_OPTIONS: '--require ' + JSON.stringify(preload) },
   }));
-  assert.ok(fallback.hookSpecificOutput.additionalContext.includes('.emeth/architecture.json'));
+  assert.match(fallback.hookSpecificOutput.additionalContext, /connected at "docs\/architecture"/);
   assert.doesNotMatch(fallback.hookSpecificOutput.additionalContext, /\bPL-\d{4,}\b/);
   const entry = JSON.parse(fs.readFileSync(path.join(f.root, '.codex/log/emeth-hook.log'), 'utf8').trim());
   assert.equal(entry.hook, 'next-document-number');
   assert.equal(entry.code, 'EACCES');
   assert.equal(entry.filePath, issues);
+});
+
+test('Design and Issue number notices use the parent project until a nested Git root', t => {
+  const f = fixture(t);
+  f.write('.emeth/designs/DESIGN-0007-existing/DESIGN.md', '# Existing Design');
+  const template = fs.readFileSync(path.join(f.plugin, 'skills/issue-ledger/assets/templates/issue-objective.json'), 'utf8');
+  const issue = JSON.parse(template.replace(/REPLACE: [^"]*/g, 'Numbering'));
+  issue.identity.id = 'PL-0011';
+  issue.created_at = issue.updated_at = '2026-08-17T00:00:00.000Z';
+  f.write('.emeth/issues/PL-0011.json', JSON.stringify(issue));
+  const working = path.join(f.root, 'src', 'ui');
+  const nested = path.join(working, 'embedded');
+  fs.mkdirSync(path.join(nested, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(nested, 'src'));
+  const request = (cwd, skill) => output(f.run({ cwd, prompt: `/emeth-discipline:${skill}` })).hookSpecificOutput.additionalContext;
+  for (const cwd of [f.root, working]) {
+    assert.match(request(cwd, 'development-design'), /Next design number: DESIGN-0008/);
+    assert.match(request(cwd, 'issue-ledger'), /Next issue number: PL-0012/);
+  }
+  assert.match(request(path.join(nested, 'src'), 'development-design'), /Next design number: DESIGN-0001/);
+  assert.match(request(path.join(nested, 'src'), 'issue-ledger'), /Next issue number: PL-0001/);
 });
 
 test('Codex workflow commands preserve the exact request without a Design number', (t) => {
@@ -231,9 +254,9 @@ test('host-specific Memory state stays separate for the same project and session
   const claudeEnv = claudeEnvironment(f);
   const codexEnv = { CLAUDE_PLUGIN_DATA: claudeEnv.CLAUDE_PLUGIN_DATA, CLAUDE_PLUGIN_ROOT: f.plugin };
   const codex = output(f.run({ prompt: '$emeth-discipline focus' }, { env: codexEnv }));
-  assert.ok(codex.hookSpecificOutput.additionalContext.includes('.emeth/architecture.json'));
+  assert.match(codex.hookSpecificOutput.additionalContext, /via its managed manifest/);
   const claude = output(f.run({ prompt: 'Continue.' }, { env: claudeEnv }));
-  assert.ok(claude.hookSpecificOutput.additionalContext.includes('.emeth/architecture.json'));
+  assert.match(claude.hookSpecificOutput.additionalContext, /via its managed manifest/);
   assert.deepEqual(output(f.run({ prompt: 'Continue.' }, { env: claudeEnv })), {});
   assert.deepEqual(output(f.run({ prompt: 'Continue.' }, { env: codexEnv })), {});
   for (const directory of [f.env.PLUGIN_DATA, claudeEnv.CLAUDE_PLUGIN_DATA]) {

@@ -6,7 +6,6 @@ const path = require('node:path');
 const test = require('node:test');
 const { spawnSync } = require('node:child_process');
 const W = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/workflow.js');
-const S = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/storage.js');
 const { loadRecords } = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/memory.js');
 const { connectionStatus, notice } = require('../plugins/emeth-discipline/lib/architecture-memory.js');
 
@@ -43,18 +42,20 @@ test('init freezes committed evidence while preserving uncommitted code and publ
   const head = f.git('rev-parse', 'HEAD');
   f.write('src/server.js', 'const store = "uncommitted-database";\n');
   const begun = W.begin(f.root, 'init', { language: 'ko' });
-  assert.equal(fs.existsSync(path.join(f.root, S.BINDING)), false);
+  assert.equal(notice({ cwd: f.root, session_id: 'init' }, { dataRoot: path.join(f.root, 'hook-data') }), '');
   assert.equal(fs.existsSync(path.join(f.root, 'docs/architecture/.architecture-memory/manifest.json')), false);
   const evidence = W.source(f.root, { path: 'src/server.js' });
   assert.match(evidence.text, /"memory"/);
   assert.doesNotMatch(evidence.text, /uncommitted/);
   assert.equal(evidence.source_revision, head);
   assert.throws(() => W.apply(f.root), { code: 'memory-baseline-incomplete' });
-  assert.equal(fs.existsSync(path.join(f.root, S.BINDING)), false);
+  assert.equal(notice({ cwd: f.root, session_id: 'init' }, { dataRoot: path.join(f.root, 'hook-data') }), '');
   fill(begun);
   assert.equal(W.apply(f.root).status, 'applied');
   assert.equal(f.manifest().git_checkpoint.revision, head);
-  assert.equal(S.binding(f.root).root, 'docs/architecture');
+  assert.match(notice({ cwd: f.root, session_id: 'init' }, { dataRoot: path.join(f.root, 'hook-data') }), /connected at "docs\/architecture"/);
+  assert.equal(fs.existsSync(path.join(f.root, '.emeth/architecture.json')), false);
+  assert.equal(W.begin(f.root, 'init').status, 'current');
   assert.match(fs.readFileSync(path.join(f.root, 'src/server.js'), 'utf8'), /uncommitted-database/);
 });
 
@@ -105,9 +106,10 @@ test('partial publication resumes without reclassification and preserves the old
   W.classify(f.root, { prefix: 'src/', effect: 'architecture', reason: 'New store.' });
   fs.appendFileSync(path.join(begun.draft, '02-containers.md'), '\nNew storage.\n');
   fs.appendFileSync(path.join(begun.draft, '04-context.md'), '\nNew operating implication.\n');
-  assert.throws(() => W.apply(f.root, {}, { afterWrite() { throw new Error('simulated interruption'); } }), /simulated interruption/);
+  assert.throws(() => W.apply(f.root, { afterWrite() { throw new Error('simulated interruption'); } }), /simulated interruption/);
   assert.equal(f.manifest().git_checkpoint.revision, base);
   assert.throws(() => loadRecords(f.root), { code: 'memory-applying' });
+  assert.equal(connectionStatus(f.root).status, 'unavailable');
   assert.equal(W.begin(f.root, 'update').status, 'applying');
   assert.equal(W.apply(f.root).status, 'applied');
   assert.equal(f.manifest().git_checkpoint.revision, f.git('rev-parse', 'HEAD'));
@@ -127,7 +129,7 @@ test('foreign edits are preserved both before publication and during interrupted
   assert.throws(() => W.apply(f.root), { code: 'memory-target-changed' });
   assert.match(fs.readFileSync(live, 'utf8'), /Concurrent user edit/);
   fs.writeFileSync(live, before);
-  assert.throws(() => W.apply(f.root, {}, { afterWrite() { throw new Error('interrupted'); } }), /interrupted/);
+  assert.throws(() => W.apply(f.root, { afterWrite() { throw new Error('interrupted'); } }), /interrupted/);
   fs.appendFileSync(live, '\nLater user edit.\n');
   assert.throws(() => W.apply(f.root), { code: 'memory-target-changed' });
   assert.match(fs.readFileSync(live, 'utf8'), /Later user edit/);

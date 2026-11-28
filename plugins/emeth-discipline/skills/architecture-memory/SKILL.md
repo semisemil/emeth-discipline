@@ -6,7 +6,7 @@ description: "Record durable context in connected project architecture documents
 # Architecture Memory
 
 This skill reads and maintains project architecture documents.
-Their location is configured by `root` in `.emeth/architecture.json`.
+Emeth connects automatically to the published managed manifest under the architecture root in `.emeth/documents.json`, defaulting to `docs/architecture`.
 Codex's built-in memory has separate instructions and storage.
 
 Creating a Design creates the initial project architecture documents unless recording is disabled.

@@ -61,7 +61,7 @@ Run commands with UTF-8 JSON on stdin, except `scaffold` and `recover`:
 node <plugin-root>/skills/architecture-memory/scripts/author.js <command> --project-root <project>
 ```
 
-Use `--root <directory>` for an unconnected custom-root draft.
+Set the architecture location in `.emeth/documents.json` before starting a draft at a custom root.
 Commands target the pending init/update draft, or the connected architecture documents otherwise.
 `target: draft` still needs workflow `apply`.
 

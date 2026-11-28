@@ -301,15 +301,15 @@ function plan(state, sources, command, input) {
   return { payload: { documents: [...patches.values()].filter(item => item.intro || item.edits.length) }, result };
 }
 
-function run(project, command, input = {}, options = {}) {
+function run(project, command, input = {}) {
   project = fs.realpathSync(project);
-  const found = W.locate(project, options.root);
+  const found = W.locate(project);
   if (!fs.existsSync(found.directory)) S.fail('memory-not-initialized', 'Run workflow.js init or record.js ensure first.');
   return S.exclusive(found.directory, () => {
     const pending = fs.existsSync(S.safePath(found.directory, `${S.WORK}/state.json`)) ? W.loadState(found.directory) : null;
     if (pending?.phase === 'applying') S.fail('memory-work-pending', 'Resume workflow.js apply first.');
     const draft = pending?.phase === 'draft';
-    if (S.binding(project)?.enabled === false || (!draft && (!S.binding(project) || !found.existing?.manifest.managed))) S.fail('memory-disabled', 'Memory is not connected or is disabled.');
+    if (!draft && !found.existing?.manifest.managed) S.fail('memory-disabled', 'Memory is not initialized or is disabled.');
     const directory = draft ? W.draftDirectory(found.directory) : found.directory;
     const journal = S.safePath(directory, `${S.WORK}/record.json`);
     if (command === 'recover') {
@@ -354,10 +354,10 @@ function main() {
     const [command, ...args] = process.argv.slice(2);
     if (!['scaffold', 'document', 'component', 'decision', 'section', 'append', 'reorganize', 'read', 'recover'].includes(command)) invalid('Commands: scaffold, document, component, decision, section, append, reorganize, read, recover.');
     const options = {};
-    const allowed = command === 'append' ? ['project-root', 'root', 'document'] : ['project-root', 'root'];
+    const allowed = command === 'append' ? ['project-root', 'document'] : ['project-root'];
     for (let i = 0; i < args.length; i += 2) {
       const key = args[i].replace(/^--/, '');
-      if (args[i] !== `--${key}` || !allowed.includes(key) || options[key] !== undefined || !args[i + 1]) invalid('Use --project-root, optional --root, and --document with append.');
+      if (args[i] !== `--${key}` || !allowed.includes(key) || options[key] !== undefined || !args[i + 1]) invalid('Use --project-root and --document with append.');
       options[key] = args[i + 1];
     }
     let input = {};
@@ -365,7 +365,7 @@ function main() {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(0));
       input = command === 'append' ? { document: options.document, markdown: text } : JSON.parse(text);
     }
-    process.stdout.write(JSON.stringify(run(options['project-root'], command, input, options)) + '\n');
+    process.stdout.write(JSON.stringify(run(options['project-root'], command, input)) + '\n');
   } catch (error) {
     process.stderr.write(JSON.stringify({ error: { code: error.code || 'memory-author-failed', message: error.message } }) + '\n');
     process.exitCode = 1;

@@ -59,6 +59,12 @@ test('one external root owns Design creation, reads, revisions, status, numberin
   assert.equal(contract.status, 0, contract.stderr);
   assert.equal(JSON.parse(contract.stdout).documents[0].body, '# Contract\n\nReturn the receipt ID.');
   assert.equal(nextDocumentId(f.project, DOCUMENT_SKILLS['/emeth-discipline:development-design']), 'DESIGN-0002');
+  const subdirectory = path.join(f.project, 'src');
+  fs.mkdirSync(subdirectory);
+  const hook = f.cli('hooks/run.js', [], JSON.stringify({ cwd: subdirectory, hook_event_name: 'UserPromptSubmit',
+    session_id: 'design-number', turn_id: 'first', prompt: '/emeth-discipline:development-design' }));
+  assert.equal(hook.status, 0, hook.stderr);
+  assert.match(JSON.parse(hook.stdout).hookSpecificOutput.additionalContext, /Next design number: DESIGN-0002/);
   const registryPath = path.join(f.temporary, 'projects.json');
   f.write(registryPath, JSON.stringify({ schema_version: 1, projects: [{ ...f.projectRecord, registered_at: '2026-10-12T00:00:00.000Z' }] }));
   const service = new ProjectIndexService({ registryOptions: { registryPath } });
@@ -82,7 +88,8 @@ test('external architecture baseline, authoring, retrieval and Git reconciliatio
   const architecture = path.join(f.vault, 'architecture');
   const manifest = () => JSON.parse(fs.readFileSync(path.join(architecture, '.architecture-memory/manifest.json'), 'utf8'));
   assert.equal(manifest().git_checkpoint.revision, baseline);
-  assert.ok(notice({ cwd: f.project, thread_id: 'external-root' }, { dataRoot: path.join(f.temporary, 'hooks') }).includes('.emeth/architecture.json'));
+  assert.match(notice({ cwd: f.project, thread_id: 'external-root' }, { dataRoot: path.join(f.temporary, 'hooks') }), /via its managed manifest/);
+  assert.equal(fs.existsSync(path.join(f.project, '.emeth/architecture.json')), false);
   const read = f.cli('skills/architecture-memory/scripts/memory.js', ['read', '--project-root', f.project, '--id', section.ids[0]]);
   assert.equal(read.status, 0, read.stderr);
   const receipt = JSON.parse(read.stdout).documents[0].sections[0].receipt;

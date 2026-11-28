@@ -4,16 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { TextDecoder } = require('node:util');
 const roots = require('../lib/document-roots.js');
+const { assertPublished } = require('../skills/architecture-memory/scripts/storage.js');
 
 const { rootKey } = require('./registry.js');
 const { ProjectApiError } = require('./records/project-index.js');
 
-const MANIFEST_NAME = 'manifest.json';
-const MEMORY_DIRECTORY = '.architecture-memory';
+const MEMORY_DIRECTORY = path.posix.dirname(roots.ARCHITECTURE_MANIFEST);
 const MAX_MANIFEST_BYTES = 256 * 1024;
 const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
-const MAX_DISCOVERY_DEPTH = 8;
-const MAX_DISCOVERY_DIRECTORIES = 1024;
 const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const GIT_OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const DOCUMENT_KINDS = new Set([
@@ -153,86 +151,6 @@ function readSecureFile(options) {
   }
 }
 
-function discoverManifest(projectRoot) {
-  const setting = roots.architectureSetting(projectRoot);
-  if (setting && (roots.configuredRoot(projectRoot, 'architecture') || !setting.startsWith('docs/'))) {
-    const directory = roots.rootPath(projectRoot, setting);
-    roots.checkOwner(projectRoot, directory);
-    const manifestPath = path.join(directory, MEMORY_DIRECTORY, MANIFEST_NAME);
-    if (!fs.existsSync(manifestPath)) throw architectureError('architecture-not-found', '아키텍처 메모리를 찾을 수 없습니다.', 404);
-    return { docsRoot: directory, manifestPath, configured: true };
-  }
-  const docsPath = path.join(projectRoot, 'docs');
-  let docsRoot;
-  try {
-    docsRoot = realpath(docsPath);
-    if (!fs.statSync(docsRoot).isDirectory() || !roots.inside(projectRoot, docsRoot)) {
-      throw new Error('docs outside project');
-    }
-  } catch (error) {
-    if (error.code === 'ENOENT') {
-      throw architectureError('architecture-not-found', '아키텍처 메모리를 찾을 수 없습니다.', 404);
-    }
-    throw architectureError('architecture-unavailable', '아키텍처 문서 디렉터리를 읽을 수 없습니다.', 409, error);
-  }
-
-  const manifests = [];
-  const queue = [{ directory: docsRoot, depth: 0 }];
-  let visited = 0;
-  while (queue.length > 0) {
-    const current = queue.shift();
-    visited += 1;
-    if (visited > MAX_DISCOVERY_DIRECTORIES) {
-      throw architectureError(
-        'architecture-discovery-limit',
-        '아키텍처 메모리 탐색 범위를 초과했습니다.',
-      );
-    }
-
-    let entries;
-    try {
-      entries = fs.readdirSync(current.directory, { withFileTypes: true });
-    } catch (error) {
-      throw architectureError(
-        'architecture-unavailable',
-        '아키텍처 문서 디렉터리를 읽을 수 없습니다.',
-        409,
-        error,
-      );
-    }
-    for (const entry of entries) {
-      if (entry.name === MEMORY_DIRECTORY && entry.isDirectory()) {
-        const candidate = path.join(current.directory, entry.name, MANIFEST_NAME);
-        if (fs.existsSync(candidate)) {
-          manifests.push(candidate);
-        }
-        continue;
-      }
-      if (current.depth >= MAX_DISCOVERY_DEPTH || !entry.isDirectory()) {
-        continue;
-      }
-      const child = path.join(current.directory, entry.name);
-      let childReal;
-      try {
-        childReal = realpath(child);
-      } catch {
-        continue;
-      }
-      if (roots.inside(docsRoot, childReal)) {
-        queue.push({ directory: childReal, depth: current.depth + 1 });
-      }
-    }
-  }
-
-  if (manifests.length === 0) {
-    throw architectureError('architecture-not-found', '아키텍처 메모리를 찾을 수 없습니다.', 404);
-  }
-  if (manifests.length !== 1) {
-    throw architectureError('architecture-ambiguous', '아키텍처 메모리 매니페스트가 여러 개입니다.');
-  }
-  return { docsRoot, manifestPath: manifests[0] };
-}
-
 function validNullableString(value, options = {}) {
   return value === null || (typeof value === 'string'
     && value.length > 0
@@ -329,33 +247,35 @@ function parseManifest(content, options = {}) {
 
 function loadArchitecture(project, options = {}) {
   const projectRoot = canonicalProjectRoot(project);
-  const { docsRoot, manifestPath, configured } = discoverManifest(projectRoot);
-  const architectureRootPath = path.dirname(path.dirname(manifestPath));
   let architectureRoot;
   try {
-    architectureRoot = realpath(architectureRootPath);
-    if (!fs.statSync(architectureRoot).isDirectory()
-        || (!configured && !roots.inside(projectRoot, architectureRoot))
-        || !roots.inside(docsRoot, architectureRoot)) {
-      throw new Error('architecture root outside docs');
-    }
+    architectureRoot = roots.architectureRoot(projectRoot);
   } catch (error) {
-    throw architectureError('architecture-unavailable', '아키텍처 문서 디렉터리를 읽을 수 없습니다.', 409, error);
+    throw architectureError(error.code || 'architecture-unavailable', error.message, 409, error);
+  }
+  const manifestPath = path.join(architectureRoot, roots.ARCHITECTURE_MANIFEST);
+  if (!fs.existsSync(manifestPath)) {
+    throw architectureError('architecture-not-found', `아키텍처 메모리를 찾을 수 없습니다: ${toRelative(projectRoot, architectureRoot)}`, 404);
   }
 
   const manifestFile = readSecureFile({
     path: manifestPath,
     projectRoot,
-    storageRoot: configured ? docsRoot : projectRoot,
-    boundaryRoot: docsRoot,
+    storageRoot: architectureRoot,
+    boundaryRoot: architectureRoot,
     maxBytes: MAX_MANIFEST_BYTES,
     tooLargeMessage: '아키텍처 매니페스트가 256 KiB 한도를 초과합니다.',
     utf8Code: 'architecture-manifest-invalid-utf8',
     utf8Message: '아키텍처 매니페스트가 올바른 UTF-8이 아닙니다.',
   });
+  const manifest = parseManifest(manifestFile.content, options);
+  if (manifest.managed && !options.allowUnpublished) {
+    try { assertPublished(architectureRoot); }
+    catch (error) { throw architectureError(error.code || 'architecture-unavailable', error.message, 409, error); }
+  }
   return {
     architectureRoot,
-    manifest: parseManifest(manifestFile.content, options),
+    manifest,
     manifestRelativePath: toRelative(projectRoot, manifestPath),
     projectRoot,
   };
@@ -438,7 +358,6 @@ module.exports = {
   DOCUMENT_KINDS,
   MAX_DOCUMENT_BYTES,
   MAX_MANIFEST_BYTES,
-  discoverManifest,
   loadArchitecture,
   parseManifest,
   readArchitectureDocument,

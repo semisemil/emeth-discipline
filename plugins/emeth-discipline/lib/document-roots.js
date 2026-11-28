@@ -6,6 +6,8 @@ const path = require('node:path');
 const CONFIG = '.emeth/documents.json';
 const OWNER = '.emeth-project.json';
 const DESIGN_PREFIX = '.emeth/designs/';
+const DEFAULT_ARCHITECTURE_ROOT = 'docs/architecture';
+const ARCHITECTURE_MANIFEST = '.architecture-memory/manifest.json';
 function fail(code, message) { throw Object.assign(new Error(message), { code }); }
 function identity(value) { const resolved = path.resolve(value); return process.platform === 'win32' ? resolved.toLowerCase() : resolved; }
 function inside(root, target) {
@@ -90,11 +92,21 @@ function designTarget(project, relativePath) {
 function designReference(project, file) {
   return DESIGN_PREFIX + path.relative(designStorage(project).directory, file).split(path.sep).join('/');
 }
-function architectureSetting(project) {
-  const configured = configuredRoot(project, 'architecture');
-  if (configured) return configured.split(path.sep).join('/');
-  const binding = readJson(path.join(project, '.emeth', 'architecture.json'));
-  return binding?.root || null;
+function architectureRoot(project) {
+  const directory = configuredRoot(project, 'architecture') || rootPath(project, DEFAULT_ARCHITECTURE_ROOT);
+  checkOwner(project, directory);
+  return directory;
+}
+function workingProjectRoot(cwd) {
+  const start = path.resolve(cwd || process.cwd());
+  let directory = start;
+  while (true) {
+    if (['.git', '.emeth', '.proofline', `${DEFAULT_ARCHITECTURE_ROOT}/${ARCHITECTURE_MANIFEST}`]
+      .some(marker => fs.existsSync(path.join(directory, marker)))) return directory;
+    const parent = path.dirname(directory);
+    if (parent === directory) return start;
+    directory = parent;
+  }
 }
 module.exports = { CONFIG, OWNER, DESIGN_PREFIX, inside, rootPath, configuration, configuredRoot, checkOwner,
-  prepareRoot, designStorage, designTarget, designReference, architectureSetting };
+  prepareRoot, designStorage, designTarget, designReference, ARCHITECTURE_MANIFEST, architectureRoot, workingProjectRoot };

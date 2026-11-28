@@ -6,7 +6,7 @@ const path = require('node:path');
 const S = require('./storage.js');
 const { loadArchitecture, parseManifest, readArchitectureDocument } = require('../../../dashboard/architecture.js');
 const { recordsFromSources, receiptFor, sections } = require('./memory.js');
-const MANIFEST = '.architecture-memory/manifest.json';
+const { MANIFEST } = S;
 const JOURNAL = `${S.WORK}/record.json`;
 const JOURNAL_LIMIT = 128 * 1024 * 1024;
 const INITIAL_CONTEXT = '# Project context\n\nThis memory covers recorded topics only. The codebase has not been surveyed.\n';
@@ -45,16 +45,10 @@ function publish(directory, entries) {
 
 function ensureMemory(project, options = {}) {
   project = fs.realpathSync(project);
-  const binding = S.binding(project);
-  if (binding?.enabled === false) return { status: 'disabled' };
-  let existing;
-  try { existing = loadArchitecture({ root: project }, { allowDisabled: true }); }
-  catch (error) { if (error.code !== 'architecture-not-found') throw error; }
-  if (existing && !existing.manifest.managed) return { status: 'disabled' };
-  const root = S.architectureSetting(project) || binding?.root || (existing && path.relative(project, existing.architectureRoot).split(path.sep).join('/')) || 'docs/architecture';
-  const directory = S.rootPath(project, root);
-  if (existing && path.resolve(directory) !== path.resolve(existing.architectureRoot)) S.fail('memory-root-conflict', 'Memory registration and connection disagree');
-  if (!existing && fs.existsSync(directory) && fs.readdirSync(directory).some(name => !['.architecture-memory', '.emeth-project.json'].includes(name))) {
+  const directory = S.architectureRoot(project);
+  const root = path.relative(project, directory).split(path.sep).join('/');
+  if (fs.existsSync(directory) && !fs.existsSync(S.safePath(directory, MANIFEST))
+      && fs.readdirSync(directory).some(name => !['.architecture-memory', '.emeth-project.json'].includes(name))) {
     if (!fs.existsSync(S.safePath(directory, JOURNAL))) S.fail('memory-root-conflict', 'Preserve existing unregistered architecture documents');
   }
   S.prepareRoot(project, directory);
@@ -63,22 +57,19 @@ function ensureMemory(project, options = {}) {
     if (pending && pending.phase !== 'applied') S.fail('memory-work-pending', 'Finish the pending memory operation before connecting');
     const journal = S.jsonFile(S.safePath(directory, JOURNAL), JOURNAL_LIMIT);
     if (journal) publish(directory, []);
-    let manifest = S.jsonFile(S.safePath(directory, MANIFEST), 256 * 1024);
-    if (manifest && !parseManifest(JSON.stringify(manifest), { allowDisabled: true }).managed) return { status: 'disabled' };
-    const created = !manifest;
-    if (!manifest) {
-      const language = Intl.getCanonicalLocales(options.language || 'en')[0];
-      manifest = { schema_version: 2, managed: true, language,
-        git_checkpoint: { revision: null, branch_at_check: null, checked_at: null },
-        documents: [{ id: 'context', kind: 'context', path: '04-context.md', order: 0, verified_at: null, source_revision: null }] };
-      publish(directory, [
-        { path: '04-context.md', before: null, after: language.startsWith('ko') ? '# 프로젝트 맥락\n\n기록한 주제만 포함한다. 코드베이스 전체를 분석한 상태는 아니다.\n' : INITIAL_CONTEXT },
-        { path: MANIFEST, before: null, after: JSON.stringify(manifest, null, 2) + '\n' },
-      ]);
+    const existing = S.textFile(S.safePath(directory, MANIFEST), 256 * 1024);
+    if (existing !== null) {
+      return parseManifest(existing, { allowDisabled: true }).managed ? { status: 'current', root } : { status: 'disabled' };
     }
-    // Connection is published last; no source inventory or Git baseline is implied.
-    if (!binding) S.saveJson(S.safePath(project, S.BINDING), { schema_version: 1, root });
-    return { status: created ? 'created' : 'current', root };
+    const language = Intl.getCanonicalLocales(options.language || 'en')[0];
+    const manifest = { schema_version: 2, managed: true, language,
+      git_checkpoint: { revision: null, branch_at_check: null, checked_at: null },
+      documents: [{ id: 'context', kind: 'context', path: '04-context.md', order: 0, verified_at: null, source_revision: null }] };
+    publish(directory, [
+      { path: '04-context.md', before: null, after: language.startsWith('ko') ? '# 프로젝트 맥락\n\n기록한 주제만 포함한다. 코드베이스 전체를 분석한 상태는 아니다.\n' : INITIAL_CONTEXT },
+      { path: MANIFEST, before: null, after: JSON.stringify(manifest, null, 2) + '\n' },
+    ]);
+    return { status: 'created', root };
   });
 }
 
@@ -143,14 +134,14 @@ function preparePatch(state, sources, options, payload) {
 }
 
 function patch(project, options, payload) {
-  const binding = S.binding(project);
-  if (!binding || binding.enabled === false) S.fail('memory-disabled', 'Memory is not connected');
-  const directory = S.rootPath(project, binding.root);
+  const directory = S.architectureRoot(project);
+  if (!fs.existsSync(path.join(directory, MANIFEST))) S.fail('memory-disabled', 'Memory is not connected');
   return S.exclusive(directory, () => {
     const pending = S.jsonFile(S.safePath(directory, `${S.WORK}/state.json`), 128 * 1024 * 1024);
     if (pending && pending.phase !== 'applied') S.fail('memory-work-pending', 'Patch the operation draft while init/update is pending');
     if (S.jsonFile(S.safePath(directory, JOURNAL), JOURNAL_LIMIT)) publish(directory, []);
-    const state = loadArchitecture({ root: project });
+    const state = loadArchitecture({ root: project }, { allowDisabled: true });
+    if (!state.manifest.managed) S.fail('memory-disabled', 'Memory is disabled');
     const manifestBefore = S.textFile(S.safePath(directory, MANIFEST), 256 * 1024);
     const sources = new Map(state.manifest.documents.map(doc => [doc.path, readArchitectureDocument(state, doc.id).content]));
     const prepared = preparePatch(state, sources, options, payload);
