@@ -6,7 +6,7 @@ const { migrateProject } = require('../../lib/storage-migration');
 const path = require('node:path');
 const roots = require('../../lib/document-roots.js');
 const { parseCurrentRecord, DEVELOPMENT_ID, DESIGN_ID } = require('./record-parser.js');
-const { readDesignDocuments, assertDocumentSetAvailable } = require('../../lib/design-documents.js');
+const { readDesignDocuments, designSourceResult, assertDocumentSetAvailable } = require('../../lib/design-documents.js');
 const { markdownHeadings } = require('../../lib/markdown-section.js');
 
 const FORMATS = {
@@ -119,8 +119,11 @@ function searchDesigns(root, options = {}) {
     let sources;
     let documents;
     try {
-      assertDocumentSetAvailable(record.source.filePath);
-      documents = record.metadata.documents?.length ? readDesignDocuments(root, record) : [];
+      if (record.metadata.documents?.length) documents = readDesignDocuments(root, record);
+      else {
+        assertDocumentSetAvailable(record.source.filePath);
+        documents = [];
+      }
       sources = [{ document: 'DESIGN.md', text: record.source.text, body: record.body }, ...documents.map(document => ({
         document: path.posix.relative(path.posix.dirname(record.relativePath), document.path), text: document.body, body: document.body,
       }))];
@@ -159,16 +162,15 @@ function searchDesigns(root, options = {}) {
         position += line.length + 1;
       }
     }
-    if (matched) matches.push({ id: record.id, title: record.title, status: record.status, revision: record.revision,
+    if (!matched) continue;
+    const { status, supersededBy } = effectiveContractStatus(record, successors);
+    matches.push({ id: record.id, title: record.title, status, revision: record.revision,
       path: record.relativePath, ...(configured ? { absolute_path: record.source.filePath } : {}),
-      related_issues: record.metadata.related_issues, superseded_by: successors.get(record.id) || record.metadata.superseded_by,
+      related_issues: record.metadata.related_issues, superseded_by: supersededBy || record.metadata.superseded_by,
       hits, hits_truncated: totalHits > hits.length,
-      ...(includeSource && matches.length >= offset && matches.length < offset + limit ? { source: {
-        id: record.id, path: record.relativePath,
-        ...(configured ? { absolute_path: record.source.filePath } : {}),
-        text: record.source.text,
-        ...(includeSource === 'documents' ? { documents } : {}),
-      } } : {}) });
+      ...(includeSource && matches.length >= offset && matches.length < offset + limit ? { source: designSourceResult(record, {
+        documents, document: includeSource === 'overview' ? 'DESIGN.md' : undefined, includeAbsolutePath: configured,
+      }) } : {}) });
   }
   const sourceRevision = fingerprint.digest('hex');
   if (expectedRevision !== undefined && expectedRevision.toLowerCase() !== sourceRevision) fail('design-search-changed', 'Design sources changed; restart search from offset 0');
@@ -196,6 +198,10 @@ function supersessionMap(records) {
   }
   return next;
 }
+function effectiveContractStatus(record, successors) {
+  const supersededBy = successors.get(record.id);
+  return { status: supersededBy ? 'superseded' : record.status, supersededBy };
+}
 function assertDesignWrite(root, metadata, relativePath, records = readDesigns(root)) {
   const others = records.filter(record => {
     if (record.id === metadata.id && record.relativePath !== relativePath) fail('contract-id-conflict', `Design ID already exists: ${metadata.id}`);
@@ -212,15 +218,15 @@ function resolveContract(root, id) {
   if (!DESIGN_ID.test(id)) fail('contract-id-invalid', 'Supply a Design ID');
   const records = readDesigns(root, { requiredId: id });
   const record = records.find(record => record.id === id);
-  const next = supersessionMap(records);
-  if (next.has(id) || record.metadata.superseded_by) {
-    fail('contract-superseded', `${id} is replaced by ${next.get(id) || record.metadata.superseded_by}`);
+  const { status, supersededBy } = effectiveContractStatus(record, supersessionMap(records));
+  const successor = supersededBy || record.metadata.superseded_by;
+  if (successor) {
+    fail('contract-superseded', `${id} is replaced by ${successor}`);
   }
-  if (record.status !== 'ready') fail('contract-not-ready', 'Design must be ready');
-  assertDocumentSetAvailable(record.source.filePath);
+  if (status !== 'ready') fail('contract-not-ready', 'Design must be ready');
   return { ...record, documents: readDesignDocuments(root, record) };
 }
-module.exports = { readDevelopmentRecord, readDesigns, searchDesigns, supersessionMap, assertDesignWrite, resolveContract };
+module.exports = { readDevelopmentRecord, readDesigns, searchDesigns, supersessionMap, effectiveContractStatus, assertDesignWrite, resolveContract };
 
 if (require.main === module) {
   try {

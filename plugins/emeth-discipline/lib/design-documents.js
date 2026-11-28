@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const { readMarkdownSection } = require('./markdown-section.js');
 
 function validateDocumentPaths(paths) {
   if (!Array.isArray(paths) || paths.some(value => typeof value !== 'string'
@@ -15,19 +16,20 @@ function validateDocumentPaths(paths) {
   return paths;
 }
 
-function readDesignDocuments(root, record, documentName) {
+function readDesignDocuments(root, record, { document, text = record.source.text } = {}) {
+  const paths = record.metadata.documents || [];
+  if (document !== undefined && !paths.includes(document)) return [];
   const { readSecureRecord, parseFrontmatter, parseDesignMetadata } = require('../dashboard/records/record-parser.js');
   const directory = path.dirname(record.source.filePath);
   root = record.source.root || root;
   assertDocumentSetAvailable(record.source.filePath);
   const readOverview = () => readSecureRecord(record.source.filePath, { root, directory }).content;
-  const overview = readOverview();
+  const overview = text ?? readOverview();
   const current = parseFrontmatter(overview);
   if (current.body !== record.body || JSON.stringify(parseDesignMetadata(current.metadataText)) !== JSON.stringify(record.metadata)) {
     throw Object.assign(new Error('Design changed while reading its document set'), { code: 'document-changed' });
   }
-  const paths = record.metadata.documents || [];
-  const documents = (documentName === undefined ? paths : paths.filter(name => name === documentName)).map(name => {
+  const documents = (document === undefined ? paths : [document]).map(name => {
     const file = path.join(directory, ...name.split('/'));
     try {
       const { content } = readSecureRecord(file, { root, directory });
@@ -44,6 +46,26 @@ function readDesignDocuments(root, record, documentName) {
   return documents;
 }
 
+function designSourceResult(record, { text = record.source.text, documents, document, section, includeAbsolutePath }) {
+  const name = document ?? 'DESIGN.md';
+  let selected = { path: record.relativePath, text };
+  if (name !== 'DESIGN.md') {
+    validateDocumentPaths([name]);
+    const reference = path.posix.join(path.posix.dirname(record.relativePath), name);
+    const detail = documents.find(entry => entry.path === reference);
+    if (!detail) {
+      throw Object.assign(new Error(`등록된 상세 문서가 아닙니다: ${name}`), { code: 'contract-unavailable' });
+    }
+    selected = { path: detail.path, text: detail.body };
+  }
+  if (section !== undefined) {
+    selected.text = readMarkdownSection(name === 'DESIGN.md' ? record.body : selected.text, section);
+  }
+  return { id: record.id, ...selected,
+    ...(includeAbsolutePath ? { absolute_path: path.join(path.dirname(record.source.filePath), name) } : {}),
+    ...(document === undefined && section === undefined ? { documents } : {}) };
+}
+
 // The pending record survives only an interrupted write, so the failure itself names the recovery command.
 function recoveryMessage(file, reason) {
   const id = /^(DESIGN-\d{4,})/.exec(path.basename(path.dirname(file)))?.[1] || '<DESIGN-ID>';
@@ -58,4 +80,4 @@ function assertDocumentSetAvailable(file) {
   }
 }
 
-module.exports = { validateDocumentPaths, readDesignDocuments, assertDocumentSetAvailable, recoveryMessage };
+module.exports = { validateDocumentPaths, readDesignDocuments, designSourceResult, assertDocumentSetAvailable, recoveryMessage };

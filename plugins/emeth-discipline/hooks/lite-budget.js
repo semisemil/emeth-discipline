@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { dataDir } = require('../lib/host');
-const { getItDoneInvocation, skillInvocation } = require('../lib/request-source');
+const { requestSourcePath, isGetItDoneSource } = require('../lib/request-source');
 
 const sessionKey = /^[a-zA-Z0-9_-]{1,128}$/;
 const testAuthorPath = '/root/lite_test_author';
@@ -47,31 +47,45 @@ function currentUsage(file, threadId, turnId) {
   }
 }
 
-function isGetItDoneSource(source) {
-  if (!fs.existsSync(path.join(source, 'input.md'))) return false;
-  const prompt = fs.readFileSync(path.join(source, 'input.md'), 'utf8');
-  return skillInvocation(prompt) === getItDoneInvocation;
+function pendingNotice(source, agentId) {
+  if (!source) return;
+  const filename = agentId === undefined ? 'lite-budget-notice.json' : 'lite-test-author-budget-' + agentId + '.json';
+  const marker = path.join(path.dirname(source), filename);
+  if (!fs.existsSync(marker)) return marker;
 }
 
-function noticeFor(source, filename, output, limit, notice) {
+function pendingGetItDoneNotice(source, agentId) {
+  const marker = pendingNotice(source, agentId);
+  if (marker && isGetItDoneSource(source)) return marker;
+}
+
+function noticeFor(marker, output, limit, notice) {
   if (!Number.isSafeInteger(output) || output < limit) return;
-  fs.writeFileSync(path.join(source, filename), JSON.stringify({ output_tokens: output }), { flag: 'wx' });
+  fs.writeFileSync(marker, JSON.stringify({ output_tokens: output }), { flag: 'wx' });
   return {
     hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: notice },
   };
 }
 
-function testAuthorNotice(file, transcript, sources, sessionId, turnId) {
+function testAuthorNotice(file, transcript, data, sessionId, turnId) {
   const role = testAuthorIdentity(file, sessionId);
   if (!role || !path.basename(transcript).endsWith('-' + role.id + '.jsonl')) return;
   const usage = currentUsage(file, role.id, turnId);
   if (usage?.session_id !== role.parent || !sessionKey.test(usage?.root_turn_id || '')) return;
-  const source = path.join(sources, role.parent, usage.root_turn_id);
-  const marker = 'lite-test-author-budget-' + role.id + '.json';
-  if (fs.existsSync(path.join(source, marker)) || !isGetItDoneSource(source)) return;
-  const output = usage.thread_token_usage?.output_tokens ?? usage.turn_token_usage?.output_tokens;
-  return noticeFor(source, marker, output, 1_000,
+  const source = requestSourcePath(data, role.parent, usage.root_turn_id);
+  const marker = pendingGetItDoneNotice(source, role.id);
+  if (!marker) return;
+  return testAuthorNoticeFor(marker, usage.thread_token_usage?.output_tokens ?? usage.turn_token_usage?.output_tokens);
+}
+
+function testAuthorNoticeFor(marker, output) {
+  return noticeFor(marker, output, 1_000,
     `This test assignment has generated ${output} tokens. Finish the executable test and hand off its path, run command and result or prerequisite. Add a case only for a required independent observation the current test and existing checks do not cover.`);
+}
+
+function coordinatorNotice(marker, output) {
+  return noticeFor(marker, output, 3_000,
+    `This coordinator turn has generated ${output} tokens. Reuse completed work and evidence. Group the remaining changes and checks needed for the requested deliverable and its verification.`);
 }
 
 function budgetNotice(input) {
@@ -79,20 +93,18 @@ function budgetNotice(input) {
   if (input.hook_event_name !== 'PostToolUse' || !sessionKey.test(sessionId || '') || !sessionKey.test(turnId || '')) return;
   const data = dataDir();
   if (!data) return;
-  const sources = path.join(data, 'request-sources');
-  const source = path.join(sources, sessionId, turnId);
+  const source = requestSourcePath(data, sessionId, turnId);
   const isCoordinator = isGetItDoneSource(source);
-  if (isCoordinator && fs.existsSync(path.join(source, 'lite-budget-notice.json'))) return;
+  const marker = isCoordinator ? pendingNotice(source) : undefined;
+  if (isCoordinator && !marker) return;
   const transcript = sessionTranscript(transcriptPath);
   if (!transcript) return;
   const file = fs.openSync(transcript, 'r');
   try {
-    if (!isCoordinator) return testAuthorNotice(file, transcript, sources, sessionId, turnId);
+    if (!isCoordinator) return testAuthorNotice(file, transcript, data, sessionId, turnId);
     if (!path.basename(transcript).endsWith('-' + sessionId + '.jsonl')) return;
     const usage = currentUsage(file, sessionId, turnId);
-    const output = usage?.turn_token_usage?.output_tokens;
-    return noticeFor(source, 'lite-budget-notice.json', output, 3_000,
-      `This coordinator turn has generated ${output} tokens. Reuse completed work and evidence. Group the remaining changes and checks needed for the requested deliverable and its verification.`);
+    return coordinatorNotice(marker, usage?.turn_token_usage?.output_tokens);
   } finally {
     fs.closeSync(file);
   }

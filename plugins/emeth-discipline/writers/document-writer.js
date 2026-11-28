@@ -17,10 +17,10 @@ const {
   parseSpecMetadata,
   parseDesignMetadata,
 } = require('../dashboard/records/record-parser.js');
-const { assertDesignWrite, readDevelopmentRecord, readDesigns, searchDesigns, supersessionMap } = require('../dashboard/records/development-contracts.js');
+const { assertDesignWrite, readDevelopmentRecord, readDesigns, searchDesigns, supersessionMap, effectiveContractStatus } = require('../dashboard/records/development-contracts.js');
 const { withFileLock } = require('../lib/file-lock.js');
 const { registerProject, rootKey } = require('../dashboard/registry.js');
-const { validateDocumentPaths, readDesignDocuments, assertDocumentSetAvailable, recoveryMessage } = require('../lib/design-documents.js');
+const { validateDocumentPaths, readDesignDocuments, designSourceResult, assertDocumentSetAvailable, recoveryMessage } = require('../lib/design-documents.js');
 const { readMarkdownSection } = require('../lib/markdown-section.js');
 const roots = require('../lib/document-roots.js');
 
@@ -726,37 +726,20 @@ function createDocument(options, sourceBuffer) {
 function readDesignSource(options) {
   const root = canonicalProjectRoot(options.project_root);
   const record = readDevelopmentRecord(root, options.id);
-  const { target, storageRoot } = resolveTarget(root, 'design', record.relativePath);
+  const { target, storageRoot, custom } = resolveTarget(root, 'design', record.relativePath);
   assertDocumentSetAvailable(target);
   const source = readExisting(storageRoot, target);
   if (!source) throw writerError('contract-unavailable', 'Document not found');
   const text = decodeContent(source);
   metadataFor('design', text, options.id);
-  return { record, source, text };
+  return { root, record, source, text, custom };
 }
 
 function readDocument(options) {
-  const projectRoot = canonicalProjectRoot(options.project_root);
-  const { record, text } = readDesignSource(options);
-  const documents = readDesignDocuments(projectRoot, record);
-  const custom = roots.designStorage(projectRoot).configured;
-  if (options.document === undefined && options.section === undefined) {
-    return { id: options.id, path: record.relativePath, ...(custom ? { absolute_path: record.source.filePath } : {}), text, documents };
-  }
-  const name = options.document === undefined ? 'DESIGN.md' : options.document;
-  let selected = { path: record.relativePath, text };
-  if (name !== 'DESIGN.md') {
-    validateDocumentPaths([name]);
-    const documentPath = path.posix.join(path.posix.dirname(record.relativePath), name);
-    const document = documents.find(document => document.path === documentPath);
-    if (!document) throw writerError('contract-unavailable', `등록된 상세 문서가 아닙니다: ${name}`);
-    selected = { path: document.path, text: document.body };
-  }
-  if (options.section !== undefined) {
-    selected.text = readMarkdownSection(name === 'DESIGN.md' ? parseFrontmatter(selected.text).body : selected.text, options.section);
-  }
-  return { id: options.id, ...selected, ...(custom
-    ? { absolute_path: path.join(path.dirname(record.source.filePath), name) } : {}) };
+  const { root, record, text, custom } = readDesignSource(options);
+  const documents = readDesignDocuments(root, record, { text });
+  return designSourceResult(record, { text, documents, document: options.document,
+    section: options.section, includeAbsolutePath: custom });
 }
 
 function withRevision(content, revision) {
@@ -831,8 +814,7 @@ function patchDocument(options, buffer) {
 }
 
 function patchDocumentUnlocked(options, patch, designCatalog) {
-  const { record, source, text } = readDesignSource(options);
-  const root = canonicalProjectRoot(options.project_root);
+  const { root, record, source, text } = readDesignSource(options);
   validateDocumentPaths((patch.documents || []).map(document => document.path));
   let membership = [...(record.metadata.documents || [])];
   const changes = (patch.documents || []).map(document => {
@@ -1187,20 +1169,18 @@ function recoverDocumentSet(options) {
 function listDesigns(options) {
   const root = canonicalProjectRoot(options.project_root);
   const storage = roots.designStorage(root);
-  const records = [];
-  const designs = readDesigns(root, { includeErrors: true }).sort((left, right) => left.id.localeCompare(right.id, 'en')).map(record => {
-    if (record.error) return record;
-    records.push(record);
-    return { id: record.id, title: record.title, kind: record.metadata.kind, status: record.status, revision: record.revision,
-      path: record.relativePath, ...(storage.configured ? { absolute_path: record.source.filePath } : {}),
-      supersedes: record.metadata.supersedes, superseded_by: record.metadata.superseded_by };
-  });
-  // Replacement is declared by the successor; derive it for each replaced Design.
+  const records = readDesigns(root, { includeErrors: true }).sort((left, right) => left.id.localeCompare(right.id, 'en'));
   let next = new Map();
   const diagnostics = [];
   try { next = supersessionMap(records); }
   catch (error) { diagnostics.push({ code: error.code, message: error.message }); }
-  for (const design of designs) if (next.has(design.id)) design.superseded_by = next.get(design.id);
+  const designs = records.map(record => {
+    if (record.error) return record;
+    const { status, supersededBy } = effectiveContractStatus(record, next);
+    return { id: record.id, title: record.title, kind: record.metadata.kind, status, revision: record.revision,
+      path: record.relativePath, ...(storage.configured ? { absolute_path: record.source.filePath } : {}),
+      supersedes: record.metadata.supersedes, superseded_by: supersededBy || record.metadata.superseded_by };
+  });
   return { designs, ...(diagnostics.length ? { diagnostics } : {}) };
 }
 

@@ -89,3 +89,13 @@ test('missing or ambiguous headings and nonmember paths fail without modifying s
   }
   assert.equal(fs.existsSync(f.file('revisions')), false);
 });
+
+test('partial CLI reads still require the whole Design document set', t => {
+  const f = fixture(t);
+  fs.renameSync(f.file('delivery.md'), f.file('delivery-draft.md'));
+  for (const args of [['--section', '운영 조건'], ['--document', 'contracts/request.md', '--section', '접수']]) {
+    const result = f.run('read', args);
+    assert.equal(result.status, 1, result.stdout);
+    assert.equal(result.value.error.code, 'record-unavailable', result.stderr);
+  }
+});

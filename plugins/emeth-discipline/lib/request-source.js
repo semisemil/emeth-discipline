@@ -7,19 +7,28 @@ const host = require('./host');
 const { logDiagnostic } = require('./rules-state');
 
 const getItDoneInvocation = '/emeth-discipline:get-it-done';
+const requestKey = /^[a-zA-Z0-9_-]{1,128}$/;
 
 function skillInvocation(prompt) {
   return prompt.trimStart().split(/\s/, 1)[0].replace(/^\$/, '/');
 }
 
-function capture(directory, input) {
-  for (const field of ['session_id', 'turn_id']) {
-    if (typeof input[field] !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(input[field])) throw new Error('Invalid request source identity');
-  }
+function requestSourcePath(data, sessionId, turnId) {
+  if (!data || ![sessionId, turnId].every(id => typeof id === 'string' && requestKey.test(id))) return;
+  return path.resolve(data, 'request-sources', sessionId, turnId, 'input.md');
+}
+
+function isGetItDoneSource(file) {
+  return !!file && fs.existsSync(file) && skillInvocation(fs.readFileSync(file, 'utf8')) === getItDoneInvocation;
+}
+
+function capture(data, input) {
+  const file = requestSourcePath(data, input.session_id, input.turn_id);
+  if (!file) throw new Error('Invalid request source identity');
   if (typeof input.prompt !== 'string' || typeof input.cwd !== 'string' || !path.isAbsolute(input.cwd)) throw new Error('Request text and absolute working directory are required');
-  const folder = path.join(path.resolve(directory), input.session_id, input.turn_id);
+  const folder = path.dirname(file);
   const bytes = Buffer.from(input.prompt, 'utf8');
-  const receipt = { source: 'UserPromptSubmit', session_id: input.session_id, turn_id: input.turn_id, cwd: input.cwd, path: path.join(folder, 'input.md'), sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+  const receipt = { source: 'UserPromptSubmit', session_id: input.session_id, turn_id: input.turn_id, cwd: input.cwd, path: file, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   const metadata = path.join(folder, 'source.json');
   const serialized = JSON.stringify(receipt);
   if (fs.existsSync(metadata) && JSON.stringify(JSON.parse(fs.readFileSync(metadata, 'utf8'))) !== serialized) throw new Error('Request source identity already belongs to different input');
@@ -44,7 +53,7 @@ function notice(input) {
   const data = host.dataDir();
   if (!data || !input.session_id || !input.turn_id) return '';
   try {
-    const source = capture(path.join(data, 'request-sources'), input);
+    const source = capture(data, input);
     return `Current request source: ${source.path}`;
   } catch (error) {
     logDiagnostic({ hook: 'request-source', event: input.hook_event_name, error });
@@ -52,4 +61,4 @@ function notice(input) {
   }
 }
 
-module.exports = { capture, notice, getItDoneInvocation, skillInvocation };
+module.exports = { notice, requestSourcePath, isGetItDoneSource };

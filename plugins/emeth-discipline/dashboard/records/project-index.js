@@ -22,7 +22,7 @@ const {
   isInside,
   parseCurrentRecord,
 } = require('./record-parser.js');
-const { supersessionMap } = require('./development-contracts.js');
+const { supersessionMap, effectiveContractStatus } = require('./development-contracts.js');
 
 const PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ACTIVE_ISSUE_STATUSES = new Set(['open', 'doing']);
@@ -340,9 +340,9 @@ function parseCandidates(projectState, diagnostics, options = {}) {
   }
   try {
     const next = supersessionMap(records);
-    for (const record of records) if (next.has(record.id)) {
-      record.status = 'superseded';
-      record.supersededBy = next.get(record.id);
+    for (const record of records) {
+      const { status, supersededBy } = effectiveContractStatus(record, next);
+      if (supersededBy) Object.assign(record, { status, supersededBy });
     }
   } catch (error) {
     diagnostics.push(diagnostic(error.code, '.emeth/designs', error.message));
@@ -1031,10 +1031,10 @@ class ProjectIndexService {
         includeBody: true,
         readMode: 'document',
       });
-      if (indexed.supersededBy) { current.status = 'superseded'; current.supersededBy = indexed.supersededBy; }
+      if (indexed.supersededBy) { current.status = indexed.status; current.supersededBy = indexed.supersededBy; }
       if (indexed.contractError) current.status = 'blocked';
-      if (kind === 'design' && documentName !== undefined && current.metadata.documents?.includes(documentName)) {
-        [document] = readDesignDocuments(project.root, current, documentName);
+      if (kind === 'design' && documentName !== undefined) {
+        [document] = readDesignDocuments(project.root, current, { document: documentName });
       }
     } catch (error) {
       this.invalidateProject(project.id);

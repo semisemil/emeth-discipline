@@ -81,11 +81,13 @@ test('paged discovery reaches every related Design beyond the first page, includ
   }
   assert.equal(seen.at(-1).source.documents.length,16);
   assert.equal(seen.at(-1).source.documents.at(-1).body,'# Last contract\n\nRecallToken is required here.\n');
+  assert.deepEqual(seen.at(-1).source, f.run('read', ['--id', seen.at(-1).id]));
   const plain = f.search(['--query','RecallToken','--limit','1']);
   assert.equal(Object.hasOwn(plain.matches[0],'source'),false);
   const overview = f.search(['--query','RecallToken','--limit','1','--include-source','overview']);
   assert.equal(Object.hasOwn(overview.matches[0].source,'documents'),false);
   assert.equal(overview.matches[0].source.text,seen[0].source.text);
+  assert.deepEqual(overview.matches[0].source, f.run('read', ['--id', overview.matches[0].id, '--document', 'DESIGN.md']));
   const maximum = f.search(['--query', 'recalltoken', '--limit', '100']);
   assert.equal(maximum.limit, 100);
   assert.equal(maximum.matches.length, 100);

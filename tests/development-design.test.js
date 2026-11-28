@@ -86,6 +86,40 @@ test('a legacy document has one successor without becoming executable or rewriti
   assert.equal(resolveContract(f.project, 'DESIGN-0002').id, 'DESIGN-0002');
 });
 
+test('a draft successor immediately supersedes a ready Design in every current view', t => {
+  const f = fixture(t);
+  const previous = 'DESIGN-0001';
+  const successor = 'DESIGN-0002';
+  const ready = create(f, { id: previous }, ['--memory', 'off']);
+  assert.equal(ready.status, 0, ready.stderr);
+  const original = f.read(ready.value.write.path);
+  assert.equal(resolveContract(f.project, previous).status, 'ready');
+  const draft = create(f, { id: successor, status: 'draft', supersedes: [previous] }, ['--memory', 'off']);
+  assert.equal(draft.status, 0, draft.stderr);
+
+  function view(command, ...args) {
+    const result = spawnSync(process.execPath, [path.join(repo, 'writers/document-writer.js'),
+      command, '--project-root', f.project, ...args], { encoding: 'utf8', env: f.env, windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  const index = buildProjectIndex({ id: '11111111-1111-4111-8111-111111111111', root: f.project }).publicIndex;
+  for (const [name, rows] of [
+    ['search', view('search', '--query', previous).matches],
+    ['list', view('list').designs],
+    ['work context', view('context', '--records', 'designs', '--query', previous).designs.matches],
+    ['dashboard', index.designs],
+  ]) {
+    const row = rows.find(record => record.id === previous);
+    assert.equal(row?.status, 'superseded', name);
+    assert.equal(row.superseded_by, successor, name);
+  }
+  assert.equal(view('list').designs.find(record => record.id === successor).status, 'draft');
+  assert.throws(() => resolveContract(f.project, previous), { code: 'contract-superseded' });
+  assert.throws(() => resolveContract(f.project, successor), { code: 'contract-not-ready' });
+  assert.equal(f.read(ready.value.write.path), original);
+});
+
 test('disabled Memory and an absent connection are preserved by existing Design revisions', t => {
   const f = fixture(t);
   const patch = (old, replacement) => {

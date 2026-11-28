@@ -242,6 +242,7 @@ test('Design detail links open registered Markdown from a configured document ro
   assert.equal(detail.status, 200);
   assert.equal(JSON.parse(detail.body).body, '# Detail\n\n[Overview](../DESIGN.md)');
   assert.equal(JSON.parse(detail.body).relative_path, `.emeth/designs/${id}/${file}`);
+  assert.equal((await request(server, { path: `${route}?file=missing.md` })).status, 409);
   assert.equal((await request(server, { path: `${route}?file=unlisted.md` })).status, 404);
   assert.equal((await request(server, { path: `${route}?file=..%2FUNREGISTERED.md` })).status, 404);
 });

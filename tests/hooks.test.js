@@ -276,7 +276,7 @@ test('Get It Done budget notices apply once to the coordinator and its independe
   assert.deepEqual(usage('normal', 'root-turn', 'normal', 9000), {});
   assert.deepEqual(usage('normal-test', 'test-turn', 'normal', 2000, '/root/lite_test_author'), {});
 
-  capture('lite', '$emeth-discipline:get-it-done\n\nOriginal task.');
+  const source = requestSource(capture('lite', '$emeth-discipline:get-it-done\n\nOriginal task.'));
   assert.deepEqual(usage('lite', 'root-turn', 'lite', 2999), {});
   const coordinator = usage('lite', 'root-turn', 'lite', 3000);
   assert.match(coordinator.hookSpecificOutput.additionalContext, /coordinator turn has generated 3000 tokens/);
@@ -286,4 +286,6 @@ test('Get It Done budget notices apply once to the coordinator and its independe
   const author = usage('test-author', 'test-turn', 'lite', 1000, '/root/lite_test_author');
   assert.match(author.hookSpecificOutput.additionalContext, /test assignment has generated 1000 tokens/);
   assert.deepEqual(usage('test-author', 'followup', 'lite', 2000, '/root/lite_test_author'), {});
+  assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-budget-notice.json'), 'utf8'), '{"output_tokens":3000}');
+  assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-test-author-budget-test-author.json'), 'utf8'), '{"output_tokens":1000}');
 });
