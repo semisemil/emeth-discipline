@@ -910,6 +910,20 @@ function contractText(file) {
     .replace(/\]\(([^)]+)\)/g, (_, target) => `](${displayPath(path.resolve(path.dirname(file), target))})`);
 }
 
+function codeRecordScope(root) {
+  try {
+    const directories = [path.join(root, '.emeth'), path.join(root, '.proofline'), roots.designStorage(root).directory];
+    const memory = require('../lib/architecture-memory.js').connectionStatus(root, { allowUnpublished: true });
+    if (memory.status === 'connected') {
+      const realpath = fs.realpathSync.native || fs.realpathSync;
+      directories.push(realpath(path.resolve(root, memory.root)));
+    }
+    return { directories: [...new Set(directories)] };
+  } catch (error) {
+    return { error };
+  }
+}
+
 function workContext(options) {
   const selected = options.records;
   if (!['issues', 'designs', 'both'].includes(selected)) throw writerError('invalid-argument', 'Supply --records issues|designs|both for the authorized record scope');
@@ -961,15 +975,16 @@ function workContext(options) {
     }) };
     if (!found.complete) result.complete = false;
   }
+  const recordScope = codeLines || contextFiles.length ? codeRecordScope(root) : null;
   if (codeLines) {
     try {
-      const directory = roots.designStorage(root).directory;
-      if (roots.inside(directory, root)) throw writerError('code-context-record-root', 'Configured Design storage covers the code project; use known code paths separately');
-      const globs = ['!.emeth/**', '!.proofline/**', '!node_modules/**'];
-      if (roots.inside(root, directory)) {
-        const relative = path.relative(root, directory).split(path.sep).join('/').replace(/[?*\[\]{}\\]/g, '\\$&');
-        globs.push(`!${relative}/**`);
+      if (recordScope.error) throw recordScope.error;
+      if (recordScope.directories.some(directory => roots.inside(directory, root))) {
+        throw writerError('code-context-record-root', 'A record store covers the code project; use known code paths separately');
       }
+      const excluded = recordScope.directories.filter(directory => roots.inside(root, directory))
+        .map(directory => path.relative(root, directory).split(path.sep).join('/'));
+      const globs = ['!node_modules/**', ...excluded.map(directory => `!${directory.replace(/[?*\[\]{}\\]/g, '\\$&')}/**`)];
       const filters = globs.flatMap(glob => ['--glob', glob]);
       let text = '';
       if (options.query?.trim()) {
@@ -997,8 +1012,7 @@ function workContext(options) {
           if(!contextFiles.includes(file)){matchedCodeFiles.add(file);contextFiles.push(file);}
         }
       } else result.code.files = { unavailable: inventory.error?.message || inventory.stderr || 'Project inventory unavailable' };
-      const pathspecs=['.',':(exclude,literal).emeth',':(exclude,literal).proofline'];
-      if(roots.inside(root,directory))pathspecs.push(':(exclude,literal)'+path.relative(root,directory).split(path.sep).join('/'));
+      const pathspecs = ['.', ...excluded.map(directory => `:(exclude,literal)${directory}`)];
       const status=spawnSync('git',['status','--short','--untracked-files=all','--',...pathspecs],{
         cwd:root,encoding:'utf8',windowsHide:true,shell:false,timeout:10000,maxBuffer:MAX_RECORD_BYTES});
       result.worktree_status=!status.error&&status.status===0
@@ -1030,10 +1044,9 @@ function workContext(options) {
       try {
         const target = fs.realpathSync(path.resolve(root, file));
         const relative = path.relative(root, target).split(path.sep).join('/');
-        const compared = process.platform === 'win32' ? relative.toLowerCase() : relative;
-        if (!roots.inside(root, target) || /^(?:\.emeth|\.proofline)(?:\/|$)/.test(compared)
-            || roots.inside(roots.designStorage(root).directory, target)) {
-          throw writerError('context-file-scope', 'Use the selected record scope for records; file inputs are project source/configuration files');
+        if (recordScope.error) throw recordScope.error;
+        if (!roots.inside(root, target) || recordScope.directories.some(directory => roots.inside(directory, target))) {
+          throw writerError('context-file-scope', 'File inputs are project source/configuration files; use the corresponding record lookup for records');
         }
         const stat = fs.statSync(target);
         if (!stat.isFile() || stat.size > MAX_RECORD_BYTES) throw writerError('context-file-size', 'Requested source is not a bounded regular file');

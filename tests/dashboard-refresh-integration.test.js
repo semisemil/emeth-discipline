@@ -70,12 +70,23 @@ test('registered projects keep records isolated through child-server reads, refr
   assert.ok(firstIndex.flow_signals.some(signal => signal.signal === 'implementation-ready'));
   const firstRoute = `/api/v1/projects/${firstId}/documents/design/DESIGN-0001`;
   const secondRoute = `/api/v1/projects/${secondId}/documents/design/DESIGN-0001`;
+  const dashboardRoute = `/api/v1/projects/${firstId}/dashboard`;
   assert.equal((await get(firstRoute)).body, 'alpha contract');
   assert.equal((await get(secondRoute)).body, 'beta contract');
+  const cached = await get(dashboardRoute);
+  assert.equal(cached.index.read_at, firstIndex.read_at);
+  assert.deepEqual(cached.projects.find(project => project.id === firstId), cached.index.project);
+  assert.equal(cached.projects.find(project => project.id === secondId).name, 'beta');
   fs.writeFileSync(first.document, fs.readFileSync(first.document, 'utf8')
     .replace('"status":"ready"', '"status":"draft"').replace('alpha contract', 'changed alpha contract'));
-  const refreshed = await get(`/api/v1/projects/${firstId}/index`);
-  assert.equal(refreshed.designs[0].status, 'draft');
+  const added = path.join(first.project, '.emeth/designs/DESIGN-0002-added/DESIGN.md');
+  fs.mkdirSync(path.dirname(added));
+  fs.writeFileSync(added, fs.readFileSync(first.document, 'utf8')
+    .replace('"id":"DESIGN-0001"', '"id":"DESIGN-0002"').replace('changed alpha contract', 'added alpha contract'));
+  const refreshed = await get(dashboardRoute);
+  assert.equal(refreshed.index.designs.find(design => design.id === 'DESIGN-0001').status, 'draft');
+  assert.ok(refreshed.index.designs.some(design => design.id === 'DESIGN-0002'));
+  assert.deepEqual(refreshed.projects.find(project => project.id === firstId), refreshed.index.project);
   assert.equal((await get(firstRoute)).body, 'changed alpha contract');
   assert.equal((await get(secondRoute)).body, 'beta contract');
   const available = await fetch(`${origin}/api/v1/projects/${secondId}`, { method: 'DELETE', headers: { Origin: origin } });

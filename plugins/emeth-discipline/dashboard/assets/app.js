@@ -248,12 +248,12 @@
       setError(null);
     }
     try {
-      const [index, projectList] = await Promise.all([
-        api(`/api/v1/projects/${requestProjectId}/index${refresh ? '?refresh=1' : ''}`),
-        refresh || updateProjects ? api('/api/v1/projects') : null,
-      ]);
+      const includeProjects = refresh || updateProjects;
+      const route = includeProjects ? 'dashboard' : 'index';
+      const data = await api(`/api/v1/projects/${requestProjectId}/${route}${refresh ? '?refresh=1' : ''}`);
       if (!indexRequestGate.isCurrent(request, state.selectedProjectId)) return;
-      if (projectList) state.projects = projectList.projects || [];
+      const index = includeProjects ? data.index : data;
+      if (includeProjects) state.projects = data.projects || [];
       const projectPosition = state.projects.findIndex((item) => item.id === requestProjectId);
       if (projectPosition >= 0) {
         state.projects[projectPosition] = { ...state.projects[projectPosition], ...index.project };

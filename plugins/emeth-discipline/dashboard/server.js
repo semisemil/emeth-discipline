@@ -362,14 +362,16 @@ function routeApiRequest(request, response, target, options, service, architectu
     return true;
   }
 
-  const indexMatch = target.pathname.match(/^\/api\/v1\/projects\/([0-9a-f-]+)\/index$/i);
+  const indexMatch = target.pathname.match(/^\/api\/v1\/projects\/([0-9a-f-]+)\/(index|dashboard)$/i);
   if ((request.method === 'GET' || request.method === 'HEAD') && indexMatch) {
     if (target.search !== '' && target.search !== '?refresh=1') {
       throw new ProjectApiError('query-invalid', '허용되지 않은 query입니다.', 400);
     }
-    sendJson(request, response, 200, service.getIndex(indexMatch[1], {
-      refresh: target.search === '?refresh=1',
-    }));
+    const refresh = { refresh: target.search === '?refresh=1' };
+    const snapshot = indexMatch[2].toLowerCase() === 'dashboard'
+      ? service.getDashboard(indexMatch[1], refresh)
+      : service.getIndex(indexMatch[1], refresh);
+    sendJson(request, response, 200, snapshot);
     return true;
   }
 

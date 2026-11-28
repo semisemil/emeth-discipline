@@ -1,16 +1,16 @@
 'use strict';
 
 const fs = require('node:fs');
-const { spawnSync } = require('node:child_process');
 const host = require('./host');
 const path = require('node:path');
 const S = require('../skills/architecture-memory/scripts/storage.js');
+const { sourceChanges } = require('../skills/architecture-memory/scripts/git-sources.js');
 const { workingProjectRoot } = require('./document-roots');
 const { loadArchitecture } = require('../dashboard/architecture.js');
 
-function readConnection(project) {
+function readConnection(project, { allowUnpublished = false } = {}) {
   try {
-    const state = loadArchitecture({ root: fs.realpathSync(project) }, { allowDisabled: true });
+    const state = loadArchitecture({ root: fs.realpathSync(project) }, { allowDisabled: true, allowUnpublished });
     const root = path.relative(state.projectRoot, state.architectureRoot).split(path.sep).join('/') || '.';
     return { status: state.manifest.managed ? 'connected' : 'disabled', root,
       revision: state.manifest.git_checkpoint.revision };
@@ -20,8 +20,8 @@ function readConnection(project) {
     return { status: 'failed', error: { code: error.code || 'memory-status-failed', message: error.message } };
   }
 }
-function connectionStatus(project) {
-  const { revision, ...status } = readConnection(project);
+function connectionStatus(project, options) {
+  const { revision, ...status } = readConnection(project, options);
   return status;
 }
 function notice(input, options = {}) {
@@ -47,15 +47,15 @@ function notice(input, options = {}) {
   const projectArg = JSON.stringify(project.split(path.sep).join('/'));
   const retrieval = JSON.stringify(path.join(path.dirname(skill), "references", "retrieval.md").split(path.sep).join("/"));
   const guidance = `For read-only project context, start the lookup directly from this notice: node ${cli} lookup --project-root ${projectArg} --topic "<subject>". Repeat --topic for independent subjects in the same command. Use --history for past decisions or missing rationale. Reuse sufficient evidence. For an overview of project practices, use the retrieved evidence to cover standards for the work itself as well as the process used to produce it. Include applicable standards even when the project records them under a separate subject. Apply recorded withdrawals and accepted conditional decisions when their triggers are established. Verify implementation when the question depends on what is in use. Batch any independently needed exact source reads with the lookup. If a gap, conflict, or verification need remains, use the appropriate source. For incomplete or ambiguous retrieval, see ${retrieval}. For recording, use the Architecture Memory skill.`;
-  const behind = commitsBehind(project, linked.revision);
-  const checkpoint = behind ? ` Its Git checkpoint is ${behind} ${behind === 1 ? 'commit' : 'commits'} behind HEAD; suggest architecture-memory-update when this affects the task.` : '';
+  const checkpoint = checkpointNotice(project, linked);
   return `${connected}${checkpoint}\n${guidance}`;
 }
-// Only a recorded checkpoint is measured; a minimal Memory has none until its first update.
-function commitsBehind(project, revision) {
-  if (!revision) return 0;
-  const result = spawnSync('git', ['-C', project, 'rev-list', '--count', `${revision}..HEAD`],
-    { encoding: 'utf8', timeout: 3000, windowsHide: true });
-  return result.status === 0 ? Number(result.stdout.trim()) || 0 : 0;
+function checkpointNotice(project, linked) {
+  try {
+    const changes = sourceChanges(project, linked.revision, 'HEAD', linked.root, { timeout: 3000 });
+    return changes?.length ? ' There are project changes to review since its Git checkpoint. Suggest architecture-memory-update when this affects the task.' : '';
+  } catch {
+    return '';
+  }
 }
 module.exports = { notice, connectionStatus };

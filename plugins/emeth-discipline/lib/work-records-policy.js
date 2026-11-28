@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { isIssueFileName } = require('../skills/issue-ledger/lib/issue-model');
+const { workingProjectRoot } = require('./document-roots');
 const { isEnabled } = require('./settings');
 
 // A project's .emeth/work-records.json takes priority over the global setting.
@@ -23,21 +24,13 @@ function readProjectSettings(file) {
 }
 
 function policyFor(cwd) {
-  const workingRoot = path.resolve(cwd || process.cwd());
-  let root = workingRoot;
-  let recordRoot;
-  while (true) {
-    const local = readProjectSettings(path.join(root, '.emeth', 'work-records.json'));
-    if (local) return { root, enabled: local.enabled, records: true };
-    if (!recordRoot && (fs.existsSync(path.join(root, '.emeth')) || fs.existsSync(path.join(root, '.proofline')))) {
-      recordRoot = root;
-    }
-    const parent = path.dirname(root);
-    if (fs.existsSync(path.join(root, '.git'))) break;
-    if (parent === root) { root = recordRoot || workingRoot; break; }
-    root = parent;
-  }
-  return { root, enabled: isEnabled('work-records'), records: Boolean(recordRoot) };
+  const root = workingProjectRoot(cwd);
+  const local = readProjectSettings(path.join(root, '.emeth', 'work-records.json'));
+  return {
+    root,
+    enabled: local?.enabled ?? isEnabled('work-records'),
+    records: fs.existsSync(path.join(root, '.emeth')) || fs.existsSync(path.join(root, '.proofline')),
+  };
 }
 
 function notice(cwd) {

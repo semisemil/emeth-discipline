@@ -3,10 +3,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const { parseManifest, loadArchitecture, readArchitectureDocument } = require('../../../dashboard/architecture.js');
 const { recordsFromSources } = require('./memory.js');
 const S = require('./storage.js');
+const { git, isMemoryPath, sourceChanges } = require('./git-sources.js');
 const { CONFIG } = require('../../../lib/document-roots.js');
 const BASE = [
   ['architecture-index', 'index', 'README.md'], ['system-context', 'system-context', '01-system-context.md'],
@@ -16,17 +16,9 @@ const BASE = [
 const { MANIFEST } = S;
 const MAX_OUTPUT = 12000;
 
-function git(project, args, optional = false) {
-  const result = spawnSync('git', ['--no-pager', ...args], { cwd: project, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, windowsHide: true });
-  if (result.status !== 0 || result.error) {
-    if (optional) return null;
-    S.fail('memory-git-failed', (result.error?.message || result.stderr || 'Git failed').trim().slice(0, 1200));
-  }
-  return result.stdout;
-}
 function snapshot(project) {
-  const head = git(project, ['rev-parse', '--verify', 'HEAD^{commit}'], true)?.trim() || null;
-  return { revision: head, branch_at_check: head ? git(project, ['symbolic-ref', '--quiet', '--short', 'HEAD'], true)?.trim() || null : null,
+  const head = git(project, ['rev-parse', '--verify', 'HEAD^{commit}'], { optional: true })?.trim() || null;
+  return { revision: head, branch_at_check: head ? git(project, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { optional: true })?.trim() || null : null,
     checked_at: head ? new Date().toISOString() : null };
 }
 function paths(project, revision, root) {
@@ -39,33 +31,14 @@ function paths(project, revision, root) {
       const directory = queue.pop();
       for (const entry of fs.readdirSync(directory ? S.safePath(project, directory) : project, { withFileTypes: true })) {
         const name = directory ? `${directory}/${entry.name}` : entry.name;
-        if (entry.isSymbolicLink() || ['.git', 'node_modules', 'vendor', 'dist', 'build', '.cache'].includes(entry.name) || owned(name, root, project)) continue;
+        if (entry.isSymbolicLink() || ['.git', 'node_modules', 'vendor', 'dist', 'build', '.cache'].includes(entry.name) || isMemoryPath(name, root, project)) continue;
         if (entry.isDirectory()) queue.push(name);
         else if (entry.isFile()) names.push(name);
         if (names.length + queue.length > 100000) S.fail('memory-inventory-limit', 'Inventory exceeds 100,000 entries; use a narrower project root.');
       }
     }
   }
-  return names.filter((name) => !owned(name, root, project)).sort();
-}
-function owned(name, root, project) {
-  const relativeRoot = path.relative(project, path.resolve(project, root)).split(path.sep).join('/');
-  return name === CONFIG || name === relativeRoot || name.startsWith(`${relativeRoot}/`);
-}
-function delta(project, base, revision, root) {
-  if (!base) return null;
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(base)) S.fail('memory-checkpoint-invalid', 'Checkpoint must be a full commit ID.');
-  git(project, ['cat-file', '-e', `${base}^{commit}`]);
-  const fields = git(project, ['diff', '--name-status', '-z', '--find-renames', base, revision, '--', '.']).split('\0');
-  const changes = [];
-  for (let index = 0; index < fields.length && fields[index];) {
-    const status = fields[index++];
-    const names = [fields[index++]];
-    if (/^[RC]/.test(status)) names.push(fields[index++]);
-    if (names.some((name) => typeof name !== 'string' || !name)) S.fail('memory-diff-invalid', 'Incomplete Git path record.');
-    if (!names.every((name) => owned(name, root, project))) changes.push({ status, paths: names });
-  }
-  return changes;
+  return names.filter((name) => !isMemoryPath(name, root, project)).sort();
 }
 function locate(project) {
   let existing = null;
@@ -155,7 +128,7 @@ function begin(project, mode, options = {}) {
     const original = found.existing?.manifest || null;
     const base = original?.git_checkpoint.revision || null;
     if (mode === 'update' && !snap.revision) S.fail('memory-no-commit', 'Git reconciliation requires a committed HEAD.');
-    let changes = mode === 'update' ? delta(project, base, snap.revision, found.root) : [];
+    let changes = mode === 'update' ? sourceChanges(project, base, snap.revision, found.root) : [];
     if (mode === 'update' && base && changes.length === 0) return { status: base === snap.revision ? 'current' : 'ignored', checkpoint: base };
     const sources = new Map((original?.documents || []).map(document => [document.path,
       mode === 'init' && !fs.existsSync(S.safePath(found.directory, document.path)) ? null : readArchitectureDocument(found.existing, document.id).content]));
@@ -264,10 +237,10 @@ function source(project, options) {
     let text;
     if (options.diff) {
       if (!state.base || !state.snapshot.revision) S.fail('memory-diff-unavailable', 'No committed comparison base.');
-      text = git(project, ['diff', '--no-ext-diff', '--no-textconv', '--unified=3', state.base, state.snapshot.revision, '--', name]);
+      text = git(project, ['diff', '--relative', '--no-ext-diff', '--no-textconv', '--unified=3', state.base, state.snapshot.revision, '--', name]);
     } else if (state.snapshot.revision) {
       if (!state.inventory.includes(name)) S.fail('memory-source-deleted', 'Path is deleted at the captured revision; use --diff.');
-      text = git(project, ['show', `${state.snapshot.revision}:${name}`]);
+      text = git(project, ['show', `${state.snapshot.revision}:./${name}`]);
     } else {
       text = S.textFile(S.safePath(project, name));
       if (text === null) S.fail('memory-source-missing', 'Source file disappeared.');

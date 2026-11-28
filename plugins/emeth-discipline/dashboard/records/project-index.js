@@ -38,10 +38,10 @@ const SIGNAL_ORDER = [
   'link-mismatch',
 ];
 const RECORD_DIRECTORY_DEFINITIONS = Object.freeze([
-  { directoryName: 'issues', fileName: null, idPattern: null },
-  { directoryName: 'plan', fileName: 'PLAN.md', idPattern: PLAN_ID },
-  { directoryName: 'specs', fileName: 'SPEC.md', idPattern: SPEC_ID },
-  { directoryName: 'designs', fileName: 'DESIGN.md', idPattern: DESIGN_ID },
+  { kind: 'issue', directoryName: 'issues' },
+  { kind: 'plan', directoryName: 'plan', fileName: 'PLAN.md', idPattern: PLAN_ID },
+  { kind: 'spec', directoryName: 'specs', fileName: 'SPEC.md', idPattern: SPEC_ID },
+  { kind: 'design', directoryName: 'designs', fileName: 'DESIGN.md', idPattern: DESIGN_ID },
 ]);
 
 const SIGNAL_TEXT = {
@@ -165,26 +165,6 @@ function recordDiagnostic(error, relativePath) {
   );
 }
 
-function directoryEntries(directory, rootReal, relativePath, diagnostics) {
-  try {
-    const directoryReal = realpath(directory);
-    if (!isInside(rootReal, directoryReal)) {
-      diagnostics.push(diagnostic(
-        'record-path-outside-project',
-        relativePath,
-        '기록 디렉터리가 등록 프로젝트 밖으로 나갑니다.',
-      ));
-      return [];
-    }
-    return fs.readdirSync(directory, { withFileTypes: true });
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      diagnostics.push(diagnostic('record-directory-unavailable', relativePath, '기록 디렉터리를 읽을 수 없습니다.'));
-    }
-    return [];
-  }
-}
-
 function recordDirectoryId(definition, name) {
   const id = definition.directoryName === 'designs' && DESIGN_ID.test(name)
     ? name
@@ -192,73 +172,12 @@ function recordDirectoryId(definition, name) {
   return id && definition.idPattern.test(id) ? id : null;
 }
 
-function collectCandidates(projectState, diagnostics) {
-  const { rootReal } = projectState;
-  const candidates = [];
-  const issuesDirectory = path.join(rootReal, '.emeth', 'issues');
-  for (const entry of directoryEntries(issuesDirectory, rootReal, '.emeth/issues', diagnostics)) {
-    if ((!entry.isFile() && !entry.isSymbolicLink())
-        || !issueModel.isIssueFileName(entry.name)) {
-      continue;
-    }
-    const expectedId = entry.name.match(/^(PL-\d{4,})(?=[-.])/)?.[1];
-    const filePath = path.join(issuesDirectory, entry.name);
-    candidates.push({
-      kind: 'issue',
-      filePath,
-      directory: issuesDirectory,
-      expectedId,
-      relativePath: toRelative(rootReal, filePath),
-    });
-  }
-
-  for (const definition of [
-    { kind: 'plan', directoryName: 'plan', fileName: 'PLAN.md', idPattern: PLAN_ID },
-    { kind: 'spec', directoryName: 'specs', fileName: 'SPEC.md', idPattern: SPEC_ID },
-    { kind: 'design', directoryName: 'designs', fileName: 'DESIGN.md', idPattern: DESIGN_ID },
-  ]) {
-    let storage;
-    try { storage = definition.kind === 'design' ? roots.designStorage(rootReal) : { root: rootReal, directory: path.join(rootReal, '.emeth', definition.directoryName) }; }
-    catch (error) { diagnostics.push(diagnostic(error.code || 'document-root-unavailable', '.emeth/documents.json', error.message)); continue; }
-    const recordsDirectory = storage.directory;
-    for (const entry of directoryEntries(
-      recordsDirectory,
-      storage.root,
-      `.emeth/${definition.directoryName}`,
-      diagnostics,
-    )) {
-      if (!entry.isDirectory() && !entry.isSymbolicLink()) {
-        continue;
-      }
-      const id = recordDirectoryId(definition, entry.name);
-      if (!id) {
-        continue;
-      }
-      const directory = path.join(recordsDirectory, entry.name);
-      const filePath = path.join(directory, definition.fileName);
-      if (!fs.existsSync(filePath)) {
-        continue;
-      }
-      candidates.push({
-        kind: definition.kind,
-        root: storage.root,
-        filePath,
-        directory: recordsDirectory,
-        expectedId: id,
-        relativePath: definition.kind === 'design' ? roots.designReference(rootReal, filePath) : toRelative(rootReal, filePath),
-      });
-    }
-  }
-  return candidates;
-}
-
-function parseCandidates(projectState, diagnostics, options = {}) {
+function parseCandidates(candidates, diagnostics, options = {}) {
   const parsed = [];
-  for (const candidate of collectCandidates(projectState, diagnostics)) {
+  for (const candidate of candidates) {
     try {
       parsed.push(parseCurrentRecord({
         ...candidate,
-        root: candidate.root || projectState.rootReal,
         includeBody: false,
         readMode: options.readMode || 'index',
       }));
@@ -480,123 +399,96 @@ function appendPathSignature(parts, filePath, label) {
   }
 }
 
-function sortedDirectoryEntries(directory, parts, label) {
+function readRecordDirectory(directory, root, label, parts, watchedPaths, diagnostics) {
   try {
+    const canonical = realpath(directory);
+    if (!isInside(root, canonical)) {
+      parts.push(`${label}:outside:${canonical}`);
+      diagnostics.push(diagnostic('record-path-outside-project', label, '기록 디렉터리가 등록 프로젝트 밖으로 나갑니다.'));
+      return [];
+    }
     const entries = fs.readdirSync(directory, { withFileTypes: true })
       .sort((left, right) => left.name.localeCompare(right.name));
+    watchedPaths.add(canonical);
     parts.push(`${label}:entries:${entries.map((entry) => entry.name).join(',')}`);
     return entries;
   } catch (error) {
     parts.push(`${label}:entries-error:${error.code || 'unknown'}`);
+    if (error.code !== 'ENOENT') {
+      diagnostics.push(diagnostic('record-directory-unavailable', label, '기록 디렉터리를 읽을 수 없습니다.'));
+    }
     return [];
   }
+}
+
+function watchRecordPath(watchedPaths, file, root, directory = false) {
+  try {
+    const canonical = realpath(file);
+    if (!isInside(root, canonical)) return;
+    const stat = fs.statSync(canonical);
+    if (directory ? stat.isDirectory() : stat.isFile()) watchedPaths.add(canonical);
+  } catch {
+    // Unavailable paths are detected on the next discovery or reported by the record parser.
+  }
+}
+
+function discoverProject(project) {
+  const state = projectAvailability(project);
+  const { availability, rootReal, emethReal } = state;
+  const parts = [canonicalProjectRootIdentity(project), availability];
+  const watchedPaths = new Set(state.emethExists ? [state.emethReal] : []);
+  const candidates = [];
+  const diagnostics = [];
+  if (availability === 'unavailable') {
+    return { availability, watchedPaths, candidates, diagnostics, sourceSignature: parts.join('\0') };
+  }
+  appendPathSignature(parts, emethReal, '.emeth');
+  appendPathSignature(parts, path.join(emethReal, 'documents.json'), 'documents.json');
+  for (const definition of RECORD_DIRECTORY_DEFINITIONS) {
+    const { kind, directoryName, fileName } = definition;
+    const label = `.emeth/${directoryName}`;
+    let storage;
+    try {
+      storage = kind === 'design' ? roots.designStorage(rootReal) : { root: rootReal, directory: path.join(rootReal, label) };
+    } catch (error) {
+      parts.push(`${label}:error:${error.code}`);
+      diagnostics.push(diagnostic(error.code || 'document-root-unavailable', '.emeth/documents.json', error.message));
+      continue;
+    }
+    const { root, directory } = storage;
+    parts.push(directory);
+    appendPathSignature(parts, directory, label);
+    const entries = readRecordDirectory(directory, root, label, parts, watchedPaths, diagnostics);
+    for (const entry of entries) {
+      const entryPath = path.join(directory, entry.name);
+      const entryLabel = `${label}/${entry.name}`;
+      let filePath;
+      let expectedId;
+      if (kind === 'issue') {
+        if ((!entry.isFile() && !entry.isSymbolicLink()) || !issueModel.isIssueFileName(entry.name)) continue;
+        expectedId = entry.name.match(/^(PL-\d{4,})(?=[-.])/)?.[1];
+        filePath = entryPath;
+        appendPathSignature(parts, filePath, entryLabel);
+      } else {
+        if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+        expectedId = recordDirectoryId(definition, entry.name);
+        if (!expectedId) continue;
+        appendPathSignature(parts, entryPath, entryLabel);
+        watchRecordPath(watchedPaths, entryPath, root, true);
+        filePath = path.join(entryPath, fileName);
+        const stat = appendPathSignature(parts, filePath, `${entryLabel}/${fileName}`);
+        if (!stat || (stat.isSymbolicLink() && !fs.existsSync(filePath))) continue;
+      }
+      watchRecordPath(watchedPaths, filePath, root);
+      candidates.push({ kind, root, directory, filePath, expectedId,
+        relativePath: kind === 'design' ? roots.DESIGN_PREFIX + toRelative(directory, filePath) : toRelative(rootReal, filePath) });
+    }
+  }
+  return { availability, watchedPaths, candidates, diagnostics, sourceSignature: parts.join('\0') };
 }
 
 function projectSourceSignature(project) {
-  const state = projectAvailability(project);
-  if (state.availability === 'unavailable') {
-    return `${canonicalProjectRootIdentity(project)}\0unavailable`;
-  }
-  const parts = [canonicalProjectRootIdentity(project), 'available'];
-  appendPathSignature(parts, state.emethReal, '.emeth');
-  appendPathSignature(parts, path.join(state.emethReal, 'documents.json'), 'documents.json');
-  for (const definition of RECORD_DIRECTORY_DEFINITIONS) {
-    let directory;
-    try { directory = definition.directoryName === 'designs' ? roots.designStorage(state.rootReal).directory : path.join(state.emethReal, definition.directoryName); }
-    catch (error) { parts.push(`designs:error:${error.code}`); continue; }
-    parts.push(directory);
-    appendPathSignature(parts, directory, definition.directoryName);
-    const entries = sortedDirectoryEntries(directory, parts, definition.directoryName);
-    if (definition.directoryName === 'issues') {
-      for (const entry of entries) {
-        if (issueModel.isIssueFileName(entry.name)) {
-          appendPathSignature(parts, path.join(directory, entry.name), `${definition.directoryName}/${entry.name}`);
-        }
-      }
-      continue;
-    }
-    for (const entry of entries) {
-      if (!recordDirectoryId(definition, entry.name)) {
-        continue;
-      }
-      const recordDirectory = path.join(directory, entry.name);
-      appendPathSignature(parts, recordDirectory, `${definition.directoryName}/${entry.name}`);
-      appendPathSignature(
-        parts,
-        path.join(recordDirectory, definition.fileName),
-        `${definition.directoryName}/${entry.name}/${definition.fileName}`,
-      );
-    }
-  }
-  return parts.join('\0');
-}
-
-function projectWatcherPaths(project) {
-  const state = projectAvailability(project);
-  if (state.availability === 'unavailable') {
-    return [];
-  }
-  const watchedPaths = new Set(state.emethExists ? [state.emethReal] : []);
-  for (const definition of RECORD_DIRECTORY_DEFINITIONS) {
-    let storage;
-    try { storage = definition.directoryName === 'designs' ? roots.designStorage(state.rootReal) : { root: state.rootReal, directory: path.join(state.emethReal, definition.directoryName) }; }
-    catch { continue; }
-    const directory = storage.directory;
-    let directoryReal;
-    try {
-      directoryReal = realpath(directory);
-      if (!fs.statSync(directoryReal).isDirectory() || !isInside(storage.root, directoryReal)) {
-        continue;
-      }
-      watchedPaths.add(directoryReal);
-    } catch {
-      continue;
-    }
-    let entries;
-    try {
-      entries = fs.readdirSync(directory, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    if (definition.directoryName === 'issues') {
-      for (const entry of entries) {
-        if (!issueModel.isIssueFileName(entry.name)) {
-          continue;
-        }
-        try {
-          const candidateReal = realpath(path.join(directory, entry.name));
-          if (isInside(state.rootReal, candidateReal) && fs.statSync(candidateReal).isFile()) {
-            watchedPaths.add(candidateReal);
-          }
-        } catch {
-          // Invalid or unavailable records remain parser diagnostics, not watcher failures.
-        }
-      }
-      continue;
-    }
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !recordDirectoryId(definition, entry.name)) {
-        continue;
-      }
-      try {
-        const childReal = realpath(path.join(directory, entry.name));
-        if (fs.statSync(childReal).isDirectory() && isInside(storage.root, childReal)) {
-          watchedPaths.add(childReal);
-          try {
-            const recordReal = realpath(path.join(childReal, definition.fileName));
-            if (isInside(storage.root, recordReal) && fs.statSync(recordReal).isFile()) {
-              watchedPaths.add(recordReal);
-            }
-          } catch {
-            // Missing or invalid current documents remain independently readable diagnostics.
-          }
-        }
-      } catch {
-        // One unavailable document directory must not disable the others.
-      }
-    }
-  }
-  return [...watchedPaths];
+  return discoverProject(project).sourceSignature;
 }
 
 function unavailableSummary(project) {
@@ -631,8 +523,8 @@ function unavailableIndex(project, readAt) {
 
 function scanProject(project, options = {}) {
   const readAt = (options.now || (() => new Date().toISOString()))();
-  const state = projectAvailability(project);
-  if (state.availability === 'unavailable') {
+  const discovery = options.discovery || discoverProject(project);
+  if (discovery.availability === 'unavailable') {
     return {
       availability: 'unavailable',
       diagnostics: [],
@@ -643,8 +535,8 @@ function scanProject(project, options = {}) {
     };
   }
 
-  const diagnostics = [];
-  const records = parseCandidates(state, diagnostics, { readMode: options.readMode });
+  const diagnostics = [...discovery.diagnostics];
+  const records = parseCandidates(discovery.candidates, diagnostics, { readMode: options.readMode });
   const linkState = linkRecords(records, diagnostics);
   const latestModified = records
     .map((record) => record.fileModifiedAt)
@@ -842,7 +734,7 @@ class ProjectIndexService {
     this.watchers.delete(projectId);
   }
 
-  ensureProjectWatchers(project) {
+  ensureProjectWatchers(project, desired) {
     const identity = canonicalProjectRootIdentity(project);
     let state = this.watchers.get(project.id);
     if (state && state.identity !== identity) {
@@ -854,7 +746,6 @@ class ProjectIndexService {
       state = { identity, handles: new Map() };
       this.watchers.set(project.id, state);
     }
-    const desired = new Set(projectWatcherPaths(project));
     for (const [directory, watcher] of state.handles) {
       if (desired.has(directory)) {
         continue;
@@ -891,11 +782,11 @@ class ProjectIndexService {
     }
   }
 
-  findProject(projectId) {
+  findProject(projectId, projects) {
     if (!PROJECT_ID.test(projectId || '')) {
       throw new ProjectApiError('project-id-invalid', '프로젝트 ID가 올바르지 않습니다.', 400);
     }
-    const project = this.readProjects().find((item) => item.id.toLowerCase() === projectId.toLowerCase());
+    const project = (projects || this.readProjects()).find((item) => item.id.toLowerCase() === projectId.toLowerCase());
     if (!project) {
       throw new ProjectApiError('project-not-found', '프로젝트를 찾을 수 없습니다.', 404);
     }
@@ -903,8 +794,9 @@ class ProjectIndexService {
   }
 
   loadIndex(project, refresh = false) {
-    this.ensureProjectWatchers(project);
-    const sourceSignature = projectSourceSignature(project);
+    const discovery = discoverProject(project);
+    this.ensureProjectWatchers(project, discovery.watchedPaths);
+    const { sourceSignature } = discovery;
     if (!refresh && this.cache.has(project.id)) {
       const cached = this.cache.get(project.id);
       if (cached.canonicalRootIdentity === canonicalProjectRootIdentity(project)
@@ -913,7 +805,7 @@ class ProjectIndexService {
       }
       this.invalidateProject(project.id);
     }
-    const result = buildProjectIndex(project, { now: this.now });
+    const result = buildProjectIndex(project, { now: this.now, discovery });
     this.cache.set(project.id, {
       canonicalRootIdentity: canonicalProjectRootIdentity(project),
       index: result,
@@ -928,15 +820,16 @@ class ProjectIndexService {
   }
 
   loadSummary(project) {
-    this.ensureProjectWatchers(project);
-    const sourceSignature = projectSourceSignature(project);
+    const discovery = discoverProject(project);
+    this.ensureProjectWatchers(project, discovery.watchedPaths);
+    const { sourceSignature } = discovery;
     const cached = this.summaryCache.get(project.id);
     if (cached
         && cached.canonicalRootIdentity === canonicalProjectRootIdentity(project)
         && cached.sourceSignature === sourceSignature) {
       return cached.summary;
     }
-    const summary = buildProjectSummary(project, { now: this.now });
+    const summary = buildProjectSummary(project, { now: this.now, discovery });
     this.summaryCache.set(project.id, {
       canonicalRootIdentity: canonicalProjectRootIdentity(project),
       sourceSignature,
@@ -946,14 +839,25 @@ class ProjectIndexService {
   }
 
   listProjects() {
-    return this.readProjects()
-      .map((project) => this.loadSummary(project))
+    return this.projectSummaries(this.readProjects());
+  }
+
+  projectSummaries(projects, selected) {
+    return projects
+      .map((project) => project.id === selected?.id ? selected : this.loadSummary(project))
       .sort((left, right) => left.name.localeCompare(right.name) || left.root.localeCompare(right.root));
   }
 
   getIndex(projectId, options = {}) {
     const project = this.findProject(projectId);
     return this.loadIndex(project, options.refresh === true).publicIndex;
+  }
+
+  getDashboard(projectId, options = {}) {
+    const projects = this.readProjects();
+    const selected = this.findProject(projectId, projects);
+    const index = this.loadIndex(selected, options.refresh === true).publicIndex;
+    return { projects: this.projectSummaries(projects, index.project), index };
   }
 
   getDocument(projectId, kind, recordId, documentName) {

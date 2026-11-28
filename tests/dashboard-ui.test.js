@@ -84,8 +84,11 @@ const planKey = '[data-focus-key="documents:item:plan:PLAN-0002"]';
 const specKey = '[data-focus-key="documents:item:spec:SPEC-0005"]';
 const detail = (kind, id, body) => ({ kind, id, title: id, body, status: 'ready', relative_path: id + '.md' });
 async function documentPage(t, routes = {}) {
+  const initial = { ...indexFixture, read_at: 'initial' };
   const page = await dashboard(t, { projects: [projects[1]], routes: {
-    ['/api/v1/projects/' + AVAILABLE_ID + '/index']: { ...indexFixture, read_at: 'initial' }, ...routes,
+    [`/api/v1/projects/${AVAILABLE_ID}/index`]: initial,
+    [`/api/v1/projects/${AVAILABLE_ID}/dashboard`]: { index: initial, projects: [projects[1]] },
+    ...routes,
   } });
   page.click('[data-view="documents"]');
   page.click('[data-collection="documents"]');
@@ -167,7 +170,8 @@ test('dashboard refresh stays on the active tab and restores the last Design fil
   const directory = '.emeth/designs/DESIGN-0001-example/';
   const design = { id, title: '설계 개요', status: 'ready', relative_path: directory + 'DESIGN.md' };
   const indexRoute = `/api/v1/projects/${AVAILABLE_ID}/index`;
-  const refreshRoute = indexRoute + '?refresh=1';
+  const dashboardRoute = `/api/v1/projects/${AVAILABLE_ID}/dashboard`;
+  const refreshRoute = dashboardRoute + '?refresh=1';
   const fileRoute = documentRoute('design', id) + '?' + new URLSearchParams({ file });
   const projectIndex = { ...indexFixture, designs: [design] };
   const fileDetail = {
@@ -176,7 +180,7 @@ test('dashboard refresh stays on the active tab and restores the last Design fil
   };
   const page = await dashboard(t, {
     projects: [projects[1]], query: '?' + new URLSearchParams({ project: AVAILABLE_ID, design: id, file }),
-    routes: { [indexRoute]: projectIndex, [refreshRoute]: projectIndex, [fileRoute]: fileDetail },
+    routes: { [indexRoute]: projectIndex, [refreshRoute]: { index: projectIndex, projects: [projects[1]] }, [fileRoute]: fileDetail },
   });
   const documentUrl = page.window.location.href;
   const fileReads = () => page.calls.filter(call => call.url === fileRoute).length;
@@ -186,14 +190,18 @@ test('dashboard refresh stays on the active tab and restores the last Design fil
     page.click(`[data-view="${view}"]`);
     const tabUrl = page.window.location.href;
     const readsBefore = fileReads();
+    const callsBefore = page.calls.length;
     page.routes[fileRoute] = { ...fileDetail, body: '# ' + title };
     if (view === 'flow') {
       page.click('#refresh-button');
     } else {
-      page.routes[indexRoute] = { ...projectIndex, read_at: '2026-08-19T06:30:00.000Z' };
+      const updatedIndex = { ...projectIndex, read_at: '2026-08-19T06:30:00.000Z' };
+      page.routes[dashboardRoute] = { index: updatedIndex, projects };
       page.intervals.find(interval => interval.delay === 30000).callback();
     }
     await page.settle();
+    assert.deepEqual(page.calls.slice(callsBefore).map(call => call.url), [view === 'flow' ? refreshRoute : dashboardRoute]);
+    if (view === 'work') assert.ok(page.get(`[data-project-id="${UNAVAILABLE_ID}"]`));
     assert.equal(page.get('[role="tab"][aria-selected="true"]').dataset.view, view);
     assert.equal(page.window.location.href, tabUrl);
     assert.equal(fileReads(), readsBefore);
@@ -206,7 +214,7 @@ test('dashboard refresh stays on the active tab and restores the last Design fil
     assert.equal(fileReads(), readsBefore + 1);
   }
 
-  page.routes[refreshRoute] = page.routes[indexRoute];
+  page.routes[refreshRoute] = page.routes[dashboardRoute];
   page.routes[fileRoute] = { ...fileDetail, body: '# 열린 문서 갱신' };
   const readsBefore = fileReads();
   page.click('#refresh-button');
@@ -342,7 +350,7 @@ test('visible-page refresh, unavailable removal and Markdown rendering use real 
   assert.equal(page.intervals.find(interval => interval.delay === 30000).delay, 30000);
   page.intervals.find(interval => interval.delay === 30000).callback(); await page.settle();
   page.document.dispatchEvent(new page.window.Event('visibilitychange')); await page.settle();
-  assert.equal(page.calls.slice(before).filter(call => call.url.endsWith('/index')).length, 2);
+  assert.deepEqual(page.calls.slice(before).map(call => call.url), Array(2).fill(`/api/v1/projects/${AVAILABLE_ID}/dashboard`));
   const gone = { ...project('gone'), availability: 'unavailable' };
   const removal = await dashboard(t, { projects: [gone] });
   removal.window.confirm = () => true;
