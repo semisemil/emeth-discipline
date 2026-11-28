@@ -51,7 +51,9 @@ test('Codex skill metadata keeps invocation policies and the get-it-done entry',
     assert.equal(metadata.policy.allow_implicit_invocation, implicit, name);
     assert.ok(metadata.interface.default_prompt.includes('$' + path.basename(name)), name);
   }
-  for (const name of ['get-it-done', 'get-it-done-legacy']) {
+  const makeSkillMetadata = parse(fs.readFileSync(path.join(packageRoot, 'skills/make-skill/agents/openai.yaml'), 'utf8'));
+  assert.equal(makeSkillMetadata.policy.allow_implicit_invocation, false);
+  for (const name of ['get-it-done', 'get-it-done-legacy', 'make-skill']) {
     const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
     const metadata = parse(skill.split('---', 2)[1]);
     assert.equal(metadata.name, name);
