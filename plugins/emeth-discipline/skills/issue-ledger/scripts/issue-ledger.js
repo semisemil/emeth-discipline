@@ -8,7 +8,7 @@ const { withFileLock } = require('../../../lib/file-lock');
 const { migrateProject, rewritePaths } = require('../../../lib/storage-migration');
 const path = require('node:path');
 const model = require('../lib/issue-model.js');
-const { registerProject } = require('../../../dashboard/registry.js');
+const { registerProject, rootKey } = require('../../../dashboard/registry.js');
 const {
   parseFrontmatter,
   parsePlanMetadata,
@@ -127,23 +127,26 @@ function requireOption(options, key, label) {
   return value;
 }
 
-function validateWorkBacklink(issueId, work, projectRoot) {
+function validateWorkBacklink(issueId, work, projectRoot, plannedDesigns) {
+  const location = work.location.replace(/\\/g, '/');
   const artifactPath = work.kind === 'design'
-    ? require('../../../lib/document-roots.js').designTarget(projectRoot, work.location.replace(/\\/g, '/'))
-    : path.resolve(projectRoot, work.location.replace(/\\/g, '/'));
+    ? require('../../../lib/document-roots.js').designTarget(projectRoot, location)
+    : path.resolve(projectRoot, location);
   const label = ({ design: 'Design', plan: 'Plan', spec: 'Spec' })[work.kind];
-  if (!fs.existsSync(artifactPath) || !fs.statSync(artifactPath).isFile()) {
-    fail(`연결할 ${label} 문서가 없습니다: ${artifactPath}`);
-  }
-  const content = fs.readFileSync(artifactPath, 'utf8').replace(/^\ufeff/, '');
-  let metadata;
-  try {
-    const { metadataText } = parseFrontmatter(content);
-    metadata = work.kind === 'plan'
-      ? parsePlanMetadata(metadataText)
-      : work.kind === 'design' ? parseDesignMetadata(metadataText) : parseSpecMetadata(metadataText);
-  } catch (error) {
-    fail(error.message);
+  let metadata = work.kind === 'design' ? plannedDesigns?.get(rootKey(artifactPath)) : undefined;
+  if (!metadata) {
+    if (!fs.existsSync(artifactPath) || !fs.statSync(artifactPath).isFile()) {
+      fail(`연결할 ${label} 문서가 없습니다: ${artifactPath}`);
+    }
+    const content = fs.readFileSync(artifactPath, 'utf8').replace(/^\ufeff/, '');
+    try {
+      const { metadataText } = parseFrontmatter(content);
+      metadata = work.kind === 'plan'
+        ? parsePlanMetadata(metadataText)
+        : work.kind === 'design' ? parseDesignMetadata(metadataText) : parseSpecMetadata(metadataText);
+    } catch (error) {
+      fail(error.message);
+    }
   }
   if (metadata.id !== work.id) {
     fail(`${label} 문서 ID가 일치하지 않습니다: ${metadata.id || '(없음)'}`);
@@ -444,16 +447,28 @@ function commandUpdate(options) {
   const format = options.input_format === undefined ? 'v2' : options.input_format;
   if (!['v2', 'brief'].includes(format)) fail('--input-format은 v2 또는 brief여야 합니다.');
   const input = loadJsonFile(options.operation, 'operation', options.data);
-  const { filePath, result, candidate } = withIssueStoreLock(root, () => updateUnderLock(root, id, options, format, input));
-  const registration=registerWrittenProject(root, options.project_root,options.output_format!=='json');
-  if (options.output_format === 'json') console.log(JSON.stringify({path:filePath,brief:model.buildBrief(candidate),registration,warnings:result.validation.warnings}));
+  const saved = updateIssue(id, { ...options, root, input_format: format }, input);
+  if (options.output_format === 'json') console.log(JSON.stringify(saved));
   else {
-    result.validation.warnings.forEach((warning) => console.error(`warning: ${warning}`));
-    console.log(filePath);
+    saved.warnings.forEach((warning) => console.error(`warning: ${warning}`));
+    console.log(saved.path);
   }
 }
 
-function updateUnderLock(root, id, options, format, input) {
+function updateIssue(id, options, input, { plannedDesigns, beforePublish } = {}) {
+  const root = options.root;
+  const projectRoot = path.resolve(options.project_root || process.cwd());
+  const { filePath, result, candidate } = withIssueStoreLock(root, () => {
+    const prepared = prepareIssueUpdate(root, id, projectRoot, options.input_format, input, plannedDesigns);
+    beforePublish?.();
+    publishIssue(prepared.filePath, prepared.result.issue);
+    return prepared;
+  });
+  const registration = registerWrittenProject(root, options.project_root, options.output_format !== 'json');
+  return { path: filePath, brief: model.buildBrief(candidate), registration, warnings: result.validation.warnings };
+}
+
+function prepareIssueUpdate(root, id, projectRoot, format, input, plannedDesigns) {
   const loaded = readAllIssues(root);
   if (loaded.errors.length) fail(loaded.errors.join('\n'));
   const { filePath, issue } = findIssue(root, id, loaded.issues);
@@ -464,7 +479,7 @@ function updateUnderLock(root, id, options, format, input) {
   const operation = format === 'brief' ? expandBriefUpdate(input, raw) : input;
   const result = model.applyOperation(raw, operation);
   for (const item of operation.type === 'batch' ? operation.operations : [operation]) {
-    if (item.type === 'link_work') validateWorkBacklink(id, item.work, path.resolve(options.project_root || process.cwd()));
+    if (item.type === 'link_work') validateWorkBacklink(id, item.work, projectRoot, plannedDesigns);
   }
   const candidate = model.toViewModel(result.issue, path.basename(filePath), result.validation);
   const issues = loaded.issues.map((issue) => issue.id === id ? candidate : issue);
@@ -472,7 +487,6 @@ function updateUnderLock(root, id, options, format, input) {
   if (relationErrors.length) {
     fail(relationErrors.join('\n'));
   }
-  publishIssue(filePath, result.issue);
   return { filePath, result, candidate };
 }
 
@@ -639,6 +653,7 @@ module.exports = {
   listIssueFiles,
   readIssue,
   readAllIssues,
+  updateIssue,
   validateRelations,
   main,
 };

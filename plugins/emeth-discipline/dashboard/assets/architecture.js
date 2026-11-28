@@ -64,12 +64,13 @@
     elements.status.setAttribute('role', error ? 'alert' : 'status');
   }
 
-  function updateLocation() {
+  function updateLocation(block) {
     const params = new URLSearchParams();
     if (state.projectId) params.set('project', state.projectId);
     if (state.documentId) params.set('document', state.documentId);
     const suffix = params.size ? `?${params}` : '';
-    globalThis.history.replaceState(null, '', `/architecture${suffix}`);
+    const fragment = block == null ? '' : '#passage-' + block;
+    globalThis.history.replaceState(null, '', `/architecture${suffix}${fragment}`);
   }
 
   const search = reader.querySelector('.architecture-search');
@@ -111,6 +112,7 @@
 
   const blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,tr,pre';
   const blockText = node => node.textContent.replace(/\s+/g, ' ').trim();
+  const searchPassages = new WeakMap();
   let paragraphs = new Map();
   let indexing = false;
   let searchFailures = 0;
@@ -151,7 +153,7 @@
         if (offset < 0) return;
         const link = documentLink(item, '');
         link.className = 'passage-link';
-        link.dataset.block = index;
+        searchPassages.set(link, { index, text });
         link.href += '#passage-' + index;
         const start = Math.max(0, offset - 30);
         const end = Math.min(text.length, offset + query.length + 50);
@@ -244,15 +246,14 @@
   }
 
   async function renderDiagrams() {
-    const projectId = state.projectId;
-    const documentId = state.documentId;
+    const header = elements.detail.firstElementChild;
     const failed = await globalThis.EmethDashboardDiagrams.render(elements.detail);
-    if (failed && projectId === state.projectId && documentId === state.documentId) {
-      setStatus('일부 다이어그램을 코드로 표시합니다.', true);
+    if (failed && header.isConnected && header === elements.detail.firstElementChild) {
+      setStatus([elements.status.textContent, '일부 다이어그램을 코드로 표시합니다.'].filter(Boolean).join(' '), true);
     }
   }
 
-  function renderDocument(detail, block) {
+  function renderDocument(detail, { block, passage }) {
     const relativePath = detail.path;
     const header = make('header', 'architecture-document-header');
     header.append(
@@ -281,7 +282,16 @@
     });
     const blocks = [...body.querySelectorAll(blockSelector)];
     blocks.forEach((node, index) => { node.dataset.passage = index; });
-    paragraphs.set(detail.id, blocks.map(blockText));
+    const texts = blocks.map(blockText);
+    paragraphs.set(detail.id, texts);
+    if (passage) {
+      block = passage.index;
+      if (texts[block] !== passage.text) {
+        const index = texts.indexOf(passage.text);
+        block = index >= 0 && index === texts.lastIndexOf(passage.text) ? index : undefined;
+      }
+      renderDocumentNavigation();
+    }
     const title = body.firstElementChild;
     if (title?.tagName === 'H1') {
       header.querySelector('h2').textContent = title.textContent;
@@ -319,6 +329,8 @@
       elements.detail.append(references);
     }
     let target = block == null ? null : elements.detail.querySelector('[data-passage="' + block + '"]');
+    const passageChanged = passage && !target;
+    setStatus(passageChanged ? '검색한 문단이 변경되었거나 삭제되었습니다. 최신 문서와 검색 결과를 표시합니다.' : '');
     if (target?.matches('pre:has(.language-mermaid)')) {
       const wrapper = make('div');
       target.replaceWith(wrapper);
@@ -326,12 +338,16 @@
       target = wrapper;
     }
     if (target) {
-      target.tabIndex = -1;
+      updateLocation(block);
       target.classList.add('passage-target');
+    }
+    const focusTarget = target || (passageChanged ? header.querySelector('h2') : null);
+    if (focusTarget) {
+      focusTarget.tabIndex = -1;
       requestAnimationFrame(() => {
-        if (!target.isConnected) return;
-        target.focus({ preventScroll:true });
-        target.scrollIntoView?.({block:'center'});
+        if (!focusTarget.isConnected) return;
+        focusTarget.focus({ preventScroll:true });
+        focusTarget.scrollIntoView?.({block:'center'});
       });
     }
     renderDiagrams();
@@ -346,13 +362,11 @@
     if (group) expandedGroups.add(group[0]);
     renderDocumentNavigation();
     updateLocation();
-    if (options.block != null) globalThis.history.replaceState(null, '', globalThis.location.pathname + globalThis.location.search + '#passage-' + options.block);
     const request = documentGate.begin(documentId);
     try {
       const detail = await api(`/api/v1/projects/${encodeURIComponent(state.projectId)}/architecture/documents/${encodeURIComponent(documentId)}`);
       if (!documentGate.isCurrent(request, state.documentId)) return;
-      setStatus('');
-      renderDocument(detail, options.block);
+      renderDocument(detail, options);
     } catch (error) {
       if (!documentGate.isCurrent(request, state.documentId)) return;
       setStatus('');
@@ -412,7 +426,7 @@
     const link = event.target.closest('[data-document-id]');
     if (!link) return;
     event.preventDefault();
-    loadDocument(link.dataset.documentId, { block:link.dataset.block });
+    loadDocument(link.dataset.documentId, { passage: searchPassages.get(link) });
     showMobileContents(false);
     const focusTarget = globalThis.matchMedia('(max-width: 760px)').matches ? mobileToggle : elements.documents.querySelector('[aria-current="page"]');
     focusTarget?.focus({ preventScroll:true });

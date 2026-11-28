@@ -104,10 +104,13 @@
     return '/dashboard' + (params.size ? `?${params}` : '');
   }
 
-  function updateProjectLocation(projectId, designId, file) {
-    if (state.view !== 'inbox' && state.view !== 'architecture') {
-      globalThis.history.replaceState(null, '', dashboardLocation(projectId, designId, file));
-    }
+  function updateProjectLocation(projectId) {
+    if (state.view === 'inbox' || state.view === 'architecture') return;
+    const documentKey = state.view === 'documents' ? state.selectedDocument : null;
+    const [record, query] = (documentKey || '').split('?');
+    const [kind, id] = record.split(':');
+    const file = new URLSearchParams(query).get('file');
+    globalThis.history.replaceState(null, '', dashboardLocation(projectId, kind === 'design' ? id : undefined, file));
   }
 
   function readableError(error, fallback) {
@@ -239,7 +242,7 @@
     const requestProjectId = project.id;
     const request = indexRequestGate.begin(requestProjectId);
     const previousReadAt = state.index?.read_at || null;
-    let reloadDocument = null;
+    let documentsInvalidated = false;
     if (!updateProjects || refresh) {
       setLoading(true, refresh ? '프로젝트 원본을 다시 읽습니다.' : '프로젝트 작업을 읽습니다.');
       setError(null);
@@ -259,9 +262,7 @@
         documentRequestGate.invalidate();
         state.documents.clear();
         state.documentErrors.clear();
-        reloadDocument = index.project.availability === 'available'
-          ? state.selectedDocument
-          : null;
+        documentsInvalidated = true;
       }
       state.index = index;
       state.error = null;
@@ -277,10 +278,8 @@
     updateContext();
     renderProjects();
     renderView();
-    if (reloadDocument && reloadDocument === state.selectedDocument) {
-      const [record, query] = reloadDocument.split('?');
-      const [kind, id] = record.split(':');
-      await openDocument(kind, id, { force: true, file: new URLSearchParams(query).get('file') ?? undefined });
+    if (documentsInvalidated && state.view === 'documents' && state.selectedDocument) {
+      await loadDocument(state.selectedDocument);
     }
   }
 
@@ -824,21 +823,25 @@
   async function openDocument(kind, id, options = {}) {
     const project = selectedProject();
     if (!project) return;
-    const requestProjectId = project.id;
     const query = options.file === undefined ? '' : '?' + new URLSearchParams({ file: options.file });
     const requestKey = `${kind}:${id}${query}`;
     const focusKey = core.documentOptionFocusKey(kind, id);
     state.view = 'documents';
-    updateProjectLocation(requestProjectId, kind === 'design' ? id : undefined, options.file);
     state.selectedDocument = requestKey;
+    updateProjectLocation(project.id);
     state.documentErrors.delete(requestKey);
     updateTabs();
     renderView(focusKey, 'documents:kind');
-    if (!options.force && state.documents.has(requestKey)) return;
-    state.documents.delete(requestKey);
+    await loadDocument(requestKey);
+  }
+
+  async function loadDocument(requestKey) {
+    const project = selectedProject();
+    if (project?.availability !== 'available' || state.documents.has(requestKey)) return;
+    const requestProjectId = project.id;
     const documentRequest = documentRequestGate.begin(requestProjectId, requestKey);
     try {
-      const detail = await api(`/api/v1/projects/${requestProjectId}/documents/${kind}/${id}${query}`);
+      const detail = await api(`/api/v1/projects/${requestProjectId}/documents/${requestKey.replace(':', '/')}`);
       const disposition = documentRequestGate.disposition(
         documentRequest,
         state.selectedProjectId,
@@ -847,7 +850,7 @@
       if (!disposition.cache) return;
       state.documents.set(requestKey, detail);
       state.documentErrors.delete(requestKey);
-      if (!disposition.render) return;
+      if (!disposition.render || state.view !== 'documents') return;
       setError(null);
     } catch (error) {
       const disposition = documentRequestGate.disposition(
@@ -855,14 +858,14 @@
         state.selectedProjectId,
         state.selectedDocument,
       );
-      if (!disposition.render) return;
+      if (!disposition.render || state.view !== 'documents') return;
       state.documentErrors.set(requestKey, {
         code: error.code,
         message: readableError(error, '문서 본문을 읽지 못했습니다.'),
       });
       setError(error, '문서 본문을 읽지 못했습니다.');
     }
-    renderView(focusKey, 'documents:kind');
+    renderView();
   }
 
   function renderFlow() {
@@ -1001,6 +1004,7 @@
     renderView();
     if (view === 'architecture') globalThis.EmethArchitecture.load(state.selectedProjectId);
     if (leftReader && !state.index && selectedProject()?.availability === 'available') loadIndex();
+    else if (view === 'documents' && state.index && state.selectedDocument) loadDocument(state.selectedDocument);
     animateEntrance(elements.viewPanel);
     if (focus) elements.tabs.querySelector('[aria-selected="true"]')?.focus();
   }

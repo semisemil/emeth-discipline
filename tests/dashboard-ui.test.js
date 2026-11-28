@@ -161,6 +161,61 @@ test('Design Markdown renders links that reopen a supporting document and its ov
   assert.equal(detailPage.get('.document-detail-header a').href, overview.href);
 });
 
+test('dashboard refresh stays on the active tab and restores the last Design file on return', async t => {
+  const id = 'DESIGN-0001';
+  const file = 'contracts/상세 설계.md';
+  const directory = '.emeth/designs/DESIGN-0001-example/';
+  const design = { id, title: '설계 개요', status: 'ready', relative_path: directory + 'DESIGN.md' };
+  const indexRoute = `/api/v1/projects/${AVAILABLE_ID}/index`;
+  const refreshRoute = indexRoute + '?refresh=1';
+  const fileRoute = documentRoute('design', id) + '?' + new URLSearchParams({ file });
+  const projectIndex = { ...indexFixture, designs: [design] };
+  const fileDetail = {
+    ...design, kind: 'design', metadata: { documents: [file] }, relative_path: directory + file,
+    body: '# 최초 본문',
+  };
+  const page = await dashboard(t, {
+    projects: [projects[1]], query: '?' + new URLSearchParams({ project: AVAILABLE_ID, design: id, file }),
+    routes: { [indexRoute]: projectIndex, [refreshRoute]: projectIndex, [fileRoute]: fileDetail },
+  });
+  const documentUrl = page.window.location.href;
+  const fileReads = () => page.calls.filter(call => call.url === fileRoute).length;
+  assert.equal(page.get('.markdown-body h1').textContent, '최초 본문');
+
+  for (const [view, title] of [['flow', '수동 갱신 본문'], ['work', '정기 갱신 본문']]) {
+    page.click(`[data-view="${view}"]`);
+    const tabUrl = page.window.location.href;
+    const readsBefore = fileReads();
+    page.routes[fileRoute] = { ...fileDetail, body: '# ' + title };
+    if (view === 'flow') {
+      page.click('#refresh-button');
+    } else {
+      page.routes[indexRoute] = { ...projectIndex, read_at: '2026-08-19T06:30:00.000Z' };
+      page.intervals.find(interval => interval.delay === 30000).callback();
+    }
+    await page.settle();
+    assert.equal(page.get('[role="tab"][aria-selected="true"]').dataset.view, view);
+    assert.equal(page.window.location.href, tabUrl);
+    assert.equal(fileReads(), readsBefore);
+
+    page.click('[data-view="documents"]');
+    page.click('[data-collection="documents"]');
+    await page.settle();
+    assert.equal(page.get('.markdown-body h1').textContent, title);
+    assert.equal(page.window.location.href, documentUrl);
+    assert.equal(fileReads(), readsBefore + 1);
+  }
+
+  page.routes[refreshRoute] = page.routes[indexRoute];
+  page.routes[fileRoute] = { ...fileDetail, body: '# 열린 문서 갱신' };
+  const readsBefore = fileReads();
+  page.click('#refresh-button');
+  await page.settle();
+  assert.equal(page.get('.markdown-body h1').textContent, '열린 문서 갱신');
+  assert.equal(page.window.location.href, documentUrl);
+  assert.equal(fileReads(), readsBefore + 1);
+});
+
 test('safe Markdown escapes HTML and only creates hardened HTTP links', () => {
   const rendered = core.renderMarkdown([
     '# 제목',

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { getDashboardConfigDir } = require('../dashboard/registry');
+const { withFileLock } = require('./file-lock');
 
 // Setting name used by commands → property stored in settings.json. Every setting defaults to off.
 const SETTINGS = Object.freeze({ 'work-records': 'work_records', inbox: 'inbox', language: 'language' });
@@ -100,23 +101,26 @@ function writeSetting(name, value, options = {}) {
   if (!Object.hasOwn(VALUES[name], value)) {
     throw Object.assign(new Error(`Expected ${Object.keys(VALUES[name]).join(' or ')}`), { code: 'INVALID_VALUE' });
   }
-  const current = readSettings(options);
-  const next = { schema_version: SCHEMA_VERSION };
-  for (const [settingName, key] of Object.entries(SETTINGS)) {
-    const setting = current.settings[settingName];
-    if (setting.configured) next[key] = 'enabled' in setting ? setting.enabled : setting.value;
-  }
-  if (VALUES[name][value] === null) delete next[SETTINGS[name]];
-  else next[SETTINGS[name]] = VALUES[name][value];
-  fs.mkdirSync(path.dirname(current.path), { recursive: true });
-  const temporary = `${current.path}.${randomUUID()}.tmp`;
-  try {
-    fs.writeFileSync(temporary, `${JSON.stringify(next)}\n`, { flag: 'wx', mode: 0o600 });
-    fs.renameSync(temporary, current.path);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
-  return readSettings(options);
+  const file = settingsPath(options);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  return withFileLock(`${file}.lock`, () => {
+    const current = readSettings(options);
+    const next = { schema_version: SCHEMA_VERSION };
+    for (const [settingName, key] of Object.entries(SETTINGS)) {
+      const setting = current.settings[settingName];
+      if (setting.configured) next[key] = 'enabled' in setting ? setting.enabled : setting.value;
+    }
+    if (VALUES[name][value] === null) delete next[SETTINGS[name]];
+    else next[SETTINGS[name]] = VALUES[name][value];
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    try {
+      fs.writeFileSync(temporary, `${JSON.stringify(next)}\n`, { flag: 'wx', mode: 0o600 });
+      fs.renameSync(temporary, file);
+    } finally {
+      if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+    }
+    return readSettings(options);
+  }, { code: 'SETTINGS_LOCKED', message: `Another settings write is active: ${file}` });
 }
 
 module.exports = { SETTINGS, VALUES, settingsPath, readSettings, isEnabled, settingValue, writeSetting };

@@ -23,7 +23,7 @@ function fixture(t) {
     fs.writeFileSync(path.join(directory,'DESIGN.md'),text);return {id,directory,text};
   });
   const packet={designs:designs.map(d=>({id:d.id,change_kind:'major',patch:{edits:[{old:'이전 계약',new:'현재 계약'}]}})),issue:{id:'PL-0001',outcome:{current_summary:'두 계약을 갱신하고 이전 리비전과 연결을 보존했다.',evidence:[{kind:'verification',location:'Design 저장 결과',observation:'두 계약과 이전 리비전 저장을 확인했다.',targets:['C1']}],status:'resolved'}}};
-  const run=input=>spawnSync(process.execPath,[writer,'record','--project-root',project],{encoding:'utf8',input:JSON.stringify(input),env,windowsHide:true});
+  const run=(input,nodeArgs=[])=>spawnSync(process.execPath,[...nodeArgs,writer,'record','--project-root',project],{encoding:'utf8',input:JSON.stringify(input),env,windowsHide:true});
   const context=extra=>spawnSync(process.execPath,[writer,'context','--project-root',project,...(extra.includes('--records')?[]:['--records','both']),...extra],{encoding:'utf8',env,windowsHide:true});
   return {project,issueFile,designs,packet,run,context,env};
 }
@@ -207,15 +207,55 @@ test('a failed prepared check leaves all Issue and Design bytes and revisions un
   assert.deepEqual(fs.readFileSync(f.issueFile),before);
   for(const d of f.designs){assert.equal(fs.readFileSync(path.join(d.directory,'DESIGN.md'),'utf8'),d.text);assert.equal(fs.existsSync(path.join(d.directory,'revisions')),false);}
 });
-test('a later Design failure reports saved work and leaves the Issue and pending Design untouched',t=>{
-  const f=fixture(t),original=fs.readFileSync(f.issueFile);f.packet.designs[1].patch.edits[0].old='없는 문장';
-  const r=f.run(f.packet);assert.notEqual(r.status,0);const error=JSON.parse(r.stderr);
-  assert.equal(error.records.designs.length,1);assert.equal(error.records.issue.status,'not-written');
-  assert.ok(fs.readFileSync(path.join(f.designs[0].directory,'DESIGN.md'),'utf8').includes('현재 계약'));
-  assert.equal(fs.readFileSync(path.join(f.designs[1].directory,'DESIGN.md'),'utf8'),f.designs[1].text);assert.deepEqual(fs.readFileSync(f.issueFile),original);
+test('an invalid Design edit or Issue evidence leaves every record and revision untouched', async t => {
+  const cases = [
+    ['later Design edit', 'document-patch-match', packet => { packet.designs[1].patch.edits[0].old = '없는 문장'; }],
+    ['Issue evidence', 'record-issue-update-failed', packet => { packet.issue.outcome.evidence[0].targets = ['C999']; }],
+    ['Issue work link', 'record-issue-update-failed', packet => {
+      packet.issue.outcome.work = [{ kind: 'design', id: 'DESIGN-0001', location: '.emeth/designs/DESIGN-0001-missing/DESIGN.md' }];
+    }],
+  ];
+  for (const [name, code, invalidate] of cases) await t.test(name, t => {
+    const f = fixture(t), original = fs.readFileSync(f.issueFile);
+    f.packet.designs[0].patch.documents = [{ path: 'contract.md', body: '# 새로운 상세 계약' }];
+    invalidate(f.packet);
+    const result = f.run(f.packet);
+    assert.notEqual(result.status, 0);
+    const failure = JSON.parse(result.stderr);
+    assert.equal(failure.error.code, code);
+    assert.deepEqual(failure.records.designs, []);
+    assert.equal(failure.records.issue.status, 'not-written');
+    assert.deepEqual(fs.readFileSync(f.issueFile), original);
+    for (const design of f.designs) {
+      assert.equal(fs.readFileSync(path.join(design.directory, 'DESIGN.md'), 'utf8'), design.text);
+      assert.equal(fs.existsSync(path.join(design.directory, 'contract.md')), false);
+      assert.equal(fs.existsSync(path.join(design.directory, 'revisions')), false);
+    }
+  });
 });
-test('invalid final Issue proof preserves the Issue and exposes all successfully saved Designs for recovery',t=>{
-  const f=fixture(t),original=fs.readFileSync(f.issueFile);f.packet.issue.outcome.evidence[0].targets=['C999'];
-  const r=f.run(f.packet);assert.notEqual(r.status,0);const error=JSON.parse(r.stderr);
-  assert.equal(error.error.code,'record-issue-update-failed');assert.equal(error.records.designs.length,2);assert.equal(error.records.issue.status,'not-written');assert.deepEqual(fs.readFileSync(f.issueFile),original);
+
+test('work record write failures report Designs already saved and leave the Issue untouched', async t => {
+  for (const [name, savedCount] of [['later Design write', 1], ['Issue write', 2]]) await t.test(name, t => {
+    const f = fixture(t), original = fs.readFileSync(f.issueFile);
+    const target = fs.realpathSync.native(savedCount === 1 ? path.join(f.designs[1].directory, 'DESIGN.md') : f.issueFile);
+    const fault = path.join(f.project, 'fail-publication.cjs');
+    fs.writeFileSync(fault, `
+const fs = require('node:fs');
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (to === ${JSON.stringify(target)}) throw Object.assign(new Error('ENOSPC: record store is full'), { code: 'ENOSPC' });
+  return rename(from, to);
+};
+`);
+    const result = f.run(f.packet, ['--require', fault]);
+    assert.notEqual(result.status, 0);
+    const failure = JSON.parse(result.stderr);
+    assert.match(failure.error.message, /ENOSPC/);
+    const saved = f.designs.slice(0, savedCount);
+    assert.deepEqual(failure.records.designs.map(result => result.write.id), saved.map(design => design.id));
+    assert.equal(failure.records.issue.status, 'not-written');
+    assert.deepEqual(fs.readFileSync(f.issueFile), original);
+    for (const design of saved) assert.match(fs.readFileSync(path.join(design.directory, 'DESIGN.md'), 'utf8'), /현재 계약/);
+    for (const design of f.designs.slice(savedCount)) assert.equal(fs.readFileSync(path.join(design.directory, 'DESIGN.md'), 'utf8'), design.text);
+  });
 });

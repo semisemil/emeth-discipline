@@ -497,10 +497,9 @@ function recoverDocumentSetUnlocked(root, directory) {
   return { status: 'recovered' };
 }
 
-function publishDocumentSet(root, target, source, existing, details) {
-  if (!details.length) return installFile(root, target, source, existing);
+function prepareDocumentSet(target, source, existing, details) {
+  if (!details.length) return null;
   const directory = path.dirname(target);
-  ensureSafeDirectory(root, directory);
   const changes = [...details, { target, before: existing, after: source }];
   const pending = path.join(directory, '.design-set-pending.json');
   const journal = Buffer.from(JSON.stringify({ schema_version: 1, files: changes.map(file => ({
@@ -509,6 +508,12 @@ function publishDocumentSet(root, target, source, existing, details) {
     after: file.after === null ? null : file.after.toString('base64'),
   })) }));
   if (journal.length > MAX_RECORD_BYTES * 8) throw writerError('document-too-large', 'Design recovery record is too large');
+  return { directory, pending, changes, journal };
+}
+
+function publishDocumentSet(root, target, source, existing, documentSet) {
+  if (!documentSet) return installFile(root, target, source, existing);
+  const { directory, pending, changes, journal } = documentSet;
   installFile(root, pending, journal, null);
   try {
     for (const file of changes) {
@@ -528,7 +533,7 @@ function publishDocumentSet(root, target, source, existing, details) {
   }
 }
 
-function writeDocumentUnlocked(options, sourceBuffer, expectedSource, documentChanges = [], designCatalog) {
+function prepareDocumentWrite(options, sourceBuffer, expectedSource, documentChanges = [], designCatalog) {
   options = { ...options, relative_path: rewritePaths(options.relative_path) };
   const projectRoot = canonicalProjectRoot(options.project_root);
   const content = decodeContent(sourceBuffer);
@@ -546,23 +551,19 @@ function writeDocumentUnlocked(options, sourceBuffer, expectedSource, documentCh
     : null;
   const details = options.kind === 'design'
     ? prepareDetailChanges(storageRoot, target, existingMetadata, nextMetadata, documentChanges) : [];
+  const write = {
+    status: existing ? 'updated' : 'created',
+    kind: options.kind,
+    id: nextMetadata.id,
+    title: nextMetadata.title,
+    path: options.relative_path,
+    ...(custom ? { absolute_path: target } : {}),
+    revision: options.kind !== 'plan' ? nextMetadata.revision : undefined,
+    snapshot: null,
+  };
 
   if (existing && existing.equals(sourceBuffer) && !details.length) {
-    return {
-      schema_version: 1,
-      write: {
-        status: 'no-op',
-        kind: options.kind,
-        id: nextMetadata.id,
-        title: nextMetadata.title,
-        path: options.relative_path,
-        ...(custom ? { absolute_path: target } : {}),
-        revision: options.kind !== 'plan' ? nextMetadata.revision : undefined,
-        snapshot: null,
-      },
-      registration: null,
-      ...(options.kind === 'design' ? { memory: memoryResult(projectRoot, options) } : {}),
-    };
+    return { options, projectRoot, target, metadata: nextMetadata, write: { ...write, status: 'no-op' } };
   }
 
   validateTransition(options.kind, existingMetadata, nextMetadata, options.change_kind);
@@ -606,16 +607,7 @@ function writeDocumentUnlocked(options, sourceBuffer, expectedSource, documentCh
     if (custom) snapshot = { ...snapshot, absolute_path: path.join(storageRoot, snapshot.path), path: roots.DESIGN_PREFIX + snapshot.path };
   }
 
-  installNewFiles(storageRoot, publications);
-  try {
-    publishDocumentSet(storageRoot, target, sourceBuffer, existing, details);
-  } catch (error) {
-    if (error instanceof DocumentWriterError) {
-      throw error;
-    }
-    throw writerError('document-write-failed', `문서를 쓰지 못했습니다: ${error.message}`, error);
-  }
-
+  const documentSet = prepareDocumentSet(target, sourceBuffer, existing, details);
   if (designCatalog) {
     const current = designCatalog.find(record => record.id === nextMetadata.id);
     if (current) current.metadata = nextMetadata;
@@ -623,21 +615,38 @@ function writeDocumentUnlocked(options, sourceBuffer, expectedSource, documentCh
   }
 
   return {
-    schema_version: 1,
+    options, projectRoot, storageRoot, target, sourceBuffer, existing, publications, documentSet, metadata: nextMetadata,
     write: {
-      status: existing ? 'updated' : 'created',
-      kind: options.kind,
-      id: nextMetadata.id,
-      title: nextMetadata.title,
-      path: options.relative_path,
-      ...(custom ? { absolute_path: target } : {}),
-      revision: options.kind !== 'plan' ? nextMetadata.revision : undefined,
+      ...write,
       snapshot,
       ...(options.kind === 'design' ? { documents: nextMetadata.documents || [] } : {}),
     },
-    registration: registrationResult(projectRoot),
-    ...(options.kind === 'design' ? { memory: memoryResult(projectRoot, options, !existing) } : {}),
   };
+}
+
+function publishDocumentWrite(prepared) {
+  const { options, projectRoot, write } = prepared;
+  const changed = write.status !== 'no-op';
+  if (changed) {
+    const { storageRoot, target, sourceBuffer, existing, publications, documentSet } = prepared;
+    installNewFiles(storageRoot, publications);
+    try {
+      publishDocumentSet(storageRoot, target, sourceBuffer, existing, documentSet);
+    } catch (error) {
+      if (error instanceof DocumentWriterError) throw error;
+      throw writerError('document-write-failed', `문서를 쓰지 못했습니다: ${error.message}`, error);
+    }
+  }
+  return {
+    schema_version: 1,
+    write,
+    registration: changed ? registrationResult(projectRoot) : null,
+    ...(options.kind === 'design' ? { memory: memoryResult(projectRoot, options, write.status === 'created') } : {}),
+  };
+}
+
+function writeDocumentUnlocked(options, sourceBuffer, expectedSource, changes) {
+  return publishDocumentWrite(prepareDocumentWrite(options, sourceBuffer, expectedSource, changes));
 }
 
 function memoryResult(projectRoot, options, creating = false) {
@@ -810,10 +819,10 @@ function patchDocument(options, buffer) {
     throw writerError('document-patch-invalid', 'Supply UTF-8 JSON with edits');
   }
   validatePatch(patch);
-  return withDocumentLock(options, () => patchDocumentUnlocked(options, patch));
+  return withDocumentLock(options, () => publishDocumentWrite(prepareDesignPatch(options, patch)));
 }
 
-function patchDocumentUnlocked(options, patch, designCatalog) {
+function prepareDesignPatch(options, patch, designCatalog) {
   const { root, record, source, text } = readDesignSource(options);
   validateDocumentPaths((patch.documents || []).map(document => document.path));
   let membership = [...(record.metadata.documents || [])];
@@ -850,7 +859,7 @@ function patchDocumentUnlocked(options, patch, designCatalog) {
   if ((updated !== text || detailsChanged) && options.change_kind === 'major') updated = withRevision(updated, revision + 1);
   const bom = source.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])) ? source.subarray(0, 3) : Buffer.alloc(0);
   const next = Buffer.concat([bom, Buffer.from(updated, 'utf8')]);
-  return writeDocumentUnlocked({ ...options, relative_path: record.relativePath }, next, source, changes, designCatalog);
+  return prepareDocumentWrite({ ...options, relative_path: record.relativePath }, next, source, changes, designCatalog);
 }
 
 function codexInlineExample(root, create = false, codeWork = false) {
@@ -890,8 +899,8 @@ function recordHelp(scope = 'both', caller = 'cli', root, create = false, codeWo
     + 'record executes verification commands before any record writes and creates their linked evidence; outcome.evidence is for separate observations.\n'
     + (scope === 'issues' ? 'For valid prior checks, omit verification and attach outcome.evidence.\n' : PATCH_SHAPE + '\n')
     + 'Verification: executable argv in project cwd, without an implicit shell. Script entrypoints, including Windows batch files, need an explicit interpreter. Timeout 60s each; exit 0 adds declared scope/target evidence. All checks must pass before record saves.\n'
-    + (scope === 'issues' ? 'Validates and saves the Issue.\n' : 'Saves Designs/backlinks in order, then links canonical paths and validates/saves the Issue.\n')
-    + 'Returns saved paths/revisions and validated Issue state. Failure reports completed Design saves and pending Issue state.\n'
+    + (scope === 'issues' ? 'Validates and saves the Issue.\n' : 'Validates all Design changes and the Issue outcome before saving, then saves Designs in order and the linked Issue last.\n')
+    + 'Returns saved paths/revisions and validated Issue state. A write failure reports completed Design saves and pending Issue state.\n'
     + (caller === 'codex-text' ? codexInlineExample(root,create,codeWork) : '');
 }
 
@@ -1119,27 +1128,49 @@ function recordWork(options, buffer) {
           observation: `${check.observation}\nCommand exit code: 0.`, targets: check.targets });
       }
     }
-    if (input.designs.length) withDocumentLock({ ...options, kind:'design' }, () => {
-      // This catalog is valid only while the existing project write lock is held.
-      const catalog = readDesigns(canonicalProjectRoot(options.project_root));
-      for (const design of input.designs) {
-        progress.designs.push(formatSuccess(patchDocumentUnlocked({ ...options, command: 'patch', kind:'design', id: design.id,
-          change_kind: design.change_kind || 'edit', related_issue: input.issue.id }, validatePatch(design.patch), catalog)));
-      }
-    });
-    const outcome = { ...input.issue.outcome,
-      ...(verifiedEvidence.length ? { evidence: [...(input.issue.outcome.evidence || []), ...verifiedEvidence] } : {}),
-      work: [...(input.issue.outcome.work || []),
-      ...progress.designs.map(result => ({ kind: 'design', id: result.write.id, location: result.write.path }))] };
-    const child = spawnSync(process.execPath, [path.resolve(__dirname, '../skills/issue-ledger/scripts/issue-ledger.js'),
-      'update', input.issue.id, '--project-root', path.resolve(options.project_root), '--input-format', 'brief', '--output-format', 'json', '--operation', '-'],
-    { cwd: options.project_root, input: JSON.stringify(outcome), encoding: 'utf8', windowsHide: true, maxBuffer: MAX_RECORD_BYTES });
-    if (child.status !== 0) throw writerError('record-issue-update-failed', child.stderr?.trim() || child.error?.message || 'Issue update failed');
-    progress.issue = { id: input.issue.id, status: 'updated', ...JSON.parse(child.stdout) };
+    const save = () => saveWorkRecords(options, input, verifiedEvidence, progress);
+    if (input.designs.length) withDocumentLock({ ...options, kind: 'design' }, save);
+    else save();
     return { schema_version: 1, ...progress };
   } catch (error) {
     error.records = progress;
     throw error;
+  }
+}
+
+function saveWorkRecords(options, input, verifiedEvidence, progress) {
+  const projectRoot = canonicalProjectRoot(options.project_root);
+  const catalog = input.designs.length ? readDesigns(projectRoot) : [];
+  const designs = input.designs.map(design => prepareDesignPatch({
+    ...options, command: 'patch', kind: 'design', id: design.id,
+    change_kind: design.change_kind || 'edit', related_issue: input.issue.id,
+  }, validatePatch(design.patch), catalog));
+  const outcome = {
+    ...input.issue.outcome,
+    ...(verifiedEvidence.length ? { evidence: [...(input.issue.outcome.evidence || []), ...verifiedEvidence] } : {}),
+    work: [...(input.issue.outcome.work || []),
+      ...designs.map(({ write }) => ({ kind: 'design', id: write.id, location: write.path }))],
+  };
+  const { updateIssue } = require('../skills/issue-ledger/scripts/issue-ledger.js');
+  const issueOptions = {
+    root: path.join(projectRoot, '.emeth', 'issues'), project_root: projectRoot,
+    input_format: 'brief', output_format: 'json',
+  };
+  let savingDesigns = false;
+  try {
+    // Hold the Issue lock from validation through publication so the prepared outcome cannot go stale.
+    const saved = updateIssue(input.issue.id, issueOptions, outcome, {
+      plannedDesigns: new Map(designs.map(({ target, metadata }) => [rootKey(target), metadata])),
+      beforePublish() {
+        savingDesigns = true;
+        for (const design of designs) progress.designs.push(formatSuccess(publishDocumentWrite(design)));
+        savingDesigns = false;
+      },
+    });
+    progress.issue = { id: input.issue.id, status: 'updated', ...saved };
+  } catch (error) {
+    if (savingDesigns) throw error;
+    throw writerError('record-issue-update-failed', error.message, error);
   }
 }
 

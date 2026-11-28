@@ -117,20 +117,26 @@ test('Selecting another project opens its work view despite a pending architectu
   assert.doesNotMatch(page.get('#main-content').textContent, /First project context/);
 });
 
-test('body search opens the matching paragraph in another registered document', async t => {
-  const id = 'alpha';
+const contextRoute = '/api/v1/projects/alpha/architecture/documents/context';
+
+async function searchArchitectureBody(t) {
   const routes = {
-    '/api/v1/projects': { projects: [project(id)] },
+    '/api/v1/projects': { projects: [project('alpha')] },
     ['/api/v1/projects/alpha/architecture/index']: { documents: documents.slice(0, 2) },
   };
   for (const item of documents.slice(0, 2)) {
     routes['/api/v1/projects/alpha/architecture/documents/' + item.id] = {
-      ...item, body: item.id === 'context' ? '# 맥락\n\n첫 번째 경계\n\n두 번째 **경계**' : '# 개요',
+      ...item, body: item.id === 'context' ? '# 맥락\n\n첫 번째 경계\n\n두 번째 **경계**\n\n마지막 문단' : '# 개요',
     };
   }
   const page = await openPage(t, {page:'architecture', routes});
   page.change('.architecture-search', '경계', 'input');
   await page.settle();
+  return page;
+}
+
+test('body search opens the matching paragraph in another registered document', async t => {
+  const page = await searchArchitectureBody(t);
   const hits = page.document.querySelectorAll('.passage-link');
   assert.equal(hits.length, 2);
   hits[1].click();
@@ -138,4 +144,44 @@ test('body search opens the matching paragraph in another registered document', 
   assert.equal(page.document.activeElement.textContent, '두 번째 경계');
   assert.equal(page.document.activeElement.tagName, 'P');
   assert.equal(page.get('.architecture-document-header h2').textContent, '맥락');
+});
+
+test('body search follows a matching paragraph that moved after the search', async t => {
+  const page = await searchArchitectureBody(t);
+  const hit = page.document.querySelectorAll('.passage-link')[1];
+  assert.equal(new URL(hit.href).hash, '#passage-2');
+  const context = page.routes[contextRoute];
+  page.routes[contextRoute] = { ...context, body: context.body.replace('첫 번째 경계', '추가된 문단\n\n첫 번째 경계') };
+  hit.click();
+  await page.settle();
+  assert.equal(page.get('.passage-target').textContent, '두 번째 경계');
+  assert.equal(page.document.activeElement, page.get('.passage-target'));
+  assert.equal(page.window.location.hash, '#passage-3');
+  assert.equal(new URL(page.document.querySelectorAll('.passage-link')[1].href).hash, '#passage-3');
+});
+
+test('body search explains a changed or deleted paragraph and refreshes its results', async t => {
+  for (const [name, revised, hits] of [
+    ['changed', '두 번째 경계는 새 기준을 따른다.', ['첫 번째 경계', '두 번째 경계는 새 기준을 따른다.']],
+    ['deleted', '', ['첫 번째 경계']],
+  ]) await t.test(name, async t => {
+    const page = await searchArchitectureBody(t);
+    const hit = page.document.querySelectorAll('.passage-link')[1];
+    const context = page.routes[contextRoute];
+    page.routes[contextRoute] = { ...context, body: context.body.replace('두 번째 **경계**', revised) };
+    hit.click();
+    await page.settle();
+    assert.equal(page.get('.passage-target'), null);
+    assert.equal(page.window.location.hash, '');
+    assert.equal(page.document.activeElement, page.get('.architecture-document-header h2'));
+    assert.match(page.get('#architecture-status').textContent, /문단이 변경되었거나 삭제/);
+    const paragraphs = [...page.document.querySelectorAll('.architecture-markdown p')];
+    assert.deepEqual(paragraphs.map(node => node.textContent), ['첫 번째 경계', revised, '마지막 문단'].filter(Boolean));
+    const results = [...page.document.querySelectorAll('.passage-link')];
+    assert.deepEqual(results.map(link => link.textContent), hits);
+    results.at(-1).click();
+    await page.settle();
+    assert.equal(page.get('.passage-target').textContent, hits.at(-1));
+    assert.equal(page.get('#architecture-status').textContent, '');
+  });
 });
