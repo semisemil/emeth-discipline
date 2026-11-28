@@ -1,7 +1,7 @@
 {
   "task": "superjson-error-stack-serialization",
   "cost_kind": "api_equivalent_estimate_usd",
-  "aggregation": "Arithmetic mean of the runs listed in each model and condition group, including failed checks; three runs per group except GPT-6.1 Terra medium Lite (one run).",
+  "aggregation": "Arithmetic mean of the runs listed in each model and condition group, including failed checks; three runs per group except GPT-6.1 Terra medium Workflow (one run).",
   "groups": [
     {
       "model": "gpt-6.2-sol",
@@ -130,7 +130,7 @@
     {
       "model": "gpt-6.2-sol",
       "reasoning_effort": "medium",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "measured_at": "2026-11-18",
       "plugin_version": "0.25.10",
       "source_commit": "0da6aa6532fdcd9c10bc904a44a345947c166a35",
@@ -316,7 +316,7 @@
     {
       "model": "gpt-6.2-astra",
       "reasoning_effort": "low",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "measured_at": "2026-11-18",
       "plugin_version": "0.25.10",
       "source_commit": "0da6aa6532fdcd9c10bc904a44a345947c166a35",
@@ -502,7 +502,7 @@
     {
       "model": "gpt-6-astra",
       "reasoning_effort": "low",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "measured_at": "2026-11-03",
       "plugin_version": "0.25.0",
       "source_commit": "1e547850efc4f1be9a4d1a86eff5cf98a7114fb2",
@@ -688,7 +688,7 @@
     {
       "model": "gpt-6.1-sol",
       "reasoning_effort": "medium",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "measured_at": "2026-11-03",
       "plugin_version": "0.25.2",
       "source_origin": "working-tree snapshot based on d80ca6cccd344ffafeb76e858fb52bad380700ef; see source-proof.json",
@@ -1091,7 +1091,7 @@
     {
       "model": "gpt-6.1-terra",
       "reasoning_effort": "medium",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "measured_at": "2026-11-03",
       "plugin_version": "0.25.2",
       "source_origin": "working-tree snapshot based on d80ca6cccd344ffafeb76e858fb52bad380700ef; see source-proof.json",
@@ -1494,7 +1494,7 @@
     {
       "model": "gpt-6.1-terra",
       "reasoning_effort": "high",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "measured_at": "2026-11-03",
       "plugin_version": "0.25.2",
       "source_origin": "working-tree snapshot based on d80ca6cccd344ffafeb76e858fb52bad380700ef; see source-proof.json",
@@ -2280,7 +2280,7 @@
     {
       "model": "claude-sonnet-5-5",
       "reasoning_effort": "medium",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "host": "claude-code",
       "measured_at": "2026-11-03",
       "plugin_version": "0.25.0",
@@ -2493,7 +2493,7 @@
     {
       "model": "claude-opus-5-5",
       "reasoning_effort": "medium",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "host": "claude-code",
       "measured_at": "2026-11-03",
       "plugin_version": "0.25.0",
@@ -2715,7 +2715,7 @@
     {
       "model": "claude-fable-5-2",
       "reasoning_effort": "medium",
-      "condition": "Workflow",
+      "condition": "Legacy",
       "host": "claude-code",
       "measured_at": "2026-11-13",
       "plugin_version": "0.25.5",
@@ -2789,7 +2789,7 @@
     {
       "model": "gpt-6.2-sol",
       "reasoning_effort": "medium",
-      "condition": "Lite",
+      "condition": "Workflow",
       "skill": "figure-it-out-lite",
       "host": "codex",
       "measured_at": "2026-11-24",
@@ -2851,7 +2851,7 @@
     {
       "model": "gpt-6.2-astra",
       "reasoning_effort": "low",
-      "condition": "Lite",
+      "condition": "Workflow",
       "skill": "figure-it-out-lite",
       "host": "codex",
       "measured_at": "2026-11-24",
@@ -2913,7 +2913,7 @@
     {
       "model": "gpt-6.1-terra",
       "reasoning_effort": "medium",
-      "condition": "Lite",
+      "condition": "Workflow",
       "skill": "figure-it-out-lite",
       "host": "codex",
       "measured_at": "2026-11-22",
@@ -2943,7 +2943,7 @@
       ]
     }
   ],
-  "role_settings": "Workflow and Lite roles are explicitly fixed through isolated Codex developer_instructions. None/Core evidence is reused because all observed roles already matched the planned model and effort.",
+  "role_settings": "Legacy and Workflow roles are explicitly fixed through isolated Codex developer_instructions. None/Core evidence is reused because all observed roles already matched the planned model and effort.",
   "excluded_runs": [
     {
       "run": "workflow-astra-1",
@@ -3174,8 +3174,8 @@
       "2.1.322 (Claude Code)"
     ],
     "permission_mode": "auto",
-    "isolation": "--setting-sources project, --strict-mcp-config; None loads no plugin, Core and Workflow load only the release plugin with --plugin-dir",
-    "cost": "Claude Code total_cost_usd at list price, cumulative for the session including subagents; Workflow subagents ran on the parent model",
+    "isolation": "--setting-sources project, --strict-mcp-config; None loads no plugin, Core and Legacy load only the release plugin with --plugin-dir",
+    "cost": "Claude Code total_cost_usd at list price, cumulative for the session including subagents; Legacy subagents ran on the parent model",
     "timing_scope": "Sonnet runs and Opus None/Core repetitions 1-2 ran three at a time; the other Opus runs ran one at a time; Fable runs ran one at a time",
     "excluded_runs": "Five Opus runs that stopped at the account usage limit were rerun and are not included; nine Fable runs that stopped at the account usage limit were rerun and are not included"
   },
@@ -3243,5 +3243,329 @@
     "parallel_runs": 2,
     "accounting": "Coordinator and all related child tasks; automatic approval review tokens recorded separately at zero cost.",
     "terra_source": "C:/Proofline/.local/benchmarks/lite-terra-three-1122/lite-superjson/result"
+  },
+  "core_remeasurement": {
+    "date": "2026-11-29",
+    "condition": "Core",
+    "repetitions_per_model": 3,
+    "runtime": {
+      "codex_cli_version": "0.172.0",
+      "plugin_version": "0.29.2"
+    },
+    "input_sha256": "c7edca47857ff92f2282b4e8b5a57d946bff19df48f8b14abc4af31debfa0922",
+    "source": "C:/Proofline/.local/benchmarks/superjson-core-models-1129/results.json",
+    "aggregation": "Arithmetic mean of all three runs per model, including failed checks.",
+    "groups": [
+      {
+        "model": "gpt-6.2-astra",
+        "label": "6.2 Astra Light",
+        "reasoning_effort": "low",
+        "condition": "Core",
+        "repetitions": 3,
+        "means": {
+          "original_passed": 195,
+          "additional_passed": 10,
+          "elapsed_ms": 250900,
+          "api_equivalent_usd": 0.6845290666666667
+        },
+        "candidate_snapshot_sha256": "1908de82f2915c5361b00151ddce585aad1d487a937bb501978c534a3f7d34df",
+        "source_root": "C:\\Proofline\\.local\\benchmarks\\superjson-core-astra62-3x-1129",
+        "runs": [
+          {
+            "repetition": 1,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-astra62-3x-1129/core-1/result",
+            "root_thread_id": "01a222e5-4d2f-7a93-bd0c-b080b22ddb3e",
+            "original": {
+              "passed": 195,
+              "total": 196
+            },
+            "additional": {
+              "passed": 10,
+              "total": 14
+            },
+            "elapsed_ms": 309808,
+            "api_equivalent_usd": 0.7990016
+          },
+          {
+            "repetition": 2,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-astra62-3x-1129/core-2/result",
+            "root_thread_id": "01a222ed-608b-7250-b345-30d86199c442",
+            "original": {
+              "passed": 195,
+              "total": 196
+            },
+            "additional": {
+              "passed": 11,
+              "total": 14
+            },
+            "elapsed_ms": 224953,
+            "api_equivalent_usd": 0.5905984
+          },
+          {
+            "repetition": 3,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-astra62-3x-1129/core-3/result",
+            "root_thread_id": "01a222f3-5577-7cc2-acdf-a6f7ad88d9c8",
+            "original": {
+              "passed": 195,
+              "total": 196
+            },
+            "additional": {
+              "passed": 9,
+              "total": 14
+            },
+            "elapsed_ms": 217939,
+            "api_equivalent_usd": 0.6639872
+          }
+        ]
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "label": "6.2 Sol medium",
+        "reasoning_effort": "medium",
+        "condition": "Core",
+        "repetitions": 3,
+        "means": {
+          "original_passed": 196,
+          "additional_passed": 11,
+          "elapsed_ms": 491356.3333333333,
+          "api_equivalent_usd": 0.3736372
+        },
+        "candidate_snapshot_sha256": "1908de82f2915c5361b00151ddce585aad1d487a937bb501978c534a3f7d34df",
+        "source_root": "C:\\Proofline\\.local\\benchmarks\\superjson-core-sol62-3x-1129",
+        "runs": [
+          {
+            "repetition": 1,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-sol62-3x-1129/core-1/result",
+            "root_thread_id": "01a222f9-0e57-7e91-bbc0-85ab8fc2bd3b",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 11,
+              "total": 14
+            },
+            "elapsed_ms": 485091,
+            "api_equivalent_usd": 0.3494916
+          },
+          {
+            "repetition": 2,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-sol62-3x-1129/core-2/result",
+            "root_thread_id": "01a22303-19ac-7de0-80d3-6f307373990d",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 11,
+              "total": 14
+            },
+            "elapsed_ms": 535889,
+            "api_equivalent_usd": 0.4401256
+          },
+          {
+            "repetition": 3,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-sol62-3x-1129/core-3/result",
+            "root_thread_id": "01a2230d-b4fb-7f40-9d65-6f19fb8603d3",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 11,
+              "total": 14
+            },
+            "elapsed_ms": 453089,
+            "api_equivalent_usd": 0.3312944
+          }
+        ]
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "label": "6.1 Sol medium",
+        "reasoning_effort": "medium",
+        "condition": "Core",
+        "repetitions": 3,
+        "means": {
+          "original_passed": 196,
+          "additional_passed": 5.666666666666667,
+          "elapsed_ms": 453404.6666666667,
+          "api_equivalent_usd": 0.2990148
+        },
+        "candidate_snapshot_sha256": "1908de82f2915c5361b00151ddce585aad1d487a937bb501978c534a3f7d34df",
+        "source_root": "C:\\Proofline\\.local\\benchmarks\\superjson-new-core-3x-1129",
+        "runs": [
+          {
+            "repetition": 1,
+            "source": "C:\\Proofline\\.local\\benchmarks\\superjson-new-core-3x-1129\\core-1\\result",
+            "root_thread_id": "01a222bb-7430-7cb2-8de5-fe916ac4eb26",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 7,
+              "total": 14
+            },
+            "elapsed_ms": 419122,
+            "api_equivalent_usd": 0.293926
+          },
+          {
+            "repetition": 2,
+            "source": "C:\\Proofline\\.local\\benchmarks\\superjson-new-core-3x-1129\\core-2\\result",
+            "root_thread_id": "01a222c4-01d4-7d83-b938-b51ae12425a4",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 4,
+              "total": 14
+            },
+            "elapsed_ms": 428285,
+            "api_equivalent_usd": 0.273346
+          },
+          {
+            "repetition": 3,
+            "source": "C:\\Proofline\\.local\\benchmarks\\superjson-new-core-3x-1129\\core-3\\result",
+            "root_thread_id": "01a222cc-9256-7083-b008-06be2f31ef43",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 6,
+              "total": 14
+            },
+            "elapsed_ms": 512807,
+            "api_equivalent_usd": 0.3297724
+          }
+        ]
+      },
+      {
+        "model": "gpt-6.1-terra",
+        "label": "6.1 Terra medium",
+        "reasoning_effort": "medium",
+        "condition": "Core",
+        "repetitions": 3,
+        "means": {
+          "original_passed": 195.33333333333334,
+          "additional_passed": 3.6666666666666665,
+          "elapsed_ms": 185382.66666666666,
+          "api_equivalent_usd": 0.07542806666666667
+        },
+        "candidate_snapshot_sha256": "1908de82f2915c5361b00151ddce585aad1d487a937bb501978c534a3f7d34df",
+        "source_root": "C:\\Proofline\\.local\\benchmarks\\superjson-core-terra61-3x-1129",
+        "runs": [
+          {
+            "repetition": 1,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-terra61-3x-1129/core-1/result",
+            "root_thread_id": "01a22301-53b3-7191-bf3f-4e9929d9e977",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 3,
+              "total": 14
+            },
+            "elapsed_ms": 189735,
+            "api_equivalent_usd": 0.0702238
+          },
+          {
+            "repetition": 2,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-terra61-3x-1129/core-2/result",
+            "root_thread_id": "01a22306-a271-7da3-9ad9-969a67c98067",
+            "original": {
+              "passed": 195,
+              "total": 196
+            },
+            "additional": {
+              "passed": 6,
+              "total": 14
+            },
+            "elapsed_ms": 182165,
+            "api_equivalent_usd": 0.0918196
+          },
+          {
+            "repetition": 3,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-terra61-3x-1129/core-3/result",
+            "root_thread_id": "01a2230b-bd14-7c43-9a2c-f28c48297553",
+            "original": {
+              "passed": 195,
+              "total": 196
+            },
+            "additional": {
+              "passed": 2,
+              "total": 14
+            },
+            "elapsed_ms": 184248,
+            "api_equivalent_usd": 0.0642408
+          }
+        ]
+      },
+      {
+        "model": "gpt-6-astra",
+        "label": "6 Astra Light",
+        "reasoning_effort": "low",
+        "condition": "Core",
+        "repetitions": 3,
+        "means": {
+          "original_passed": 195.66666666666666,
+          "additional_passed": 4.666666666666667,
+          "elapsed_ms": 398716,
+          "api_equivalent_usd": 1.4977593333333332
+        },
+        "candidate_snapshot_sha256": "1908de82f2915c5361b00151ddce585aad1d487a937bb501978c534a3f7d34df",
+        "source_root": "C:\\Proofline\\.local\\benchmarks\\superjson-core-astra6-3x-1129",
+        "runs": [
+          {
+            "repetition": 1,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-astra6-3x-1129/core-1/result",
+            "root_thread_id": "01a22301-5cad-7d72-8b30-84dfacef8483",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 6,
+              "total": 14
+            },
+            "elapsed_ms": 486669,
+            "api_equivalent_usd": 1.973164
+          },
+          {
+            "repetition": 2,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-astra6-3x-1129/core-2/result",
+            "root_thread_id": "01a2230b-ae6c-7e52-8d90-3cfa739d502a",
+            "original": {
+              "passed": 195,
+              "total": 196
+            },
+            "additional": {
+              "passed": 4,
+              "total": 14
+            },
+            "elapsed_ms": 379235,
+            "api_equivalent_usd": 1.294858
+          },
+          {
+            "repetition": 3,
+            "source": "C:/Proofline/.local/benchmarks/superjson-core-astra6-3x-1129/core-3/result",
+            "root_thread_id": "01a22313-ee4a-7a52-9007-3237e227b53b",
+            "original": {
+              "passed": 196,
+              "total": 196
+            },
+            "additional": {
+              "passed": 4,
+              "total": 14
+            },
+            "elapsed_ms": 330244,
+            "api_equivalent_usd": 1.225256
+          }
+        ]
+      }
+    ]
   }
 }

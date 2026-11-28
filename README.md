@@ -20,29 +20,30 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 
 - **None**: 플러그인 미사용
 - **Core**: 플러그인 활성화, 명시적인 스킬 호출 없음
-- **Workflow**: 측정 당시 figure-it-out 호출 (현재 get-it-done-legacy)
-- **Lite**: 측정 당시 figure-it-out-lite 호출 (현재 get-it-done)
+- **Workflow**: get-it-done 호출
+- **Legacy**: get-it-done-legacy 호출
 
 | 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간 | 비교용 추정 비용 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 6.2 Astra Light | None | 195.3/196 | 8.7/14 | 4분 29초 | $0.658 |
-| 6.2 Astra Light | Core | 194.3/196 | 9/14 | 3분 57초 | $0.737 |
-| 6.2 Astra Light | Workflow | 195/196 | 10.3/14 | 5분 22초 | $2.420 |
-| 6.2 Astra Light | Lite | 195/196 | 10/14 | 7분 19초 | $1.756 |
+| 6.2 Astra Light | **Core** | 195/196 | 10/14 | 4분 11초 | $0.685 |
+| 6.2 Astra Light | **Workflow** | 195/196 | 10/14 | 7분 19초 | $1.756 |
 | 6.2 Sol medium | None | 195.7/196 | 10.3/14 | 7분 42초 | $0.412 |
-| 6.2 Sol medium | Core | 195.3/196 | 10.7/14 | 7분 44초 | $0.396 |
-| 6.2 Sol medium | Workflow | 196/196 | 11/14 | 13분 56초 | $1.918 |
-| 6.2 Sol medium | Lite | 195.3/196 | 10.7/14 | 10분 54초 | $0.819 |
+| 6.2 Sol medium | **Core** | 196/196 | 11/14 | 8분 11초 | $0.374 |
+| 6.2 Sol medium | **Workflow** | 195.3/196 | 10.7/14 | 10분 54초 | $0.819 |
+| 6.1 Sol medium | **Core** | 196/196 | 5.7/14 | 7분 33초 | $0.299 |
 | 6.1 Terra medium | None | 191.7/196 | 4/14 | 2분 41초 | $0.076 |
-| 6.1 Terra medium | Core | 195.7/196 | 4.3/14 | 2분 56초 | $0.095 |
-| 6.1 Terra medium | Workflow | 195.7/196 | 6.3/14 | 6분 41초 | $0.383 |
-| 6.1 Terra medium | Lite | 195/196 | 5/14 | 4분 39초 | $0.165 |
+| 6.1 Terra medium | **Core** | 195.3/196 | 3.7/14 | 3분 5초 | $0.075 |
+| 6.1 Terra medium | **Workflow** | 195/196 | 5/14 | 4분 39초 | $0.165 |
 | Opus 5.5 medium | None | 195/196 | 6.3/14 | 5분 39초 | $1.372 |
-| Opus 5.5 medium | Core | 194.3/196 | 6.7/14 | 6분 52초 | $1.684 |
-| Opus 5.5 medium | Workflow | 194.7/196 | 5.7/14 | 19분 15초 | $3.761 |
+| Opus 5.5 medium | **Core** | 194.3/196 | 6.7/14 | 6분 52초 | $1.684 |
 | Sonnet 5.5 medium | None | 195.3/196 | 6.3/14 | 4분 0초 | $0.574 |
-| Sonnet 5.5 medium | Core | 195.7/196 | 6.3/14 | 4분 38초 | $0.639 |
-| Sonnet 5.5 medium | Workflow | 195.3/196 | 7.7/14 | 7분 13초 | $1.463 |
+| Sonnet 5.5 medium | **Core** | 195.7/196 | 6.3/14 | 4분 38초 | $0.639 |
+| 6.2 Astra Light | Legacy | 195/196 | 10.3/14 | 5분 22초 | $2.420 |
+| 6.2 Sol medium | Legacy | 196/196 | 11/14 | 13분 56초 | $1.918 |
+| 6.1 Terra medium | Legacy | 195.7/196 | 6.3/14 | 6분 41초 | $0.383 |
+| Opus 5.5 medium | Legacy | 194.7/196 | 5.7/14 | 19분 15초 | $3.761 |
+| Sonnet 5.5 medium | Legacy | 195.3/196 | 7.7/14 | 7분 13초 | $1.463 |
 
 [평가 항목과 회차별 결과](docs/benchmarks/README.md) / [원본 데이터](docs/benchmarks/superjson.json)
 
@@ -146,12 +147,12 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
-| `/emeth-discipline:clarify-request` | 새 요청의 빈틈 확인, 자동 선택 가능 | 인터뷰로 구체화한 지시서와 승인된 작업계획, 실행 근거와 독립 검사 |
+| `/emeth-discipline:clarify-request` | 새 요청의 빈틈 확인, 자동 선택 가능 | 인터뷰로 구체화한 지시서와 승인된 체크리스트, 항목별 상태와 완료 근거 |
 | `/emeth-discipline:development-design` | 개발 설계 작성과 수정 | 설계와 검증 기준을 담은 문서 묶음(Design) |
 | `/emeth-discipline:tenet-me` | 설계와 구현 검토 | 요구 결과를 막는 빈틈과 반례 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
 | `/emeth-discipline:get-it-done` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
-| `/emeth-discipline:get-it-done-legacy` | 기존 워크플로를 사용하고 싶을 때 | 기존 Figure It Out 절차로 작업 완료 |
+| `/emeth-discipline:get-it-done-legacy` | 기존 워크플로를 사용하고 싶을 때(get-it-done 사용 권장) | 기존 Figure It Out 절차로 작업 완료 |
 | `/emeth-discipline:start-implementation` | 준비된 설계 구현 | 구현과 검증을 마친 변경 사항 |
 
 ### 코드 이해와 후보 비교
