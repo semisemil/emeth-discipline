@@ -32,7 +32,7 @@ Pass changed contracts, source paths and stopping conditions with the follow-up.
 
 `Read`, `Grep` and `Glob` mean the host's file-reading, content-search and path-search tools. Read-only parameters express the role's write restrictions; when Codex has no such argument, keep that restriction in the assignment prompt.
 
-- **Subagents.** Use the host subagent tool: `Agent` in Claude Code (`subagent_type: general-purpose`) or `spawn_agent` in Codex. For a fresh Codex assignment, use `fork_turns: "none"` with the prescribed role prompt and paths to its task, grounding, and output artifacts. Drop parameters your tool doesn't have. If your harness has no subagent tool, do each delegated step yourself, one after another.
+- **Subagents.** Delegate through the host's subagent tool. When an assignment calls for a fresh context, start the subagent without the parent conversation history. Give it the prescribed role prompt and the paths to the task, grounding, and output artifacts. If the host has no subagent tool, carry out the delegated steps yourself in order.
 - **Questions.** Use the host's structured-question tool, such as `request_user_input_async` in Codex. Without one, ask in chat with numbered options.
 - **Completion.** For delegated work, use the host completion mechanism. In Codex, follow the delegated work completion rules for [GPT-6.2 models](../../rules/codex-gpt-6.2.md#delegated-work-completion) or [earlier models](../../rules/codex.md#delegated-work-completion).
 
