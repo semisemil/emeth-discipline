@@ -124,7 +124,7 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 | --- | --- | --- |
 | `/emeth-discipline:rules` | 기본 적용 | 요청 범위와 근거에 따른 작업 및 완료 보고 |
 | `/emeth-discipline:scope-integrity` | 복잡하거나 위험한 작업 | 요구사항과 완료 조건의 누락 방지 |
-| `/emeth-discipline:slop-check` | 코드 작성·검토, 문서 검토, 웹·앱 UI/UX 검토 | 기존 구현 활용 및 대상별 중복, 불필요한 요소, 관례 이탈 지적 |
+| `/emeth-discipline:slop-check` | 코드 작성과 검토, 문서 검토, 웹과 앱의 UI/UX 검토 | 기존 구현 활용 및 대상별 중복, 불필요한 요소, 관례 이탈 지적 |
 | `/emeth-discipline:refactor-proof` | 구조를 바꾸는 리팩터링 | 구조 변경과 기존 동작 보존 검증 |
 | `/emeth-discipline:test-harness-builder` | 필요한 테스트 환경과 실제 테스트 구축 | E2E·속성 기반·차등 테스트를 선택해 재현 가능한 검증 환경 구성 |
 | `/emeth-discipline:exact-port` | 원본 동작을 유지하는 코드 이식 | 원본과의 일치 여부와 차이 확인 |
