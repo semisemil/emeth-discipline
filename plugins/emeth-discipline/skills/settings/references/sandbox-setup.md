@@ -1,8 +1,21 @@
-# Dashboard write-access recovery
+# Write-access recovery
 
-Use for a registration, server-start or settings failure reporting `EPERM` or `EACCES`, or an explicit manual setup request.
-Normal registration results `registered` and `no-op` complete registration.
-An `open` result of `opened` completes opening the dashboard.
+For `EPERM` or `EACCES`, including inside `registry-lock-failed`, reuse the required directory reported by the operation.
+If no directory was reported or setup was requested, use the matching command with the installed `<plugin-root>`.
 
-Read the procedure for the host running this conversation: [Codex (codex.md)](codex.md) or [Claude Code (claude-code.md)](claude-code.md).
-Preserve a completed Issue, Design or Memory write and report registration separately.
+Global settings directory
+
+```text
+node -e "const p=require(process.argv[1]).settingsPath(); console.log(require('node:path').dirname(p))" <plugin-root>/lib/settings.js
+```
+
+Dashboard directory
+
+```text
+node -e "console.log(require(process.argv[1]).getDashboardConfigDir())" <plugin-root>/dashboard/registry.js
+```
+
+After a successful Issue, Design or Memory write, retry only `node <plugin-root>/dashboard/register-project.js register --project-root <absolute-project-root>` and report registration separately.
+Accept `registered` or `no-op` for that retry.
+
+Follow the recovery steps for [Codex](codex.md) or [Claude Code](claude-code.md).

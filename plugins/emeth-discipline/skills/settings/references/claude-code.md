@@ -1,22 +1,6 @@
-# Dashboard write-access recovery in Claude Code
+# Claude Code write-access recovery
 
-Reuse the dashboard directory reported by the failed operation. Otherwise resolve it from this plugin:
-
-```text
-node -e "console.log(require(process.argv[1]).getDashboardConfigDir())" <plugin-root>/dashboard/registry.js
-```
-
-For `inbox` or `work-records` setting changes, use the parent directory of `settingsPath()` from `<plugin-root>/lib/settings.js` instead.
-
-Claude Code blocks writes outside the working directory only when its command sandbox is enabled; Codex configuration does not control it.
-When the failed command ran inside that sandbox, retry only the failed dashboard command once outside the sandbox through the Bash tool's sandbox bypass, which asks the user for approval.
-Do not edit Claude Code settings to widen access unless the user asks; if the user wants a lasting fix, name the resolved directory as the path to allow for sandbox writes.
-If the bypass is unavailable or denied, report the operation as pending with the directory and observed error.
-
-```text
-node <plugin-root>/dashboard/register-project.js register --project-root <absolute-project-root>
-```
-
-Registration is complete only on `registered` or `no-op`.
-For a failed `open`, retry `node <plugin-root>/dashboard/control.js open`; opening completes on `opened`.
-If the command already ran outside the sandbox, report the remaining filesystem or lock error instead of treating every `EPERM` or `EACCES` as a sandbox failure.
+If an operation fails inside the Bash sandbox, use the bypass to request approval for one retry.
+If bypass is unavailable or denied, report the directory and error as pending.
+For a failure outside the sandbox, report the filesystem or lock error.
+For a lasting fix, identify the directory to allow and edit settings only on explicit request.

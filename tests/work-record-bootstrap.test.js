@@ -99,7 +99,7 @@ test('settings commands report and toggle global automatic records through the r
   assert.deepEqual(tree(f.root), before, 'Reading status creates no state');
   assert.deepEqual(output(f.run()), {});
 
-  const enabled = output(f.settings('work-records', 'on'));
+  const enabled = output(f.settings('records', 'on'));
   assert.deepEqual(enabled.settings['work-records'], { enabled: true, configured: true });
   assert.deepEqual(JSON.parse(fs.readFileSync(enabled.path, 'utf8')), {schema_version:1, work_records:true});
   assert.equal(records(f.settings('status')).enabled, true);
@@ -112,12 +112,13 @@ test('settings commands report and toggle global automatic records through the r
 
   f.write('.emeth/work-records.json', '{"schema_version":1,"enabled":false}');
   const local = fs.readFileSync(path.join(f.project, '.emeth/work-records.json'));
+  assert.equal(records(f.settings('work-records', 'off')).enabled, false);
   assert.equal(records(f.settings('work-records', 'on')).enabled, true);
   assert.deepEqual(output(f.run()), {}, 'A project can opt out of the enabled global default');
   assert.deepEqual(fs.readFileSync(path.join(f.project, '.emeth/work-records.json')), local);
   fs.unlinkSync(path.join(f.project, '.emeth/work-records.json'));
 
-  assert.equal(records(f.settings('work-records', 'off')).enabled, false);
+  assert.equal(records(f.settings('records', 'off')).enabled, false);
   assert.equal(records(f.settings('status')).enabled, false);
   assert.deepEqual(output(f.run()), {});
   f.write('.emeth/work-records.json', '{"schema_version":1,"enabled":true}');

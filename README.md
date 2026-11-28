@@ -21,26 +21,23 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 - **Workflow**: get-it-done 호출
 - **Legacy**: get-it-done-legacy 호출
 
-| 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간 | 비교용 추정 비용 |
+| 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간(분:초) | 추정 비용 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 6.2 Astra Light | None | 195.3/196 | 8.7/14 | 4분 29초 | $0.658 |
-| 6.2 Astra Light | **Core** | 195/196 | 10/14 | 4분 11초 | $0.685 |
-| 6.2 Astra Light | **Workflow** | 195/196 | 10/14 | 7분 19초 | $1.756 |
-| 6.2 Sol medium | None | 195.7/196 | 10.3/14 | 7분 42초 | $0.412 |
-| 6.2 Sol medium | **Core** | 196/196 | 11/14 | 8분 11초 | $0.374 |
-| 6.2 Sol medium | **Workflow** | 195.3/196 | 10.7/14 | 10분 54초 | $0.819 |
-| 6.1 Terra medium | None | 191.7/196 | 4/14 | 2분 41초 | $0.076 |
-| 6.1 Terra medium | **Core** | 195.3/196 | 3.7/14 | 3분 5초 | $0.075 |
-| 6.1 Terra medium | **Workflow** | 195/196 | 5/14 | 4분 39초 | $0.165 |
-| Opus 5.5 medium | None | 195/196 | 6.3/14 | 5분 39초 | $1.372 |
-| Opus 5.5 medium | **Core** | 194.3/196 | 6.7/14 | 6분 52초 | $1.684 |
-| Sonnet 5.5 medium | None | 195.3/196 | 6.3/14 | 4분 0초 | $0.574 |
-| Sonnet 5.5 medium | **Core** | 195.7/196 | 6.3/14 | 4분 38초 | $0.639 |
-| 6.2 Astra Light | Legacy | 195/196 | 10.3/14 | 5분 22초 | $2.420 |
-| 6.2 Sol medium | Legacy | 196/196 | 11/14 | 13분 56초 | $1.918 |
-| 6.1 Terra medium | Legacy | 195.7/196 | 6.3/14 | 6분 41초 | $0.383 |
-| Opus 5.5 medium | Legacy | 194.7/196 | 5.7/14 | 19분 15초 | $3.761 |
-| Sonnet 5.5 medium | Legacy | 195.3/196 | 7.7/14 | 7분 13초 | $1.463 |
+| **6.2 Astra Light** | None | 195.3/196 | 8.7/14 | 4:29 | $0.658 |
+| | Core | 195/196 | 10/14 | 4:11 | $0.685 |
+| | Workflow | 195/196 | 10/14 | 7:19 | $1.756 |
+| **6.2 Sol medium** | None | 195.7/196 | 10.3/14 | 7:42 | $0.412 |
+| | Core | 196/196 | 11/14 | 8:11 | $0.374 |
+| | Workflow | 195.3/196 | 10.7/14 | 10:54 | $0.819 |
+| **6.1 Terra medium** | None | 191.7/196 | 4/14 | 2:41 | $0.076 |
+| | Core | 195.3/196 | 3.7/14 | 3:05 | $0.075 |
+| | Workflow | 195/196 | 5/14 | 4:39 | $0.165 |
+| **Opus 5.5 medium** | None | 195/196 | 6.3/14 | 5:39 | $1.372 |
+| | Core | 194.3/196 | 6.7/14 | 6:52 | $1.684 |
+| | Legacy | 194.7/196 | 5.7/14 | 19:15 | $3.761 |
+| **Sonnet 5.5 medium** | None | 195.3/196 | 6.3/14 | 4:00 | $0.574 |
+| | Core | 195.7/196 | 6.3/14 | 4:38 | $0.639 |
+| | Legacy | 195.3/196 | 7.7/14 | 7:13 | $1.463 |
 
 [평가 항목과 회차별 결과](docs/benchmarks/README.md) / [원본 데이터](docs/benchmarks/superjson.json)
 
@@ -52,18 +49,7 @@ codex plugin marketplace add semisemil/emeth-discipline
 codex plugin add emeth-discipline@emeth-discipline
 ```
 
-사용자 설정 파일 `~/.codex/config.toml`에 다음 설정을 추가합니다.
-Windows의 기본 경로는 `%USERPROFILE%\.codex\config.toml`입니다.
-
-```toml
-[features]
-incremental_tools = true
-
-[features.multi_agent_v2]
-enabled = true
-preserve_fork_prefix = true
-```
-설정을 저장한 뒤 Codex를 시작합니다.
+설치 후 Codex를 시작합니다.
 ```bash
 codex
 ```
@@ -87,7 +73,7 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 
 ## 🚀 빠르게 사용하기
 
-기본 지침은 새 작업에 자동으로 적용됩니다.
+Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 
 ### 작업 맡기기
 
@@ -170,8 +156,8 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 자동 기록은 다음 명령으로 켜고 끕니다.
 
 ```text
-/emeth-discipline:settings work-records on
-/emeth-discipline:settings work-records off
+/emeth-discipline:settings records on
+/emeth-discipline:settings records off
 /emeth-discipline:settings status
 ```
 
@@ -229,7 +215,7 @@ PL-0012의 진행 상황과 확인 근거를 갱신해줘.
 ```
 
 작업 수신함 기록은 기본적으로 꺼져 있습니다. `/emeth-discipline:settings inbox on`으로 켤 수 있습니다.
-목록에 없는 프로젝트는 초기화 후 `/emeth-discipline:settings dashboard add`로 등록하세요.
+이슈를 등록하거나 아키텍처 메모리를 초기화하면 프로젝트가 대시보드에 자동으로 등록됩니다.
 
 ### 대시보드 저장 위치와 권한 설정
 

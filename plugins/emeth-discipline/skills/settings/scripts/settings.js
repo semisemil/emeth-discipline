@@ -5,12 +5,17 @@ const path = require('node:path');
 const { VALUES, readSettings, writeSetting } = require(path.join(__dirname, '../../../lib/settings.js'));
 
 const USAGE = ['Usage: node settings.js status',
-  ...Object.entries(VALUES).map(([name, values]) => `       node settings.js ${name} <${Object.keys(values).join('|')}>`)].join('\n');
+  ...Object.entries(VALUES).map(([name, values]) => {
+    const command = name === 'work-records' ? 'records' : name;
+    return `       node settings.js ${command} <${Object.keys(values).join('|')}>`;
+  })].join('\n');
 
 function runCli(argv, options = {}) {
-  if (argv.length === 0 || (argv.length === 1 && argv[0] === 'status')) return { exitCode: 0, result: readSettings(options) };
-  if (argv.length === 2 && Object.hasOwn(VALUES, argv[0]) && Object.hasOwn(VALUES[argv[0]], argv[1])) {
-    return { exitCode: 0, result: writeSetting(argv[0], argv[1], options) };
+  const [command, value] = argv;
+  if (argv.length === 0 || (argv.length === 1 && command === 'status')) return { exitCode: 0, result: readSettings(options) };
+  const name = command === 'records' ? 'work-records' : command;
+  if (argv.length === 2 && Object.hasOwn(VALUES, name) && Object.hasOwn(VALUES[name], value)) {
+    return { exitCode: 0, result: writeSetting(name, value, options) };
   }
   return { exitCode: 2, error: USAGE };
 }
