@@ -160,7 +160,6 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 | --- | --- | --- |
 | `/emeth-discipline:code-exploration` | 코드 이해와 학습 | 동작 방식과 설계 이유 설명 |
 | `/emeth-discipline:map` | 코드와 시스템 구조 파악 | `code`: 코드 관계도, `architecture`: 전체 구조도 |
-| `/emeth-discipline:work-trace` | 작업 과정과 판단 근거 확인 | 탐색, 검증과 결론의 관계도 |
 | `/emeth-discipline:ensemble` | 여러 설계와 구현 후보 비교 | 후보 평가와 장점을 합친 결과 |
 
 관계도는 Graph Viewer가 연결되어 있으면 그래프 탭에, 없으면 답변에 Mermaid로 표시합니다.
