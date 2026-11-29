@@ -47,13 +47,15 @@ function capture(data, input) {
 }
 
 function notice(input) {
-  if (input.hook_event_name !== 'UserPromptSubmit' || host.name() !== 'codex' || typeof input.prompt !== 'string') return '';
+  if (input.hook_event_name !== 'UserPromptSubmit' || typeof input.prompt !== 'string') return '';
   const invocation = skillInvocation(input.prompt);
   if (![getItDoneInvocation, '/emeth-discipline:get-it-done-legacy', '/emeth-discipline:development-design', '/emeth-discipline:start-implementation'].includes(invocation)) return '';
+  // Claude Code identifies each user prompt by prompt_id instead of turn_id.
+  const turnId = host.name() === 'codex' ? input.turn_id : input.prompt_id;
   const data = host.dataDir();
-  if (!data || !input.session_id || !input.turn_id) return '';
+  if (!data || !input.session_id || !turnId) return '';
   try {
-    const source = capture(data, input);
+    const source = capture(data, { ...input, turn_id: turnId });
     return `Current request source: ${source.path}`;
   } catch (error) {
     logDiagnostic({ hook: 'request-source', event: input.hook_event_name, error });

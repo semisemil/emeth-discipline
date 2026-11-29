@@ -1,8 +1,6 @@
 # Emeth
 
-**Codex와 Claude Code용 AI 개발 플러그인**
-
-작업 지침, 개발 워크플로, 프로젝트 메모리, 통합 대시보드
+**Codex, Claude Code용 개발 플러그인**
 
 ## ✨ 주요 기능
 

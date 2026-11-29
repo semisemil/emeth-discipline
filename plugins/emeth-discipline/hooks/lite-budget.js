@@ -3,11 +3,12 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { dataDir } = require('../lib/host');
+const { dataDir, name } = require('../lib/host');
 const { requestSourcePath, isGetItDoneSource } = require('../lib/request-source');
 
 const sessionKey = /^[a-zA-Z0-9_-]{1,128}$/;
-const testAuthorPath = '/root/lite_test_author';
+const testAuthorName = 'lite_test_author';
+const testAuthorPath = '/root/' + testAuthorName;
 
 function sessionTranscript(file) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) return;
@@ -110,8 +111,53 @@ function budgetNotice(input) {
   }
 }
 
+// Claude Code transcripts record usage on each assistant message, and one message can span several rows.
+function claudeOutputByPrompt(transcript) {
+  const messages = new Map();
+  let prompt;
+  let root;
+  for (const line of fs.readFileSync(transcript, 'utf8').split('\n').slice(0, -1)) {
+    if (!line.includes('"promptId"') && !line.includes('"type":"assistant"')) continue;
+    const row = JSON.parse(line);
+    if (typeof row.promptId === 'string') { prompt = row.promptId; root ??= prompt; }
+    const tokens = row.message?.usage?.output_tokens;
+    if (row.type === 'assistant' && prompt && Number.isSafeInteger(tokens)) messages.set(row.message.id, { prompt, tokens });
+  }
+  const output = new Map();
+  for (const { prompt, tokens } of messages.values()) output.set(prompt, (output.get(prompt) || 0) + tokens);
+  return { root, output };
+}
+
+function claudeBudgetNotice(input) {
+  const { session_id: sessionId, prompt_id: promptId, agent_id: agentId, transcript_path: transcriptPath } = input;
+  if (input.hook_event_name !== 'PostToolUse' || !sessionKey.test(sessionId || '') || typeof transcriptPath !== 'string') return;
+  const data = dataDir();
+  const projects = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
+  if (!data || !path.isAbsolute(transcriptPath) || !fs.existsSync(projects)) return;
+  const transcript = fs.realpathSync(transcriptPath);
+  const relative = path.relative(fs.realpathSync(projects), transcript);
+  if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)
+      || path.basename(transcript) !== sessionId + '.jsonl') return;
+  if (agentId === undefined) {
+    const marker = pendingGetItDoneNotice(requestSourcePath(data, sessionId, promptId));
+    if (!marker) return;
+    return coordinatorNotice(marker, claudeOutputByPrompt(transcript).output.get(promptId));
+  }
+
+  if (!sessionKey.test(agentId)) return;
+  const agentFile = path.join(path.dirname(transcript), sessionId, 'subagents', agentId.startsWith('agent-') ? agentId : 'agent-' + agentId);
+  // Claude Code stores the Agent tool call's description beside the subagent transcript.
+  if (JSON.parse(fs.readFileSync(agentFile + '.meta.json', 'utf8')).description !== testAuthorName) return;
+  // The test author's transcript starts in the coordinator prompt that dispatched it.
+  const { root, output } = claudeOutputByPrompt(agentFile + '.jsonl');
+  const marker = pendingGetItDoneNotice(requestSourcePath(data, sessionId, root), agentId);
+  if (!marker) return;
+  return testAuthorNoticeFor(marker, [...output.values()].reduce((sum, tokens) => sum + tokens, 0));
+}
+
 try {
-  const result = budgetNotice(JSON.parse(fs.readFileSync(0, 'utf8')));
+  const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const result = name() === 'codex' ? budgetNotice(input) : claudeBudgetNotice(input);
   if (result) process.stdout.write(JSON.stringify(result));
 } catch {
   // A missing or unavailable usage record leaves workflow execution unaffected.

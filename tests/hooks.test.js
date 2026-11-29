@@ -312,3 +312,52 @@ test('Get It Done budget notices apply once to the coordinator and its independe
   assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-budget-notice.json'), 'utf8'), '{"output_tokens":3000}');
   assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-test-author-budget-test-author.json'), 'utf8'), '{"output_tokens":1000}');
 });
+
+test('Claude Code Get It Done keeps the request and applies budget notices to the coordinator and test author', (t) => {
+  const f = fixture(t);
+  const env = { ...claudeEnvironment(f), CLAUDE_CONFIG_DIR: path.join(f.root, 'claude-config') };
+  const manifest = JSON.parse(fs.readFileSync(path.join(f.plugin, 'hooks/claude-hooks.json'), 'utf8'));
+  assert.ok(manifest.hooks.PostToolUse.flatMap(group => group.hooks).some(hook => hook.args.at(-1).endsWith('/hooks/lite-budget.js')));
+
+  const prompt = '/emeth-discipline:get-it-done 알림 설정을 개선해 줘\n';
+  const source = requestSource(output(f.run({ session_id: 'lite', prompt_id: 'lite-prompt', prompt }, { env })));
+  assert.deepEqual(fs.readFileSync(source), Buffer.from(prompt, 'utf8'));
+  requestSource(output(f.run({ session_id: 'normal', prompt_id: 'normal-prompt', prompt: '/emeth-discipline:get-it-done-legacy 작업\n' }, { env })));
+
+  const project = path.join('claude-config', 'projects', 'C--project');
+  function transcript(file, turns) {
+    const rows = turns.flatMap(([promptId, outputs]) => [
+      { type: 'user', promptId, message: { role: 'user', content: 'Request.' } },
+      // Claude Code repeats a message's usage on the row of each content block.
+      ...outputs.flatMap((tokens, index) => Array(2).fill({ type: 'assistant', message: { id: `${promptId}-${index}`, usage: { output_tokens: tokens } } })),
+    ]);
+    f.write(path.join(project, file), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+    return path.join(f.root, project, file);
+  }
+  function notice(event) {
+    return output(spawnSync(process.execPath, [path.join(f.plugin, 'hooks/lite-budget.js')], {
+      input: JSON.stringify({ hook_event_name: 'PostToolUse', ...event }), encoding: 'utf8', windowsHide: true, env: { ...f.env, ...env },
+    }));
+  }
+  const coordinator = (sessionId, promptId, turns) => notice({ session_id: sessionId, prompt_id: promptId, transcript_path: transcript(sessionId + '.jsonl', turns) });
+  function author(sessionId, description, turns) {
+    transcript(path.join(sessionId, 'subagents', 'agent-author.jsonl'), turns);
+    f.write(path.join(project, sessionId, 'subagents', 'agent-author.meta.json'), JSON.stringify({ agentType: 'general-purpose', description }));
+    return notice({ session_id: sessionId, prompt_id: 'later-prompt', agent_id: 'author', agent_type: 'general-purpose', transcript_path: path.join(f.root, project, sessionId + '.jsonl') });
+  }
+
+  assert.deepEqual(coordinator('normal', 'normal-prompt', [['normal-prompt', [9000]]]), {});
+  assert.deepEqual(coordinator('lite', 'lite-prompt', [['earlier', [5000]], ['lite-prompt', [1000, 1999]]]), {});
+  const reached = coordinator('lite', 'lite-prompt', [['earlier', [5000]], ['lite-prompt', [1000, 2000]]]);
+  assert.match(reached.hookSpecificOutput.additionalContext, /coordinator turn has generated 3000 tokens/);
+  assert.deepEqual(coordinator('lite', 'lite-prompt', [['lite-prompt', [4000]]]), {});
+
+  assert.deepEqual(author('normal', 'lite_test_author', [['normal-prompt', [2000]]]), {});
+  assert.deepEqual(author('lite', 'Independent judge', [['lite-prompt', [2000]]]), {});
+  assert.deepEqual(author('lite', 'lite_test_author', [['lite-prompt', [999]]]), {});
+  const authorNotice = author('lite', 'lite_test_author', [['lite-prompt', [600]], ['later-prompt', [400]]]);
+  assert.match(authorNotice.hookSpecificOutput.additionalContext, /test assignment has generated 1000 tokens/);
+  assert.deepEqual(author('lite', 'lite_test_author', [['lite-prompt', [2000]]]), {});
+  assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-budget-notice.json'), 'utf8'), '{"output_tokens":3000}');
+  assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-test-author-budget-author.json'), 'utf8'), '{"output_tokens":1000}');
+});

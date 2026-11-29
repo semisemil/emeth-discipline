@@ -27,10 +27,10 @@ The coordinator aims for 8,000 generated tokens across the task, including tool 
 
 The following context rules take precedence over playbook defaults for delegated assignments.
 When a delegate needs context already gathered by the parent, prefer a host-supported fork that can reuse the shared prefix.
-On Codex, use `fork_turns: "all"` when the inherited settings suit the role.
+On Codex, use `fork_turns: "all"` when the inherited settings suit the role. On Claude Code, use the Agent tool with `subagent_type: "fork"`.
 Give the fork only its assignment and the decision its result must support. Before forking, read only what is needed to select the workflow and give candidates and independent test authors a shared factual baseline. Dispatch them once they can start from that baseline. Read role-specific evidence and later-stage references in the session that needs them. Read reporting references when preparing the response they govern.
 Use a fresh session with the necessary source evidence when the role must reach an independent conclusion and the parent history would reveal excluded work.
-For Separate implementation and tests, dispatch the independent test author from the shared factual baseline before collecting design candidate results. On Codex name that assignment `lite_test_author` so the role can receive its output budget notice. Supply the accepted public interface when the author needs it to run the checks.
+For Separate implementation and tests, dispatch the independent test author from the shared factual baseline before collecting design candidate results. Name that assignment `lite_test_author` so the role can receive its output budget notice; on Claude Code, use that name as the Agent tool's `description`. Supply the accepted public interface when the author needs it to run the checks.
 
 Give each delegate a target of 1,000 generated tokens for its assignment, including tool arguments and artifact contents. Use more when the required deliverable needs it. Reuse available evidence and generate only the missing parts.
 
