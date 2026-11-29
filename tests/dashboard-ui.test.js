@@ -96,6 +96,17 @@ async function documentPage(t, routes = {}) {
 }
 const documentRoute = (kind, id) => '/api/v1/projects/' + AVAILABLE_ID + '/documents/' + kind + '/' + id;
 
+test('dashboard home opens project work without the inbox screen or requests', async t => {
+  const selected = project('alpha', '첫 프로젝트');
+  const page = await dashboard(t, { page: 'home', projects: [selected] });
+  assert.equal(page.get('#view-title').textContent, '작업 현황');
+  assert.equal(page.get('#current-project').textContent, selected.name);
+  assert.equal(page.get('#tab-work').getAttribute('aria-selected'), 'true');
+  assert.equal(page.get('#inbox-link, #inbox-template, #unread-count'), null);
+  assert.ok(page.calls.some(call => call.url === '/api/v1/projects/alpha/index'));
+  assert.ok(page.calls.every(call => call.url !== '/api/v1/inbox'));
+});
+
 test('project switches ignore delayed prior success and error through the actual app', async t => {
   for (const outcome of ['success', 'error']) {
     const page = await dashboard(t);

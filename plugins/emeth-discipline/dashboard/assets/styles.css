@@ -115,12 +115,11 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .project-panel, .architecture-sidebar { color-scheme: inherit; background: var(--sidebar); color: var(--sidebar-text); }
 .project-panel { position: sticky; top: 0; align-self: start; height: 100dvh; min-height: 420px; display: flex; flex-direction: column; min-width: 0; padding: 0 12px; }
 .project-panel-heading { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 0 10px; }
-.project-panel-navigation, .surface-nav { display: grid; gap: 4px; padding: 8px 0 24px; }
-.surface-link, .surface-nav a { display: flex; align-items: center; gap: 12px; min-height: 42px; border-radius: 6px; padding: 9px 12px; color: var(--sidebar-muted); font-size: .875rem; text-decoration: none; }
-.project-panel-link { width: 100%; }
-.surface-link:hover, .surface-nav a:hover { color: var(--sidebar-text); background: var(--sidebar-hover); }
-.surface-link[aria-current="page"], .surface-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
-.surface-link[aria-current="page"] .nav-symbol, .surface-nav a[aria-current="page"] .nav-symbol { color: var(--accent-ink); }
+.surface-nav { display: grid; gap: 4px; padding: 8px 0 24px; }
+.surface-nav a { display: flex; align-items: center; gap: 12px; min-height: 42px; border-radius: 6px; padding: 9px 12px; color: var(--sidebar-muted); font-size: .875rem; text-decoration: none; }
+.surface-nav a:hover { color: var(--sidebar-text); background: var(--sidebar-hover); }
+.surface-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
+.surface-nav a[aria-current="page"] .nav-symbol { color: var(--accent-ink); }
 .sidebar-section-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 10px 12px; color: var(--sidebar-muted); font-size: .75rem; }
 .sidebar-count { font-family: var(--mono); }
 .search-field { position: relative; display: block; }
@@ -436,7 +435,7 @@ th:not([aria-sort="none"]) .column-sort { color: var(--text); }
 .project-panel-collapsed .sidebar-section-heading, .project-panel-collapsed .project-search,
 .project-panel-collapsed .project-copy, .project-panel-collapsed .settings-chevron,
 .project-panel-collapsed .appearance-options { display: none; }
-.project-panel-collapsed .surface-link, .project-panel-collapsed .sidebar-toggle,
+.project-panel-collapsed .sidebar-toggle,
 .project-panel-collapsed .appearance-settings summary { justify-content: center; padding: 10px; }
 .project-panel-collapsed .project-option { justify-content: center; align-items: center; width: 44px; min-height: 44px; margin: 2px auto; padding: 6px; border-radius: 11px; }
 .project-panel-collapsed .project-rail-cue { width: 30px; height: 30px; margin: 0; }
@@ -631,7 +630,7 @@ th:not([aria-sort="none"]) .column-sort { color: var(--text); }
 .project-panel .project-rail-cue,.project-panel .project-option[data-activity] .project-rail-cue { background:#353a49; border:1px solid #51576a; color:#e3e6ee; }
 .project-panel .project-active-count { color:#d1d5e2; }
 .project-panel .project-option[aria-selected=true] { background:#454759; border-color:#66677d; }
-.project-panel .surface-link[aria-current=page],.architecture-sidebar .surface-nav a[aria-current=page] { color:white; background:#393c4a; }
+.architecture-sidebar .surface-nav a[aria-current=page] { color:white; background:#393c4a; }
 .project-panel .project-search input { color:#f1f2f6; }
 .project-panel .sidebar-count { color:var(--sidebar-muted); }
 .workspace-heading h1 { font-size:clamp(1.5rem,2.2vw,2rem); letter-spacing:-.055em; }
@@ -647,7 +646,6 @@ th:not([aria-sort="none"]) .column-sort { color: var(--text); }
  .architecture-document { min-width:0; overflow-wrap:anywhere; }
 }
 .workspace-heading .global-search { max-width:180px; }
-body[data-workspace-view=inbox] .context-main { flex:0 0 auto; }
 .reader-mobile-picker { display:none; }
 .context-main { min-width:0; }
 .current-context strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

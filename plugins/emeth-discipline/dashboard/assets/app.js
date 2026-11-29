@@ -16,7 +16,7 @@
     projects: [],
     selectedProjectId: null,
     index: null,
-    view: globalThis.location.pathname === '/' ? 'inbox' : globalThis.location.pathname === '/architecture' ? 'architecture'
+    view: globalThis.location.pathname === '/architecture' ? 'architecture'
       : initialLocation.has('design') ? 'documents' : 'work',
     globalSearch: '',
     projectSearch: '',
@@ -105,7 +105,7 @@
   }
 
   function updateProjectLocation(projectId) {
-    if (state.view === 'inbox' || state.view === 'architecture') return;
+    if (state.view === 'architecture') return;
     const documentKey = state.view === 'documents' ? state.selectedDocument : null;
     const [record, query] = (documentKey || '').split('?');
     const [kind, id] = record.split(':');
@@ -360,21 +360,19 @@
   function updateContext() {
     const project = selectedProject();
     document.body.dataset.workspaceView = state.view;
-    const inbox = state.view === 'inbox';
-    byId('context-scope').textContent = inbox ? '작업 공간' : '프로젝트';
-    elements.currentProject.textContent = inbox ? '작업 수신함' : project?.name || '선택 안 됨';
-    elements.currentProject.title = inbox ? '' : project?.root || '';
+    elements.currentProject.textContent = project?.name || '선택 안 됨';
+    elements.currentProject.title = project?.root || '';
     elements.currentProjectPath.textContent = project?.root || '';
     elements.currentProjectPath.title = project?.root || '';
     elements.projectCount.textContent = String(state.projects.length);
-    elements.viewTitle.textContent = { architecture: '프로젝트 문서', inbox: '작업 수신함', work: '작업 현황', documents: '프로젝트 문서', flow: '흐름 점검' }[state.view];
+    elements.viewTitle.textContent = { architecture: '프로젝트 문서', work: '작업 현황', documents: '프로젝트 문서', flow: '흐름 점검' }[state.view];
     const collections = byId('document-collections');
     collections.hidden = !['documents', 'architecture'].includes(state.view) || project?.availability !== 'available';
     for (const choice of collections.children) choice.setAttribute('aria-pressed', String(choice.dataset.collection === state.view));
     document.title = `${elements.viewTitle.textContent} · Emeth Discipline`;
     const available = project?.availability === 'available';
-    elements.globalSearch.disabled = state.view === 'inbox' || !available;
-    elements.refresh.disabled = state.view !== 'inbox' && (!available || state.loading);
+    elements.globalSearch.disabled = !available;
+    elements.refresh.disabled = !available || state.loading;
   }
 
   function renderProjects(focusKey = document.activeElement?.dataset?.focusKey || null) {
@@ -392,8 +390,9 @@
       option.dataset.projectId = project.id;
       option.dataset.focusKey = `project:${project.id}`;
       option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', String(project.id === state.selectedProjectId && state.view !== 'inbox'));
-      if (project.id === state.selectedProjectId && state.view !== 'inbox') option.setAttribute('aria-current', 'true');
+      const selected = project.id === state.selectedProjectId;
+      option.setAttribute('aria-selected', String(selected));
+      if (selected) option.setAttribute('aria-current', 'true');
       const name = make('span', 'project-name', project.name);
       const availability = project.availability === 'available' ? '사용 가능' : '사용 불가';
       const counts = project.availability === 'available'
@@ -944,11 +943,6 @@
   ) {
     updateContext();
     if (state.projectTransition && state.loading) return;
-    if (state.view === 'inbox') {
-      const board = globalThis.EmethInbox.show(state.projects);
-      if (board.parentNode !== elements.viewPanel) elements.viewPanel.replaceChildren(board);
-      return;
-    }
     state.workScrollLeft = elements.viewPanel.querySelector('.issue-table-wrap')?.scrollLeft || 0;
     elements.viewPanel.replaceChildren();
     const project = selectedProject();
@@ -978,11 +972,6 @@
   }
 
   function updateTabs() {
-    const inbox = state.view === 'inbox';
-    if (inbox) byId('inbox-link').setAttribute('aria-current', 'page');
-    else byId('inbox-link').removeAttribute('aria-current');
-    elements.viewPanel.setAttribute('role', inbox ? 'region' : 'tabpanel');
-    if (inbox) elements.viewPanel.setAttribute('aria-labelledby', 'view-title');
     const tabs = [...elements.tabs.querySelectorAll('[role="tab"]')];
     for (const tab of tabs) {
       const selected = tab.dataset.view === (state.view === 'architecture' ? 'documents' : state.view);
@@ -998,8 +987,7 @@
     const leftReader = state.view === 'architecture';
     if (leftReader) globalThis.EmethArchitecture.leave();
     state.view = view;
-    if (view !== 'inbox') updateProjectLocation(state.selectedProjectId);
-    else globalThis.history.replaceState(null, '', '/' + (state.expectedVersion ? '?expected_version=' + encodeURIComponent(state.expectedVersion) : ''));
+    updateProjectLocation(state.selectedProjectId);
     updateTabs();
     renderView();
     if (view === 'architecture') globalThis.EmethArchitecture.load(state.selectedProjectId);
@@ -1226,7 +1214,7 @@
       state.globalSearch = elements.globalSearch.value;
       renderView();
     });
-    elements.refresh.addEventListener('click', () => state.view === 'inbox' ? globalThis.EmethInbox.refresh() : state.view === 'architecture' ? globalThis.EmethArchitecture.refresh() : loadIndex(true));
+    elements.refresh.addEventListener('click', () => state.view === 'architecture' ? globalThis.EmethArchitecture.refresh() : loadIndex(true));
     elements.menu.addEventListener('click', openDrawer);
     elements.panelToggle.addEventListener('click', () => setProjectPanelCollapsed(!state.projectPanelCollapsed));
     document.querySelector('.appearance-settings summary').addEventListener('click', () => {

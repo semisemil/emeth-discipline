@@ -145,10 +145,13 @@ test('isolated package starts its dashboard and serves packaged assets', async t
       assert.equal(page.status, 200, route);
       assert.equal(await page.text(), fs.readFileSync(path.join(f.plugin, 'dashboard/assets', file), 'utf8'));
     }
-    for (const asset of ['core.js', 'motion.js', 'app.js', 'inbox.js', 'inbox.css', 'architecture.js', 'diagrams.js', 'styles.css', 'vendor/pele.global.js']) {
+    for (const asset of ['core.js', 'motion.js', 'app.js', 'architecture.js', 'diagrams.js', 'styles.css', 'vendor/pele.global.js']) {
       const response = await fetch(`${origin}/${asset}`);
       assert.equal(response.status, 200, asset);
       assert.equal(await response.text(), fs.readFileSync(path.join(f.plugin, 'dashboard/assets', asset), 'utf8'));
+    }
+    for (const asset of ['inbox.js', 'inbox.css']) {
+      assert.equal((await fetch(`${origin}/${asset}`)).status, 404, asset);
     }
     const font = await fetch(`${origin}/fonts/PretendardVariable.woff2`);
     assert.equal(font.status, 200);

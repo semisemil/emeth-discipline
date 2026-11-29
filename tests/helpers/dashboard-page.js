@@ -15,7 +15,7 @@ function deferred() {
 }
 
 async function openPage(t, { page = 'dashboard', query = '', routes = {}, storage = {}, width = 1024, setup } = {}) {
-  routes = { '/api/v1/inbox': {items: []}, '/api/v1/health': {version: '1'}, ...routes };
+  routes = { '/api/v1/health': {version: '1'}, ...routes };
   const calls = [], errors = [], intervals = [];
   class Assets extends ResourceLoader {
     fetch(url) {
