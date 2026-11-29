@@ -75,8 +75,14 @@ function composeEmethPrompt(options = {}) {
   const hostRules = readFileWithRetry(hostPath).replace(/^\uFEFF/, '').trim();
   const hostShared = host === 'codex' ? shared.replaceAll('`skills/rules/references/', '`references/') : shared;
   const audience = options.audience === 'subagent' ? 'subagent' : 'main';
-  const baseline = resolveReferences(hostShared.replace(HOST_RULES, () => hostRules), skillPath)
-    .replace(AUDIENCE_BLOCK, (_match, reader, content) => reader === audience ? content : '');
+  const resolved = resolveReferences(hostShared.replace(HOST_RULES, () => hostRules), skillPath);
+  if (audience === 'subagent' && options.inherited) {
+    const additions = [...resolved.matchAll(AUDIENCE_BLOCK)]
+      .filter(([, reader]) => reader === audience).map(([, , content]) => content.trim()).filter(Boolean);
+    return ['Apply the inherited shared Emeth rules. Follow the caller-facing rules below in place of inherited parent-only guidance.',
+      ...additions].join('\n\n');
+  }
+  const baseline = resolved.replace(AUDIENCE_BLOCK, (_match, reader, content) => reader === audience ? content : '');
   const prompt = baseline.replaceAll('node "{{plugin-root}}/', 'node "<plugin-root>/')
     .replaceAll('{{plugin-root}}', pluginRoot).trimEnd();
   if (!options.language) return prompt;

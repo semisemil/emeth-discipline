@@ -11,8 +11,10 @@ function load(input) {
   if (input.hook_event_name === 'SessionStart' && input.source === 'resume') return '';
   const currentHost = host.name();
   const audience = input.hook_event_name === 'SubagentStart' ? 'subagent' : 'main';
-  const baseline = composeEmethPrompt({ host: currentHost, audience, model: input.model,
-    records: recordRules(input.cwd), language: language(input) });
+  const options = { host: currentHost, audience, model: input.model, records: recordRules(input.cwd), language: language(input) };
+  const inherited = currentHost === 'codex' && audience === 'subagent'
+    && require('./lite-fork-rules').confirmedLiteFork(input, options);
+  const baseline = composeEmethPrompt({ ...options, inherited });
   // SubagentStart carries the parent's session id, so only the main session records its rules file.
   if (currentHost === 'codex' && input.hook_event_name === 'SessionStart') saveRulesFile(input);
   // Codex SessionStart has a separate callback; fresh workers and other hosts need the same policy.

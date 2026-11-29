@@ -45,6 +45,10 @@ For a request limited to interviewing, a brief or a plan, deliver that requested
 
 ## Execute and collect evidence
 
+Use [get-it-done](../get-it-done/SKILL.md) for development work through implementation and verification.
+Use [architecture-coop](../architecture-coop/SKILL.md) for architecture design or redesign.
+Use [development-design](../development-design/SKILL.md) for writing or revising development Designs.
+
 Mark the current item's evidence field as in progress. Once its full done condition is established, replace that field with the actual artifact/check reference and observed result, and check `[x]` in the same update. Save the updated item before dependent work starts.
 Shared evidence can support several items: record the result once and reference it from each applicable item.
 Keep failed or unverified conditions incomplete with their specific gaps; continue independent authorized work where possible.
@@ -56,5 +60,3 @@ Reuse evidence while its relevant inputs and conditions remain unchanged; reopen
 Reconcile the checklist with the original requirements, accepted brief and actual result: every required outcome must be covered.
 Return the updated checklist as the completion report in the fixed format above.
 Complete the task only when all required items have supporting evidence and meet their conditions; otherwise show the open items and their gaps.
-
-For a development workflow with independent agent review, guide the user to [get-it-done](../get-it-done/SKILL.md).

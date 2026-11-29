@@ -361,3 +361,44 @@ test('Claude Code Get It Done keeps the request and applies budget notices to th
   assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-budget-notice.json'), 'utf8'), '{"output_tokens":3000}');
   assert.equal(fs.readFileSync(path.join(path.dirname(source), 'lite-test-author-budget-author.json'), 'utf8'), '{"output_tokens":1000}');
 });
+
+test('only verified Get It Done forks receive child-only rules at SubagentStart', (t) => {
+  const f = fixture(t);
+  const shared = 'Shared rule for every session.';
+  const parentOnly = 'Send the report to the user.';
+  const childOnly = 'Send the report to the assigning caller.';
+  f.write('plugin/skills/rules/SKILL.md', '# Rules\nApply the rules for the host running this conversation: fixture');
+  f.write('plugin/skills/rules/codex.md', [shared, '<!-- main-only -->', parentOnly, '<!-- /main-only -->',
+    '<!-- subagent-only -->', childOnly, '<!-- /subagent-only -->'].join('\n'));
+  const context = event => output(f.run(event, { env: { CODEX_HOME: path.join(f.root, 'codex-home') } }))
+    .hookSpecificOutput.additionalContext;
+  const parentRules = context({ hook_event_name: 'SessionStart', source: 'startup' });
+  const fullChildRules = context({ hook_event_name: 'SubagentStart', agent_id: 'untracked' });
+  context({ turn_id: 'lite-turn', prompt: '$emeth-discipline:get-it-done\n\nOriginal task.' });
+  context({ turn_id: 'normal-turn', prompt: '$emeth-discipline:get-it-done-legacy\n\nAnother task.' });
+
+  function rulesFor({ parent = 'session-a', turn = 'lite-turn', inherited = parentRules, childContext = true } = {}) {
+    const agentId = 'worker';
+    const childTurn = 'child-turn';
+    const filename = 'codex-home/sessions/rollout-worker.jsonl';
+    const frames = [
+      { type: 'session_meta', payload: { id: agentId, parent_thread_id: 'session-a', forked_from_id: parent } },
+      { type: 'response_item', payload: { type: 'message', role: 'developer', content: [{ type: 'input_text', text: inherited }] } },
+      { type: 'turn_context', payload: { turn_id: turn } },
+    ];
+    if (childContext) frames.push({ type: 'turn_context', payload: { turn_id: childTurn } });
+    f.write(filename, frames.map(frame => JSON.stringify(frame)).join('\n') + '\n');
+    return context({ hook_event_name: 'SubagentStart', agent_id: agentId, turn_id: childTurn,
+      transcript_path: path.join(f.root, filename) });
+  }
+
+  const delta = rulesFor();
+  assert.match(delta, /inherited shared Emeth rules/i);
+  assert.ok(delta.includes(childOnly));
+  assert.ok(!delta.includes(shared) && !delta.includes(parentOnly));
+  assert.equal(rulesFor({ parent: null }), fullChildRules, 'fresh session');
+  assert.equal(rulesFor({ parent: 'other-session' }), fullChildRules, 'different fork source');
+  assert.equal(rulesFor({ inherited: '# Rules\nOlder shared rules.' }), fullChildRules, 'rules mismatch');
+  assert.equal(rulesFor({ turn: 'normal-turn' }), fullChildRules, 'the legacy workflow receives full rules');
+  assert.equal(rulesFor({ childContext: false }), fullChildRules, 'incomplete inherited transcript');
+});
