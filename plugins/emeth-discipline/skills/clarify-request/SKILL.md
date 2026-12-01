@@ -1,6 +1,7 @@
 ---
 name: clarify-request
-description: Turn work requests into a brief and minimal checklist, then execute with item-level evidence. Use at task start or when requirements materially change, including detailed requests and requests to finish without questions.
+description: "Establish a brief, agree a minimal checklist, and execute with item-level evidence."
+when_to_use: "Task start or changed requirements, even for detailed requests or requests to finish without questions."
 ---
 
 # Clarify Request

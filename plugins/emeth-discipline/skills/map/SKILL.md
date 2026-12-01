@@ -1,6 +1,7 @@
 ---
 name: map
-description: Show a graph of the current code's structure and execution flow, or of the system architecture recorded in connected Architecture Memory, on request.
+description: "Graph current code structure and execution flow, or architecture recorded in connected Architecture Memory."
+when_to_use: "Requested code or architecture graphs."
 argument-hint: "[code | architecture] [feature or area]"
 ---
 

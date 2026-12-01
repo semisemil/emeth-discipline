@@ -1,6 +1,7 @@
 ---
 name: refactor-proof
-description: "Verify structural refactors that move responsibilities, call paths, dependencies or state ownership."
+description: "Verify structural refactors and preserved behavior."
+when_to_use: "Refactors moving responsibilities, call paths, dependencies or state ownership."
 ---
 
 # Refactor Proof

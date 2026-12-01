@@ -1,6 +1,7 @@
 ---
 name: architecture-memory-maintain
-description: "Reorganize connected architecture documents for easier retrieval when the user asks for maintenance."
+description: "Reorganize connected architecture documents for easier retrieval."
+when_to_use: "Requested Architecture Memory maintenance."
 ---
 
 # Architecture Memory Maintenance

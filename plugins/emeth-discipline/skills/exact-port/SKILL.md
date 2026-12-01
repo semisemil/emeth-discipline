@@ -1,6 +1,7 @@
 ---
 name: exact-port
-description: "Port or transplant code when the user requires exact source behavior or forbids a rewrite."
+description: "Port or transplant code with verified source equivalence."
+when_to_use: "Exact code ports or transplants, or requests forbidding rewrites."
 ---
 
 # Exact Port

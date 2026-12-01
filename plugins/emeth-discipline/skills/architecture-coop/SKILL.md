@@ -1,6 +1,7 @@
 ---
 name: architecture-coop
-description: "Design or redesign a system's architecture with the user, comparing decisions and constraints."
+description: "Develop a coherent system architecture with the user, comparing decisions and constraints."
+when_to_use: "System architecture design or redesign."
 ---
 
 # Architecture Co-op

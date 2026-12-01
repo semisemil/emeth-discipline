@@ -1,6 +1,7 @@
 ---
 name: scope-integrity
-description: "Preserve multiple requirements and completion criteria across entry points, workflows or implementation stages."
+description: "Preserve required outcomes, constraints and completion criteria throughout a task."
+when_to_use: "Requirements spanning entry points, workflows or stages."
 ---
 
 # Scope Integrity

@@ -1,6 +1,7 @@
 ---
 name: architecture-memory
-description: "Record durable context in connected project architecture documents, or resolve incomplete or unclear lookup results."
+description: "Read and maintain connected project architecture documents."
+when_to_use: "Durable architecture context or incomplete lookups."
 ---
 
 # Architecture Memory

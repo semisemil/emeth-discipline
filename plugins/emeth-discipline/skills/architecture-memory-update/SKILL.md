@@ -1,6 +1,7 @@
 ---
 name: architecture-memory-update
-description: "When architecture memory is enabled, update connected architecture documents on request, or offer an update after a commit that requires document changes."
+description: "Reconcile connected architecture documents with committed changes."
+when_to_use: "With Architecture Memory enabled: requested updates or post-commit update offers."
 ---
 
 Use the completed work's context to judge whether a commit requires architecture document changes.

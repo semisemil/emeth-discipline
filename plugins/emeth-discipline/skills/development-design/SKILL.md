@@ -1,6 +1,7 @@
 ---
 name: development-design
-description: "Create, explore, revise or report the status of an Emeth Design on explicit request or workflow call, or maintain Designs under enabled automatic records when no work-record entry or contract is supplied."
+description: "Create, explore, revise or report the status of an Emeth Design."
+when_to_use: "Explicit Design work, workflow calls, or automatic maintenance with records enabled and no supplied entry or contract."
 ---
 
 # Development Design

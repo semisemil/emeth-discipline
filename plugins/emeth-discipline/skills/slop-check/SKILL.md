@@ -1,6 +1,7 @@
 ---
 name: slop-check
-description: "Follow established implementations when writing code. Audit code, documents, or web and app UI/UX for slop."
+description: "Follow established implementations and audit code, documents and UI/UX for slop."
+when_to_use: "Code writing; code, document or UI/UX audits."
 ---
 
 # Slop Check
