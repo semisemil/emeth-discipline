@@ -4,33 +4,31 @@
 
 Reuse returned state, sources, coverage and valid verification within the selected record scope; related links do not expand it.
 Resolve diagnostics and remaining pages before treating coverage as complete.
-Where tools support sequential execution, complete edits, record and final workspace checks in one call.
+Where tools support sequential execution, batch prepared edits, applicable record updates and final workspace checks in one call.
 
 ## Issues
 
-Track recurring or unresolved user problems, work needing continued tracking and durable out-of-scope findings.
+Automatic Issue tracking covers recurring or unresolved user problems, work needing continued tracking and durable out-of-scope findings.
 A recurring problem remains tracked after a small or successful fix.
 Immediate corrections without a lasting problem need no new Issue unless requested.
-Before edits, select the same-goal Issue, including unmet or regressed completed work; create or reopen first when needed.
-Reuse an active Issue's current state for selection; save one verified outcome, with earlier saves for material decisions, state changes or handoff.
+Before edits, select the same-goal Issue using supplied current state, including unmet or regressed completed work; create or reopen first when needed.
+Update the selected Issue only when its tracked state or supporting evidence changes.
+Consolidate routine updates at completion; save earlier for material decisions, state changes or handoff.
 
 For checks defined by exit code 0, prepare verification with the code edits.
 Attach observed evidence instead when checks are already valid or their output needs interpretation.
-Use `current_summary` for the current conclusion, `next_action` for remaining work, and evidence for verification details.
-Evidence targets refer to existing P/C/D items; observations record new results and verification limits.
-Issue status covers its full tracked outcome.
-Use open/doing and `next_action` while required work or verification remains, including carried-forward work beyond the current task.
+Use `current_summary` for the Issue's current conclusion, `next_action` for remaining work, and evidence for observations and verification limits.
+Evidence targets refer to existing P/C/D items.
+Keep the Issue open/doing with `next_action` while any of its required work or verification remains, including work beyond the current task.
 Resolve without `next_action` only when all criteria have current proof and no required work remains.
 Adding evidence alone preserves claim states.
 For Issue-only updates, use `designs:[]` and the supplied Issue state.
-The supplied API covers criterion proof and ordinary state updates.
 For composite milestones, decisions, blocked/cancelled/superseded states, explicit claim-state operations or repair, use [../../issue-ledger/references/v2-schema.md](../../issue-ledger/references/v2-schema.md).
 
 ## Designs
 
 Update governing contracts and acceptance conditions, following replacement links and preserving cancelled/unrelated scope.
-Replace changed fragments within sentences, with enough surrounding text in `old` for one match.
-Unchanged clauses remain in the source.
+Replace only changed fragments within sentences; include enough surrounding text in `old` for one match.
 Use `patch.documents` for registered details.
 Changed behavior or acceptance conditions use `change_kind:"major"` once, preserving the previous document set.
 Wording corrections and subsequent saves within that same contract change use `edit`.
@@ -52,7 +50,6 @@ Write its packet to a UTF-8 JSON file and run `node "<plugin-root>/writers/docum
 ## Other operations
 
 - New Issue or reopening: [work-records-create.md](work-records-create.md).
-- Composite milestones, decisions, blocked state, explicit claim-state changes or repair: [../../issue-ledger/references/v2-schema.md](../../issue-ledger/references/v2-schema.md).
 - Legacy or terminal work links: [../../issue-ledger/references/work-link.md](../../issue-ledger/references/work-link.md).
 - New Design or exploration: [Development Design](../../development-design/SKILL.md).
 - Add/remove members or repair ambiguous sections: [../../development-design/references/document-editing.md](../../development-design/references/document-editing.md).
