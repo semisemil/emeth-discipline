@@ -23,12 +23,13 @@ function readProjectSettings(file) {
   }
 }
 
-function policyFor(cwd) {
+function policyFor(cwd, { globalEnabled } = {}) {
   const root = workingProjectRoot(cwd);
   const local = readProjectSettings(path.join(root, '.emeth', 'work-records.json'));
   return {
     root,
-    enabled: local?.enabled ?? isEnabled('work-records'),
+    enabled: local?.enabled ?? globalEnabled ?? isEnabled('work-records'),
+    override: local?.enabled ?? null,
     records: fs.existsSync(path.join(root, '.emeth')),
   };
 }

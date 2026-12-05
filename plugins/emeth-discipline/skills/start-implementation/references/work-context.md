@@ -16,6 +16,7 @@ node <plugin-root>/lib/work-context.js read --state <temporary-state-file> --pat
 At a completed work boundary, retain the stage, accepted decisions, remaining issues, and artifact versions in the host's workflow state.
 Recover that state after compaction before deciding which evidence is missing.
 The helper also supports `checkpoint --state <file> --stage <stage> --decision <decision> --pending <issue>` and `status --state <file>`.
+Omitted fields retain their previous values. Use `checkpoint --state <file> --clear-pending` when all pending items are resolved; use repeated `--pending <issue>` to replace the list with the remaining items.
 
 Use line-based search with bounded context for a local question.
 Batch independent reads and return the selected ranges, rather than filtering a whole-file string.

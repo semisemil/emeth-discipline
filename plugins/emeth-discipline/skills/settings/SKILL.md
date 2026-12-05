@@ -22,12 +22,15 @@ Settings apply to every registered project of this user across Codex and Claude 
 | `records on` or `records off` (`work-records` is an alias) | `node <plugin-root>/skills/settings/scripts/settings.js records <on\|off>` |
 | `language ko` or `language off` | `node <plugin-root>/skills/settings/scripts/settings.js language <ko\|off>` |
 
-Report each setting's value, and whether it is the default, from the returned JSON.
+Report each global setting's value, and whether it is the default, from `settings` in the returned JSON.
 Toggle settings return `enabled`; `language` returns `value`, which is `null` when off.
+For automatic records, also report `project`'s root, `work-records.override` (`null` means inheritance), effective `enabled`, and `source`.
+On a project configuration error, report the returned error and disabled effective state; a successful global setting change remains saved.
 
 - `inbox`: sessions in registered projects record task results and pending decisions in the dashboard inbox.
 - `records`: automatic Issue registration and related Design updates.
   A project's `.emeth/work-records.json` takes priority.
+  `records on|off` changes the global value; a project override remains in effect and is included in the result.
 - `language`: adds writing rules for that language to the injected rules. `ko` is the only supported value.
 
 Changes to `records` and `language` apply at the next session or context rebuild.

@@ -5,7 +5,7 @@
 // credentials are used; all Codex configuration is isolated for this test.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, appendFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, relative } from 'node:path';
@@ -31,7 +31,9 @@ function defaultCli() {
   assert.ok(shim, 'codex.cmd is not on PATH; pass the Codex CLI path as an argument');
   return [process.execPath, [join(dirname(shim), 'node_modules/@openai/codex/bin/codex.js')]];
 }
-const [cli, cliArgs] = process.argv[2] ? [process.argv[2], []] : defaultCli();
+const probeEntries = process.argv.includes('--probe-workflow-entry');
+const cliPath = process.argv.slice(2).find(argument => argument !== '--probe-workflow-entry');
+const [cli, cliArgs] = cliPath ? [cliPath, []] : defaultCli();
 const requests = [];
 const notifications = [];
 let child;
@@ -139,12 +141,23 @@ try {
     const source = join(file.parentPath, file.name);
     assert.deepEqual(readFileSync(join(installedRoot, relative(packageRoot, source))), readFileSync(source));
   }
+  const hookTrace = join(root, 'hook-inputs.jsonl');
+  if (probeEntries) {
+    // Observe the host's actual stdin in this disposable copy before trusting its hash.
+    const hookFile = join(installedRoot, 'hooks/run.js');
+    const original = readFileSync(hookFile, 'utf8');
+    const marker = "  const input = raw.trim() ? JSON.parse(raw) : {};";
+    assert.ok(original.includes(marker));
+    writeFileSync(hookFile, original.replace(marker,
+      marker + `\n  fs.appendFileSync(${JSON.stringify(hookTrace)}, JSON.stringify(input) + '\\n');`));
+  }
   await initialize();
   const listed = (await rpc('skills/list', { cwds: [projectRoot], forceReload: true })).data[0];
   assert.deepEqual(listed.errors || [], []);
   const skills = listed.skills.filter(skill => skill.pluginId === installed.pluginId);
   assert.deepEqual(skills.map(skill => skill.name).sort(),
-    ['skills', 'codex-skills'].flatMap(dir => readdirSync(join(packageRoot, dir))).map(name => `emeth-discipline:${name}`).sort());
+    ['skills', 'codex-skills'].flatMap(dir => readdirSync(join(packageRoot, dir))
+      .filter(name => existsSync(join(packageRoot, dir, name, 'SKILL.md')))).map(name => `emeth-discipline:${name}`).sort());
   assert.ok(skills.every(skill => skill.enabled && skill.path.startsWith(installedRoot)));
   console.log(`Native Codex installation ${version}: ${skills.length} skills registered`);
   const entry = (await rpc('hooks/list', { cwds: [projectRoot] })).data[0];
@@ -199,6 +212,30 @@ try {
   const runs = notifications.filter(message => message.method === 'hook/completed').map(message => message.params.run);
   assert.ok(runs.length >= 2, 'Codex executes SessionStart and UserPromptSubmit');
   console.log('Native Codex turn: shared rules, document numbering, and selected skill reach the provider boundary');
+  if (probeEntries) {
+    const workflow = skills.find(candidate => candidate.name === 'emeth-discipline:get-it-done');
+    const { parse } = createRequire(import.meta.url)('yaml');
+    const defaultPrompt = parse(readFileSync(join(installedRoot, 'skills/get-it-done/agents/openai.yaml'), 'utf8')).interface.default_prompt;
+    for (const text of ['/emeth-discipline:get-it-done Inspect only.', '$get-it-done Inspect only.', defaultPrompt]) {
+      const probe = await rpc('thread/start', { cwd: projectRoot, ephemeral: true, approvalPolicy: 'never',
+        sandbox: 'workspace-write', modelProvider: 'emeth_fixture', model: 'gpt-6.1-sol' });
+      const before = requests.length;
+      const started = await rpc('turn/start', { threadId: probe.thread.id, input: [
+        { type: 'text', text }, { type: 'skill', name: workflow.name, path: workflow.path },
+      ] });
+      await until(() => notifications.some(message => message.method === 'turn/completed' && message.params.turn.id === started.turn.id), 'workflow entry probe');
+      const finished = notifications.find(message => message.method === 'turn/completed' && message.params.turn.id === started.turn.id);
+      assert.equal(finished.params.turn.status, 'completed', JSON.stringify(finished.params.turn.error));
+      assert.equal(requests.length, before + 1);
+      const delivered = JSON.stringify(requests[before]);
+      assert.ok(delivered.includes('Group tool work up to the next decision'), 'selected workflow reaches the provider');
+      const input = readFileSync(hookTrace, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+        .findLast(event => event.hook_event_name === 'UserPromptSubmit' && event.session_id === probe.thread.id);
+      assert.ok(input, 'native hook input was observed');
+      console.log(JSON.stringify({ case: 'workflow-entry', input: text, hookPrompt: input.prompt,
+        skillDelivered: true, sourceCaptured: delivered.includes('Current request source:') }));
+    }
+  }
   control = createRequire(import.meta.url)(join(installedRoot, 'dashboard/control.js'));
   const directory = control.dashboardDirectory({ env });
   assert.equal((await control.inspectServer({ directory })).status, 'stopped');

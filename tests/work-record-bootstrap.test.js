@@ -96,6 +96,7 @@ test('settings commands report and toggle global automatic records through the r
   const initial = output(f.settings('status'));
   assert.deepEqual(initial.settings, { 'work-records': { enabled: false, configured: false }, inbox: { enabled: false, configured: false },
     language: { value: null, configured: false } });
+  assert.deepEqual(initial.project, { root: f.project, 'work-records': { override: null, enabled: false, source: 'global' } });
   assert.deepEqual(tree(f.root), before, 'Reading status creates no state');
   assert.deepEqual(output(f.run()), {});
 
@@ -114,6 +115,7 @@ test('settings commands report and toggle global automatic records through the r
   const local = fs.readFileSync(path.join(f.project, '.emeth/work-records.json'));
   assert.equal(records(f.settings('work-records', 'off')).enabled, false);
   assert.equal(records(f.settings('work-records', 'on')).enabled, true);
+  assert.deepEqual(output(f.settings('status')).project['work-records'], { override: false, enabled: false, source: 'project' });
   assert.deepEqual(output(f.run()), {}, 'A project can opt out of the enabled global default');
   assert.deepEqual(fs.readFileSync(path.join(f.project, '.emeth/work-records.json')), local);
   fs.unlinkSync(path.join(f.project, '.emeth/work-records.json'));
@@ -122,6 +124,10 @@ test('settings commands report and toggle global automatic records through the r
   assert.equal(records(f.settings('status')).enabled, false);
   assert.deepEqual(output(f.run()), {});
   f.write('.emeth/work-records.json', '{"schema_version":1,"enabled":true}');
+  const overridden = output(f.settings('records', 'off'));
+  assert.equal(overridden.settings['work-records'].enabled, false);
+  assert.deepEqual(overridden.project['work-records'], { override: true, enabled: true, source: 'project' });
+  assert.deepEqual(output(f.settings('status')).project, overridden.project);
   context(f.run(), 'absent');
 });
 
@@ -157,6 +163,10 @@ test('an invalid project setting does not inherit global enable, while a valid p
   assert.deepEqual(output(invalid), {});
   assert.match(invalid.stderr, /disabled/);
   assert.deepEqual(tree(f.root), before);
+  const reported = output(f.settings('status')).project['work-records'];
+  assert.equal(reported.enabled, false);
+  assert.equal(reported.source, 'invalid');
+  assert.match(reported.error, /Invalid automatic work-record settings/);
   fs.writeFileSync(globalFile, 'broken JSON');
   f.write('.emeth/work-records.json', '{"schema_version":1,"enabled":true}');
   const local = f.run();

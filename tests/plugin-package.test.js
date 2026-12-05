@@ -127,6 +127,28 @@ test('isolated package writes and reads a Design with its bundled dependencies',
   assert.equal(issues.status, 0, issues.stderr);
 });
 
+test('isolated checkpoint CLI clears resolved pending items without losing decisions or reads', t => {
+  const f = fixture(t);
+  const state = path.join(f.root, 'work-context.json');
+  const file = path.join(f.project, 'source.txt');
+  fs.writeFileSync(file, 'Baseline source');
+  const run = args => f.run('lib/work-context.js', [...args, '--state', state]);
+  run(['read', '--path', file]);
+  run(['checkpoint', '--stage', 'verification', '--decision', 'Keep the public contract', '--pending', 'Fix failing test']);
+  const completed = run(['checkpoint', '--stage', 'completed', '--clear-pending']);
+  assert.deepEqual(completed, { stage: 'completed', decisions: ['Keep the public contract'], pending: [] });
+  assert.deepEqual(run(['status']).progress, completed);
+  assert.equal(run(['read', '--path', file]).status, 'unchanged');
+  const before = fs.readFileSync(state);
+  for (const args of [['checkpoint', '--clear-pending', '--pending', 'Still open'], ['read', '--clear-pending', '--path', file]]) {
+    const result = spawnSync(process.execPath, [path.join(f.plugin, 'lib/work-context.js'), ...args, '--state', state],
+      { cwd: f.project, env: f.env, encoding: 'utf8', windowsHide: true });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /--clear-pending requires checkpoint without --pending/);
+    assert.deepEqual(fs.readFileSync(state), before);
+  }
+});
+
 test('isolated package starts its dashboard and serves packaged assets', async t => {
   const f = fixture(t);
   const control = require(path.join(f.plugin, 'dashboard/control.js'));

@@ -75,12 +75,15 @@ if (require.main === module) {
     const [operation, ...args] = process.argv.slice(2), options = {};
     for (let n = 0; n < args.length; n++) {
       if (args[n] === '--refresh') options.refresh = true;
+      else if (args[n] === '--clear-pending') options.clearPending = true;
       else if (['--state', '--path', '--from', '--to', '--stage', '--decision', '--pending'].includes(args[n]) && args[n + 1]) {
         const key = args[n].slice(2), value = args[++n];
         if (['decision', 'pending'].includes(key)) (options[key] ??= []).push(value); else options[key] = value;
       } else throw new Error('Unknown or missing argument: ' + args[n]);
     }
     if (!options.state) throw new Error('--state <temporary-state-file> is required');
+    if (options.clearPending && (operation !== 'checkpoint' || options.pending)) throw new Error('--clear-pending requires checkpoint without --pending');
+    if (options.clearPending) options.pending = [];
     const context = new WorkContext(path.resolve(options.state));
     let result;
     if (operation === 'read') {

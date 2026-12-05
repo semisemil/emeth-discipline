@@ -3,6 +3,7 @@
 
 const path = require('node:path');
 const { VALUES, readSettings, writeSetting } = require(path.join(__dirname, '../../../lib/settings.js'));
+const { policyFor } = require('../../../lib/work-records-policy');
 
 const USAGE = ['Usage: node settings.js status',
   ...Object.entries(VALUES).map(([name, values]) => {
@@ -12,12 +13,20 @@ const USAGE = ['Usage: node settings.js status',
 
 function runCli(argv, options = {}) {
   const [command, value] = argv;
-  if (argv.length === 0 || (argv.length === 1 && command === 'status')) return { exitCode: 0, result: readSettings(options) };
+  let result;
   const name = command === 'records' ? 'work-records' : command;
-  if (argv.length === 2 && Object.hasOwn(VALUES, name) && Object.hasOwn(VALUES[name], value)) {
-    return { exitCode: 0, result: writeSetting(name, value, options) };
+  if (argv.length === 0 || (argv.length === 1 && command === 'status')) result = readSettings(options);
+  else if (argv.length === 2 && Object.hasOwn(VALUES, name) && Object.hasOwn(VALUES[name], value)) result = writeSetting(name, value, options);
+  else return { exitCode: 2, error: USAGE };
+  try {
+    const policy = policyFor(options.cwd || process.cwd(), { globalEnabled: result.settings['work-records'].enabled });
+    result.project = { root: policy.root, 'work-records': {
+      override: policy.override, enabled: policy.enabled, source: policy.override === null ? 'global' : 'project',
+    } };
+  } catch (error) {
+    result.project = { 'work-records': { enabled: false, source: 'invalid', error: error.message } };
   }
-  return { exitCode: 2, error: USAGE };
+  return { exitCode: 0, result };
 }
 
 if (require.main === module) {
