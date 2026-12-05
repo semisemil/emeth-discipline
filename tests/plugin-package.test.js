@@ -45,7 +45,7 @@ test('Codex skill metadata keeps invocation policies and the get-it-done entry',
     ['start-implementation', false], ['ensemble', false], ['code-exploration', false],
     ['architecture-memory-init', false], ['architecture-memory', true],
     ['architecture-memory-update', true], ['architecture-memory-maintain', true], ['get-it-done', false],
-    ['get-it-done-legacy', false], ['clarify-request', true], ['map', true], ['sharpen', false], ['../codex-skills/adaptive-reasoning', false],
+    ['clarify-request', true], ['map', true], ['sharpen', false], ['../codex-skills/adaptive-reasoning', false],
   ]) {
     const metadata = parse(fs.readFileSync(path.join(packageRoot, 'skills', name, 'agents/openai.yaml'), 'utf8'));
     assert.equal(metadata.policy.allow_implicit_invocation, implicit, name);
@@ -53,7 +53,7 @@ test('Codex skill metadata keeps invocation policies and the get-it-done entry',
   }
   const makeSkillMetadata = parse(fs.readFileSync(path.join(packageRoot, 'skills/make-skill/agents/openai.yaml'), 'utf8'));
   assert.equal(makeSkillMetadata.policy.allow_implicit_invocation, false);
-  for (const name of ['get-it-done', 'get-it-done-legacy', 'make-skill']) {
+  for (const name of ['get-it-done', 'make-skill']) {
     const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
     const metadata = parse(skill.split('---', 2)[1]);
     assert.equal(metadata.name, name);

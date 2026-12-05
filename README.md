@@ -17,7 +17,6 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 - **None**: 플러그인 미사용
 - **Core**: 플러그인 활성화, 명시적인 스킬 호출 없음
 - **Workflow**: get-it-done 호출
-- **Legacy**: get-it-done-legacy 호출
 
 | 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간(분:초) | 추정 비용 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -32,10 +31,8 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 | | Workflow | 195/196 | 5/14 | 4:39 | $0.165 |
 | **Opus 5.5 medium** | None | 195/196 | 6.3/14 | 5:39 | $1.372 |
 | | Core | 194.3/196 | 6.7/14 | 6:52 | $1.684 |
-| | Legacy | 194.7/196 | 5.7/14 | 19:15 | $3.761 |
 | **Sonnet 5.5 medium** | None | 195.3/196 | 6.3/14 | 4:00 | $0.574 |
 | | Core | 195.7/196 | 6.3/14 | 4:38 | $0.639 |
-| | Legacy | 195.3/196 | 7.7/14 | 7:13 | $1.463 |
 
 [평가 항목과 회차별 결과](docs/benchmarks/README.md) / [원본 데이터](docs/benchmarks/superjson.json)
 
@@ -133,7 +130,6 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 | `/emeth-discipline:tenet-me` | 설계와 구현 검토 | 요구 결과를 막는 빈틈과 반례 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
 | `/emeth-discipline:get-it-done` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
-| `/emeth-discipline:get-it-done-legacy` | 기존 워크플로를 사용하고 싶을 때(get-it-done 사용 권장) | 기존 Figure It Out 절차로 작업 완료 |
 | `/emeth-discipline:start-implementation` | 준비된 설계 구현 | 구현과 검증을 마친 변경 사항 |
 
 ### 코드 이해와 후보 비교

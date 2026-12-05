@@ -1,7 +1,0 @@
-interface:
-  display_name: "Emeth: Get It Done Legacy"
-  short_description: "Use the original Figure It Out workflow"
-  default_prompt: "Use $get-it-done-legacy to complete the requested outcome with the original workflow."
-
-policy:
-  allow_implicit_invocation: false
