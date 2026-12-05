@@ -37,7 +37,7 @@ Changes to `records` and `language` apply at the next session or context rebuild
 The dashboard listens on `http://127.0.0.1:43127`.
 
 - `dashboard add`: Treat the current working directory as the project root.
-  If it contains neither a `.emeth` nor a legacy `.proofline` directory, report that it is not an initialized Emeth Discipline project and stop without creating state.
+  If it contains no `.emeth` directory, report that it is not an initialized Emeth Discipline project and stop without creating state.
   Otherwise run `node <plugin-root>/dashboard/register-project.js register --project-root <absolute-current-working-directory>`.
   Accept `registered` or `no-op` as complete and report the JSON result.
   Do not search parent, child, sibling, or other filesystem paths.

@@ -10,18 +10,18 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 | 모델 | 조건 | 공식 외부 검사 | 추가 진단 | 시간 | 비교용 추정 비용 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 6.2 Astra Light | None | 195.3/196 | 8.7/14 | 4분 29초 | $0.658 |
-| 6.2 Astra Light | Core | 194.3/196 | 9/14 | 3분 57초 | $0.737 |
+| 6.2 Astra Light | Core | 195/196 | 10/14 | 4분 11초 | $0.685 |
 | 6.2 Astra Light | Workflow | 195/196 | 10/14 | 7분 19초 | $1.756 |
 | 6.2 Astra Light | Legacy | 195/196 | 10.3/14 | 5분 22초 | $2.420 |
 | 6.2 Sol medium | None | 195.7/196 | 10.3/14 | 7분 42초 | $0.412 |
-| 6.2 Sol medium | Core | 195.3/196 | 10.7/14 | 7분 44초 | $0.396 |
+| 6.2 Sol medium | Core | 196/196 | 11/14 | 8분 11초 | $0.374 |
 | 6.2 Sol medium | Workflow | 195.3/196 | 10.7/14 | 10분 54초 | $0.819 |
 | 6.2 Sol medium | Legacy | 196/196 | 11/14 | 13분 56초 | $1.918 |
 | 6.1 Terra high | None | 195/196 | 4.3/14 | 3분 43초 | $0.101 |
 | 6.1 Terra high | Core | 195.7/196 | 4.7/14 | 3분 19초 | $0.086 |
 | 6.1 Terra high | Legacy | 195.3/196 | 6/14 | 7분 31초 | $0.394 |
 | 6.1 Terra medium | None | 191.7/196 | 4/14 | 2분 41초 | $0.076 |
-| 6.1 Terra medium | Core | 195.7/196 | 4.3/14 | 2분 56초 | $0.095 |
+| 6.1 Terra medium | Core | 195.3/196 | 3.7/14 | 3분 5초 | $0.075 |
 | 6.1 Terra medium | Workflow | 195/196 | 5/14 | 4분 39초 | $0.165 |
 | 6.1 Terra medium | Legacy | 195.7/196 | 6.3/14 | 6분 41초 | $0.383 |
 | Opus 5.5 medium | None | 195/196 | 6.3/14 | 5분 39초 | $1.372 |
@@ -44,6 +44,13 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 
 ## 측정 조건
 
+메인 README와 같은 기준으로, 6.2 Astra Light, 6.2 Sol medium, 6.1 Terra medium의 Core는 2026-11-29 재측정 3회 평균을 사용합니다.
+아래 평균, 배율, 회차별 결과와 실패 목록에 모두 같은 실행을 적용했습니다.
+원본 JSON의 `core_remeasurement.groups`에 해당 실행이 있으며, `groups`의 이전 Core 실행은 과거 기록으로 보존합니다.
+메인 README에 없는 모델의 표는 기존 측정값입니다.
+Core 재측정은 Codex CLI 0.172.0과 플러그인 0.29.2에서 수행했습니다.
+조건별 측정 시점과 플러그인 버전이 다르므로, 현재 버전의 통제된 동시 비교로 해석하지 않습니다.
+
 같은 기준 코드와 과제 원문을 사용했습니다.
 GPT는 Codex에서, Claude는 Claude Code의 auto 권한 모드에서 실행했습니다.
 None과 Core의 사용자 입력은 동일하며, Workflow와 Legacy는 입력 앞에 해당 스킬 호출을 붙였습니다.
@@ -59,10 +66,10 @@ Workflow와 Legacy의 하위 역할은 부모와 같은 모델과 추론 수준�
 
 | 모델 | Core 비용 | Legacy 비용 | Core 시간 | Legacy 시간 |
 | --- | ---: | ---: | ---: | ---: |
-| 6.2 Astra Light | 1.12배 | 3.68배 | 0.88배 | 1.20배 |
-| 6.2 Sol medium | 0.96배 | 4.65배 | 1.00배 | 1.81배 |
+| 6.2 Astra Light | 1.04배 | 3.68배 | 0.93배 | 1.20배 |
+| 6.2 Sol medium | 0.91배 | 4.65배 | 1.06배 | 1.81배 |
 | 6.1 Terra high | 0.86배 | 3.90배 | 0.89배 | 2.03배 |
-| 6.1 Terra medium | 1.26배 | 5.07배 | 1.09배 | 2.48배 |
+| 6.1 Terra medium | 1.00배 | 5.07배 | 1.15배 | 2.48배 |
 | Opus 5.5 medium | 1.23배 | 2.74배 | 1.22배 | 3.41배 |
 | Sonnet 5.5 medium | 1.11배 | 2.55배 | 1.16배 | 1.81배 |
 | Fable 5.2 medium | 0.93배 | 3.07배 | 0.94배 | 1.99배 |
@@ -88,9 +95,9 @@ Workflow와 Legacy의 하위 역할은 부모와 같은 모델과 추론 수준�
 | 6.2 Astra Light | None | 1 | 195/196 | 9/14 | 4분 33초 | $0.700 |
 | 6.2 Astra Light | None | 2 | 195/196 | 9/14 | 5분 5초 | $0.624 |
 | 6.2 Astra Light | None | 3 | 196/196 | 8/14 | 3분 49초 | $0.651 |
-| 6.2 Astra Light | Core | 1 | 195/196 | 8/14 | 4분 21초 | $0.822 |
-| 6.2 Astra Light | Core | 2 | 194/196 | 10/14 | 3분 24초 | $0.677 |
-| 6.2 Astra Light | Core | 3 | 194/196 | 9/14 | 4분 5초 | $0.712 |
+| 6.2 Astra Light | Core | 1 | 195/196 | 10/14 | 5분 10초 | $0.799 |
+| 6.2 Astra Light | Core | 2 | 195/196 | 11/14 | 3분 45초 | $0.591 |
+| 6.2 Astra Light | Core | 3 | 195/196 | 9/14 | 3분 38초 | $0.664 |
 | 6.2 Astra Light | Workflow | 1 | 194/196 | 10/14 | 8분 23초 | $2.058 |
 | 6.2 Astra Light | Workflow | 2 | 196/196 | 10/14 | 6분 40초 | $1.618 |
 | 6.2 Astra Light | Workflow | 3 | 195/196 | 10/14 | 6분 54초 | $1.590 |
@@ -100,9 +107,9 @@ Workflow와 Legacy의 하위 역할은 부모와 같은 모델과 추론 수준�
 | 6.2 Sol medium | None | 1 | 196/196 | 11/14 | 7분 25초 | $0.343 |
 | 6.2 Sol medium | None | 2 | 195/196 | 9/14 | 8분 5초 | $0.420 |
 | 6.2 Sol medium | None | 3 | 196/196 | 11/14 | 7분 35초 | $0.474 |
-| 6.2 Sol medium | Core | 1 | 196/196 | 11/14 | 8분 3초 | $0.409 |
-| 6.2 Sol medium | Core | 2 | 195/196 | 11/14 | 7분 3초 | $0.375 |
-| 6.2 Sol medium | Core | 3 | 195/196 | 10/14 | 8분 5초 | $0.403 |
+| 6.2 Sol medium | Core | 1 | 196/196 | 11/14 | 8분 5초 | $0.349 |
+| 6.2 Sol medium | Core | 2 | 196/196 | 11/14 | 8분 56초 | $0.440 |
+| 6.2 Sol medium | Core | 3 | 196/196 | 11/14 | 7분 33초 | $0.331 |
 | 6.2 Sol medium | Workflow | 1 | 195/196 | 11/14 | 11분 2초 | $0.789 |
 | 6.2 Sol medium | Workflow | 2 | 195/196 | 11/14 | 11분 28초 | $0.795 |
 | 6.2 Sol medium | Workflow | 3 | 196/196 | 10/14 | 10분 11초 | $0.873 |
@@ -121,9 +128,9 @@ Workflow와 Legacy의 하위 역할은 부모와 같은 모델과 추론 수준�
 | 6.1 Terra medium | None | 1 | 195/196 | 4/14 | 2분 50초 | $0.084 |
 | 6.1 Terra medium | None | 2 | 184/196 | 4/14 | 2분 27초 | $0.068 |
 | 6.1 Terra medium | None | 3 | 196/196 | 4/14 | 2분 47초 | $0.074 |
-| 6.1 Terra medium | Core | 1 | 196/196 | 3/14 | 2분 47초 | $0.102 |
-| 6.1 Terra medium | Core | 2 | 196/196 | 5/14 | 2분 3초 | $0.060 |
-| 6.1 Terra medium | Core | 3 | 195/196 | 5/14 | 3분 59초 | $0.123 |
+| 6.1 Terra medium | Core | 1 | 196/196 | 3/14 | 3분 10초 | $0.070 |
+| 6.1 Terra medium | Core | 2 | 195/196 | 6/14 | 3분 2초 | $0.092 |
+| 6.1 Terra medium | Core | 3 | 195/196 | 2/14 | 3분 4초 | $0.064 |
 | 6.1 Terra medium | Workflow | 1 | 195/196 | 5/14 | 4분 39초 | $0.165 |
 | 6.1 Terra medium | Legacy | 1 | 196/196 | 6/14 | 6분 30초 | $0.378 |
 | 6.1 Terra medium | Legacy | 2 | 196/196 | 7/14 | 8분 2초 | $0.466 |
@@ -181,16 +188,14 @@ Workflow와 Legacy의 하위 역할은 부모와 같은 모델과 추론 수준�
 - 6.2 Astra Light None 1회차: 195/196
 - 6.2 Astra Light None 2회차: 195/196
 - 6.2 Astra Light Core 1회차: 195/196
-- 6.2 Astra Light Core 2회차: 194/196
-- 6.2 Astra Light Core 3회차: 194/196
+- 6.2 Astra Light Core 2회차: 195/196
+- 6.2 Astra Light Core 3회차: 195/196
 - 6.2 Astra Light Legacy 1회차: 195/196
 - 6.2 Astra Light Legacy 2회차: 195/196
 - 6.2 Astra Light Legacy 3회차: 195/196
 - 6.2 Astra Light Workflow 1회차: 194/196
 - 6.2 Astra Light Workflow 3회차: 195/196
 - 6.2 Sol medium None 2회차: 195/196
-- 6.2 Sol medium Core 2회차: 195/196
-- 6.2 Sol medium Core 3회차: 195/196
 - 6.2 Sol medium Workflow 1회차: 195/196
 - 6.2 Sol medium Workflow 2회차: 195/196
 - 6.1 Terra high None 1회차: 195/196
@@ -201,6 +206,7 @@ Workflow와 Legacy의 하위 역할은 부모와 같은 모델과 추론 수준�
 - 6.1 Terra high Legacy 3회차: 195/196
 - 6.1 Terra medium None 1회차: 195/196
 - 6.1 Terra medium None 2회차: 184/196
+- 6.1 Terra medium Core 2회차: 195/196
 - 6.1 Terra medium Core 3회차: 195/196
 - 6.1 Terra medium Legacy 3회차: 195/196
 - 6.1 Terra medium Workflow 1회차: 195/196

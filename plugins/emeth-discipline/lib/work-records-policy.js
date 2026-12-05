@@ -29,7 +29,7 @@ function policyFor(cwd) {
   return {
     root,
     enabled: local?.enabled ?? isEnabled('work-records'),
-    records: fs.existsSync(path.join(root, '.emeth')) || fs.existsSync(path.join(root, '.proofline')),
+    records: fs.existsSync(path.join(root, '.emeth')),
   };
 }
 
@@ -49,12 +49,7 @@ function notice(cwd) {
     const issues = path.join(policy.root, '.emeth', 'issues');
     let state = 'unavailable';
     try {
-      let legacy = false;
-      try { fs.lstatSync(path.join(policy.root, '.proofline', 'issues')); legacy = true; }
-      catch (error) { if (error.code !== 'ENOENT') throw error; }
-      if (!legacy) {
-        state = fs.readdirSync(issues).some(isIssueFileName) ? 'present' : 'empty';
-      }
+      state = fs.readdirSync(issues).some(isIssueFileName) ? 'present' : 'empty';
     } catch (error) {
       if (error.code === 'ENOENT') state = 'absent';
     }

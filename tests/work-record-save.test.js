@@ -55,7 +55,7 @@ test('context confines discovery to the requested record kind', t=>{
   assert.equal(result.record_help,undefined);
 });
 
-test('a missing record scope fails before accessing or migrating a record store',t=>{
+test('a missing record scope fails before accessing a record store',t=>{
   const project=fs.mkdtempSync(path.join(os.tmpdir(),'emeth-missing-record-scope-'));
   t.after(()=>fs.rmSync(project,{recursive:true,force:true}));
   const legacy=path.join(project,'.proofline','issues');fs.mkdirSync(legacy,{recursive:true});

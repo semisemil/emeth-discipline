@@ -182,13 +182,13 @@ test('CLI host Issue snapshots distinguish empty from recognized files without p
   assert.deepEqual(tree(f.root), before);
 });
 
-test('legacy Issues cannot become an empty snapshot and the hook does not migrate their storage', t => {
+test('legacy Issues do not affect the current store snapshot', t => {
   const f = fixture(t);
   f.write('.proofline/issues/old.md', 'legacy body with .proofline/designs/example.md');
   f.write('.emeth/issues/template.example.json', '{}');
   const before = tree(f.root);
   const text = output(f.claude()).hookSpecificOutput?.additionalContext;
-  assert.ok(text, 'Legacy Issue storage enables the guide');
-  assert.match(text, /Issue store:\s*(?:present|unavailable)\b/i);
+  assert.ok(text, 'Enabled automatic records supply the guide');
+  assert.match(text, /Issue store:\s*empty\b/i);
   assert.deepEqual(tree(f.root), before);
 });

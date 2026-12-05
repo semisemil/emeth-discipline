@@ -2,7 +2,6 @@
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-const { migrateProject } = require('../../lib/storage-migration');
 const path = require('node:path');
 const roots = require('../../lib/document-roots.js');
 const { parseCurrentRecord, DEVELOPMENT_ID, DESIGN_ID } = require('./record-parser.js');
@@ -16,7 +15,6 @@ const FORMATS = {
 };
 function fail(code, message) { throw Object.assign(new Error(message), { code }); }
 function readDevelopmentRecord(root, id) {
-  migrateProject(root);
   if (!DEVELOPMENT_ID.test(id)) fail('contract-id-invalid', 'Supply a Design or legacy document ID');
   const format = FORMATS[id.split('-')[0]];
   const storage = format.kind === 'design' ? roots.designStorage(root) : { root, directory: path.join(root, '.emeth', format.directory) };
@@ -34,7 +32,6 @@ function readDevelopmentRecord(root, id) {
   }
 }
 function readDesigns(root, { includeErrors = false, requiredId, includeMissing = false, includeSource = false } = {}) {
-  migrateProject(root);
   const storage = roots.designStorage(root);
   const directory = storage.directory;
   const entries = fs.existsSync(directory) ? fs.readdirSync(directory, { withFileTypes: true }) : [];

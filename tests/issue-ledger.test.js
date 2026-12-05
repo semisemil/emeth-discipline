@@ -263,15 +263,15 @@ test('a missing backlink rejects the entire canonical batch without saving its e
   assert.deepEqual(fs.readFileSync(f.file),before);
 });
 
-test('recognized legacy Issues block guarded publication even when the supplied current store is absent', t => {
+test('legacy directories do not block guarded publication in the current store', t => {
   const f = fixture(t);
   const legacy = path.join(f.project, '.proofline/issues');
   fs.mkdirSync(legacy, { recursive: true });
   fs.writeFileSync(path.join(legacy, 'old.json'), JSON.stringify(canonical()));
-  rejected(f.create(brief(), ['--if-empty']));
-  const stores = [f.root, legacy].filter(directory => fs.existsSync(directory));
-  assert.deepEqual(stores.flatMap(directory => fs.readdirSync(directory).filter(name => name.endsWith('.json'))), ['old.json']);
-  assert.equal(fs.existsSync(getRegistryPath({ env: f.env })), false);
+  const result = f.create(brief(), ['--if-empty']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(f.files(), ['PL-0001.json']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(legacy, 'old.json'), 'utf8')), canonical());
 });
 
 test('invalid recognized files never permit guarded publication', t => {

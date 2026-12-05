@@ -2,14 +2,12 @@
 'use strict';
 
 const fs = require('node:fs');
-const { migrateWorkingProject } = require('../lib/storage-migration');
 const path = require('node:path');
 const { logDiagnostic } = require('../lib/rules-state');
 
 async function run(input) {
   const event = input.hook_event_name;
   if (!['SessionStart', 'SubagentStart', 'UserPromptSubmit'].includes(event)) return {};
-  migrateWorkingProject(typeof input.cwd === 'string' ? input.cwd : process.cwd());
   const contexts = [];
   const response = {};
   let failure;

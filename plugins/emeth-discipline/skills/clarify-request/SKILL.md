@@ -40,8 +40,9 @@ Use the following fixed, one-line format throughout planning, updates and final 
 Copy the approved item number, work and done-condition text verbatim on every update. Change only the checkbox and the field after ` / `; plan revisions follow the approval rules below.
 Before implementation, record the checklist in the host's task-plan tool when available, otherwise in the conversation. Maintain this single checklist; use a project artifact when requested or required by an invoked workflow.
 
-Present the brief, checklist and open decisions, and obtain approval before execution. Resolve corrections before dependent work; reuse approval for unchanged work.
-When the user asks to finish without further questions or explicitly delegates remaining decisions, state the necessary assumptions and proceed within that authorization after publishing the checklist.
+Present the brief, checklist and any open decisions. Proceed with work already authorized by the request or prior agreement.
+Obtain approval before dependent work only for unresolved user decisions, changes to agreed outcomes, constraints or acceptance conditions, or an explicitly requested approval checkpoint.
+Resolve corrections and state necessary assumptions within the user's delegation; continue independent authorized work.
 For a request limited to interviewing, a brief or a plan, deliver that requested result without expanding into implementation.
 
 ## Execute and collect evidence

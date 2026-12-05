@@ -1,7 +1,6 @@
 'use strict';
 
 const fs = require('node:fs');
-const { migrateProject } = require('./storage-migration');
 const path = require('node:path');
 const { logDiagnostic } = require('./rules-state');
 const host = require('./host');
@@ -37,7 +36,6 @@ function findDocumentSkill(prompt) {
 }
 
 function nextDocumentId(projectRoot, documentSkill) {
-  migrateProject(projectRoot);
   const directory = documentSkill.prefix === 'DESIGN' ? designStorage(projectRoot).directory : path.join(projectRoot, ...documentSkill.directory);
   let entries;
   try {

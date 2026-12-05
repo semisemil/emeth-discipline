@@ -101,7 +101,7 @@ function workingProjectRoot(cwd) {
   const start = path.resolve(cwd || process.cwd());
   let directory = start;
   while (true) {
-    if (['.git', '.emeth', '.proofline', `${DEFAULT_ARCHITECTURE_ROOT}/${ARCHITECTURE_MANIFEST}`]
+    if (['.git', '.emeth', `${DEFAULT_ARCHITECTURE_ROOT}/${ARCHITECTURE_MANIFEST}`]
       .some(marker => fs.existsSync(path.join(directory, marker)))) return directory;
     const parent = path.dirname(directory);
     if (parent === directory) return start;

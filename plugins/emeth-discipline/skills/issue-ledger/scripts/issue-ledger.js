@@ -5,7 +5,6 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { withFileLock } = require('../../../lib/file-lock');
-const { migrateProject, rewritePaths } = require('../../../lib/storage-migration');
 const path = require('node:path');
 const model = require('../lib/issue-model.js');
 const { registerProject, rootKey } = require('../../../dashboard/registry.js');
@@ -45,12 +44,7 @@ function parseArgs(argv) {
 }
 
 function resolveIssuesRoot(value) {
-  const root = path.resolve(value || path.join(process.cwd(), '.emeth', 'issues'));
-  const store = path.dirname(root);
-  if (path.basename(root) === 'issues' && ['.proofline', '.emeth'].includes(path.basename(store))) {
-    return path.join(migrateProject(path.dirname(store)), 'issues');
-  }
-  return root;
+  return path.resolve(value || path.join(process.cwd(), '.emeth', 'issues'));
 }
 
 function assertIssuesRoot(root) {
@@ -560,7 +554,7 @@ function linkWorkUnderLock(root, id, options) {
     work: {
       kind: requireOption(options, 'kind', '--kind'),
       id: requireOption(options, 'work_id', '--work-id'),
-      location: rewritePaths(requireOption(options, 'path', '--path'))
+      location: requireOption(options, 'path', '--path')
     }
   };
   for (const field of ['status', 'blocker', 'unblock_condition', 'transition_summary', 'updated_at']) {

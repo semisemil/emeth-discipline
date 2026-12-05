@@ -1,7 +1,6 @@
 'use strict';
 
 const fs = require('node:fs');
-const { migrateProject } = require('../../lib/storage-migration');
 const path = require('node:path');
 const roots = require('../../lib/document-roots.js');
 const { readDesignDocuments } = require('../../lib/design-documents.js');
@@ -107,7 +106,6 @@ function projectAvailability(project) {
     if (rootKey(rootReal) !== rootKey(path.normalize(path.resolve(project.root)))) {
       return { availability: 'unavailable' };
     }
-    migrateProject(rootReal);
     const rootStat = fs.statSync(rootReal);
     const emethPath = path.join(rootReal, '.emeth');
     fs.accessSync(rootReal, fs.constants.R_OK);

@@ -5,7 +5,6 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
-const { migrateProject, rewritePaths } = require('../lib/storage-migration');
 const path = require('node:path');
 const { TextDecoder } = require('node:util');
 
@@ -140,7 +139,6 @@ function canonicalProjectRoot(projectRoot) {
     if (!fs.statSync(canonical).isDirectory()) {
       throw new Error('디렉터리가 아닙니다.');
     }
-    migrateProject(canonical);
     return canonical;
   } catch (error) {
     throw writerError('project-root-invalid', `존재하는 프로젝트 디렉터리가 아닙니다: ${absolute}`, error);
@@ -162,7 +160,6 @@ function decodeContent(buffer) {
 }
 
 function resolveTarget(root, kind, relativePath) {
-  relativePath = rewritePaths(relativePath);
   if (relativePath.includes('\0') || relativePath.includes('\\')) {
     throw writerError('document-path-invalid', '문서 경로는 프로젝트 상대 POSIX 경로여야 합니다.');
   }
@@ -534,7 +531,6 @@ function publishDocumentSet(root, target, source, existing, documentSet) {
 }
 
 function prepareDocumentWrite(options, sourceBuffer, expectedSource, documentChanges = [], designCatalog) {
-  options = { ...options, relative_path: rewritePaths(options.relative_path) };
   const projectRoot = canonicalProjectRoot(options.project_root);
   const content = decodeContent(sourceBuffer);
   const { expectedId, target, storageRoot, custom } = resolveTarget(projectRoot, options.kind, options.relative_path);
