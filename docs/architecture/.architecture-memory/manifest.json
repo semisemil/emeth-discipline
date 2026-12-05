@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "managed": true,
+  "language": "ko",
+  "git_checkpoint": {
+    "revision": "748fb66c8ff0f3e515bec48f56096dd17b2efb8f",
+    "branch_at_check": "main",
+    "checked_at": "2026-12-05T16:58:43.411Z"
+  },
+  "documents": [
+    {
+      "id": "context",
+      "kind": "context",
+      "path": "04-context.md",
+      "order": 0,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "architecture-index",
+      "path": "README.md",
+      "kind": "index",
+      "order": 10,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "system-context",
+      "path": "01-system-context.md",
+      "kind": "system-context",
+      "order": 20,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "containers",
+      "path": "02-containers.md",
+      "kind": "containers",
+      "order": 30,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "decision-index",
+      "path": "decisions/README.md",
+      "kind": "decision-index",
+      "order": 40,
+      "verified_at": null,
+      "source_revision": null
+    }
+  ]
+}
