@@ -6,4 +6,5 @@ Each candidate independently investigates the material open choices, follows pro
 Existing facts inform the design; unresolved assumptions and approaches remain open for exploration.
 
 Each candidate artifact includes discoveries that change the available choices, their supporting evidence, and the conditions under which proposed possibilities apply.
+When existing evidence cannot distinguish competing choices and only use or execution reveals the decisive difference, compare minimal prototypes under the same conditions and use the observations to choose.
 During synthesis, use findings from all candidates to select or develop the design.
