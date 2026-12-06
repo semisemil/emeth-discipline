@@ -74,7 +74,7 @@ Codex 서브에이전트는 호스트의 완료 기능으로 결과를 반환한
 ## 요청 원문과 번호 안내
 
 `lib/document-number.js`는 issue-ledger와 development-design의 직접 호출에 다음 문서 번호를 안내한다.
-`lib/request-source.js`는 Codex에서 `get-it-done`, `get-it-done-legacy`, `development-design`, `start-implementation` 호출 원문을 번호 안내와 독립적으로 보존한다.
+`lib/request-source.js`는 Codex에서 `get-it-done`, `development-design`, `start-implementation` 호출 원문을 번호 안내와 독립적으로 보존한다.
 실제 Design 생성 시에는 document-writer가 번호를 계산한다.
 
 ## 출처와 검증
