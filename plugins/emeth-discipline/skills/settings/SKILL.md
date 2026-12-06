@@ -1,7 +1,6 @@
 ---
 name: settings
 when_to_use: "Explicit request only: view or change Emeth settings, or manage the dashboard."
-disable-model-invocation: true
 description: View or change Emeth settings such as the dashboard inbox and automatic work recording, or register a project and manage the dashboard server.
 argument-hint: "[status] | inbox on|off | records on|off | language ko|off | dashboard add|open|status|stop"
 ---
@@ -56,5 +55,5 @@ For `open`, `status`, and `stop`, run `node <plugin-root>/dashboard/control.js <
 For a registration, server-start or settings failure reporting `EPERM` or `EACCES`, follow [references/sandbox-setup.md](references/sandbox-setup.md).
 
 Never remove or discover projects.
-Apart from the automatic legacy storage migration, never create or modify project `.emeth` state.
+Never create or modify project `.emeth` state.
 Setting commands change only the global settings file; `dashboard add` may change the global project registry.

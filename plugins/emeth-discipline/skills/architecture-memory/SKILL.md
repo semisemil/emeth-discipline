@@ -1,6 +1,6 @@
 ---
 name: architecture-memory
-description: "Read and maintain connected project architecture documents."
+description: "Retrieve project meanings and decisions, and record durable context established in conversation in connected architecture documents."
 when_to_use: "Durable architecture context or incomplete lookups."
 ---
 
@@ -12,7 +12,7 @@ Codex's built-in memory has separate instructions and storage.
 
 Creating a Design creates the initial project architecture documents unless recording is disabled.
 Revising an existing Design preserves the connection without initializing unconnected architecture documents.
-Optional `architecture-memory-init` surveys an existing codebase; it is not a prerequisite for recording.
+Explicit initialization through [architecture-memory-manage](../architecture-memory-manage/SKILL.md) surveys an existing codebase; it is not a prerequisite for recording.
 With no connection, do not scan or initialize merely because architecture is mentioned.
 Read-only requests suppress writes.
 Requests to disable recording in project architecture documents suppress writes to those documents.
@@ -46,7 +46,7 @@ Verify implementation separately when the task depends on what is in use.
 Include earlier values when the requested history or a material uncertainty calls for them.
 
 For interpreting history results, no matches, paging, output limits, or tool failure, use [references/retrieval.md](references/retrieval.md).
-For maintenance requests, use [architecture-memory-maintain](../architecture-memory-maintain/SKILL.md); when partial retrieval carries excessive unrelated content, suggest it to the user.
+For explicit document management, use [architecture-memory-manage](../architecture-memory-manage/SKILL.md); when partial retrieval carries excessive unrelated content, suggest it to the user.
 
 New implementation requirements enter the Design through its owning revision workflow when that Design work is requested, required by an invoked workflow, or project automatic work records are enabled.
 
@@ -73,4 +73,4 @@ Operators report recurring outages at remote sites while work continues.
 For revisions, withdrawals, routing metadata, or new structural documents and ADRs, follow [references/recording.md](references/recording.md).
 Patch at a settled decision or meaningful work boundary; unchanged information needs no write.
 
-Recording during conversation leaves the Git checkpoint unchanged. `architecture-memory-update` reconciles committed changes. Report changed topics compactly, and report a recording failure separately from successful design or implementation work.
+Recording during conversation leaves the Git checkpoint unchanged. The update procedure in architecture-memory-manage reconciles committed changes. Report changed topics compactly, and report a recording failure separately from successful design or implementation work.

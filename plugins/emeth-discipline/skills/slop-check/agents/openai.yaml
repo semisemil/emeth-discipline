@@ -1,4 +1,0 @@
-interface:
-  display_name: "Emeth: Slop Check"
-  short_description: "Review code, documents, and UI/UX for slop"
-  default_prompt: "Use $slop-check to review the current work with the relevant criteria and report evidence-backed findings."

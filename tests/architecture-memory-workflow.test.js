@@ -140,8 +140,8 @@ test('the session notice reports commits made after the Memory Git checkpoint', 
   const dataRoot = path.join(f.root, '.test-hook-data');
   const event = { cwd: f.root, session_id: 's1', hook_event_name: 'SessionStart', source: 'startup' };
   initialize(f);
-  assert.doesNotMatch(notice(event, { dataRoot }), /architecture-memory-update/);
+  assert.doesNotMatch(notice(event, { dataRoot }), /architecture-memory-manage/);
   f.write('src/server.js', 'const store = "database";\n');
   f.git('add', 'src/server.js'); f.git('commit', '-qm', 'database');
-  assert.match(notice(event, { dataRoot }), /architecture-memory-update/);
+  assert.match(notice(event, { dataRoot }), /architecture-memory-manage/);
 });

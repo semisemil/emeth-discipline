@@ -58,11 +58,11 @@ test('one external root owns Design creation, reads, revisions, status, numberin
   const contract = f.cli('dashboard/records/development-contracts.js', ['--project-root', f.project, '--id', 'DESIGN-0001']);
   assert.equal(contract.status, 0, contract.stderr);
   assert.equal(JSON.parse(contract.stdout).documents[0].body, '# Contract\n\nReturn the receipt ID.');
-  assert.equal(nextDocumentId(f.project, DOCUMENT_SKILLS['/emeth-discipline:development-design']), 'DESIGN-0002');
+  assert.equal(nextDocumentId(f.project, DOCUMENT_SKILLS['/emeth-discipline:design']), 'DESIGN-0002');
   const subdirectory = path.join(f.project, 'src');
   fs.mkdirSync(subdirectory);
   const hook = f.cli('hooks/run.js', [], JSON.stringify({ cwd: subdirectory, hook_event_name: 'UserPromptSubmit',
-    session_id: 'design-number', turn_id: 'first', prompt: '/emeth-discipline:development-design' }));
+    session_id: 'design-number', turn_id: 'first', prompt: '/emeth-discipline:design' }));
   assert.equal(hook.status, 0, hook.stderr);
   assert.match(JSON.parse(hook.stdout).hookSpecificOutput.additionalContext, /Next design number: DESIGN-0002/);
   const registryPath = path.join(f.temporary, 'projects.json');

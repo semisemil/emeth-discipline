@@ -1,0 +1,6 @@
+interface:
+  display_name: "Emeth: Architecture Memory Manage"
+  short_description: "Initialize, update or organize architecture documents"
+  default_prompt: "Use $architecture-memory-manage to update the architecture documents from the commits since their checkpoint."
+policy:
+  allow_implicit_invocation: true

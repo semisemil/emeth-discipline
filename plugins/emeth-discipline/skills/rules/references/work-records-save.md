@@ -23,7 +23,7 @@ Keep the Issue open/doing with `next_action` while any of its required work or v
 Resolve without `next_action` only when all criteria have current proof and no required work remains.
 Adding evidence alone preserves claim states.
 For Issue-only updates, use `designs:[]` and the supplied Issue state.
-For composite milestones, decisions, blocked/cancelled/superseded states, explicit claim-state operations or repair, use [../../issue-ledger/references/v2-schema.md](../../issue-ledger/references/v2-schema.md).
+For composite milestones, decisions, blocked/cancelled/superseded states, explicit claim-state operations or repair, use [Issue Ledger v2 schema](../../issue-ledger/references/v2-schema.md).
 
 ## Designs
 
@@ -50,7 +50,7 @@ Write its packet to a UTF-8 JSON file and run `node "<plugin-root>/writers/docum
 ## Other operations
 
 - New Issue or reopening: [work-records-create.md](work-records-create.md).
-- Legacy or terminal work links: [../../issue-ledger/references/work-link.md](../../issue-ledger/references/work-link.md).
-- New Design or exploration: [Development Design](../../development-design/SKILL.md).
-- Add/remove members or repair ambiguous sections: [../../development-design/references/document-editing.md](../../development-design/references/document-editing.md).
-- Registration access failure after saving: [../../settings/references/sandbox-setup.md](../../settings/references/sandbox-setup.md).
+- Legacy or terminal work links: [linked work](../../issue-ledger/references/work-link.md).
+- New Design or exploration: [Design documents](../../design/SKILL.md).
+- Add/remove members or repair ambiguous sections: [Design revision guide](../../design/references/document-editing.md).
+- Registration access failure after saving: [write-access recovery](../../settings/references/sandbox-setup.md).

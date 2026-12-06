@@ -1,0 +1,54 @@
+# Ensemble
+
+## Phase A: Frame
+
+Set one common task from the user's requirements and the current source evidence.
+State the artifact and open boundary each candidate owns, with distinct output paths.
+Fix the comparison criteria from the task and source evidence before dispatch.
+Start with two independent candidates.
+Add candidates when the task covers multiple design directions.
+Select their settings through [subagent selection guidance](../implementation/references/subagents.md#subagents).
+
+## Phase B: Fan out
+
+Dispatch all candidates from the common factual baseline, before developing a preferred solution.
+Give each assignment its prescribed role prompt, source paths, owned output paths and the host's completion contract.
+Use the [host tool mapping](../implementation/references/subagents.md#harness).
+The candidates develop their solutions independently.
+
+## Compare and synthesize
+
+Compare the completed candidates against the fixed criteria, then select a base and incorporate useful differences into one coherent artifact.
+For design artifacts, reconstruct the selected architecture using [Design document form](../../skills/design/references/document-form.md) before review.
+For an already supplied interface, synthesize its remaining implementation decisions; established behavior stays at its source.
+Record the selected base, accepted differences, material rejected proposals and unresolved limits once in a supporting record alongside the artifact.
+
+Apply the [independent review](#independent-review) at its owning boundary.
+
+## Independent review
+
+For implementation, the calling workflow assigns the review's timing and target as defined in [implementation workflow](../implementation/workflow.md#implementation-workflow).
+For a design-only request or requested design checkpoint, review the selected design before handing it back or implementing it, including when candidates were not used.
+For design artifacts, apply [Design document form](../../skills/design/references/document-form.md) to review content selection, hierarchy, readability and consistency across the complete document set.
+A checkpoint's completed review remains valid while its contract and evidence remain unchanged.
+
+Use one independent judge with the settings in [subagent selection guidance](../implementation/references/subagents.md#subagents).
+Give it the original requirements, source baseline, review target and verification evidence by path.
+Include candidate artifacts and comparison criteria when candidates were used.
+Use a fresh context without the owner's preference or prior analysis.
+Give the reviewer [review](../../skills/review/SKILL.md) as its review procedure.
+It traces the target against required outcomes and affected existing public behavior, independently of implementation reasoning and test expectations.
+When alternatives are supplied, it also compares them.
+The target is readonly; the reviewer may write its own report artifact.
+Its return contract is the review recommendation, material counterexamples and unresolved evidence limits, with a recommended base and decisive differences when alternatives are supplied.
+
+Have the artifact owner correct material findings and the same judge review the affected changes.
+If the contract conflicts or no in-scope correction or new evidence can resolve a finding, stop the review loop and ask the user for the blocking decision; the target remains unapproved.
+The calling workflow owns integration, verification and delivery.
+
+## Verify
+
+Verify the synthesized artifact against the original requirements and affected existing contracts.
+Reuse unchanged evidence and completed checks.
+Resolve material failures before treating the artifact as accepted.
+Return the final artifact path, synthesis decision and verification result.

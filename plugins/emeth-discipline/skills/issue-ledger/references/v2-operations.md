@@ -17,7 +17,7 @@ node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js link-work ID --he
 
 Supported update operation types are `batch`, `set_state`, `set_claim_state`, `link_work`, `add_evidence`, `link_evidence`, `add_event`, `set_milestone`, and `add_relation`.
 Creation defaults to full v2 input.
-Use explicit `--input-format brief` for a simple/open Issue with generated metadata, reported claims and ordered C-IDs; the meaningful input shape is in [../../rules/references/work-records-create.md](../../rules/references/work-records-create.md) or `--help`.
+Use explicit `--input-format brief` for a simple/open Issue with generated metadata, reported claims and ordered C-IDs; the meaningful input shape is in [work creation guide](../../rules/references/work-records-create.md) or `--help`.
 Brief input preserves supplied text and uses the same schema, relation validation and locked publication; unknown fields, mixed representations and unsupported formats fail.
 Brief creation returns the saved path followed by the same AI brief as `show`, including generated IDs.
 Optional `--if-empty` checks the existing store inside the create lock and fails `issue-store-changed` if populated; refresh discovery after that failure instead of retrying unguarded.

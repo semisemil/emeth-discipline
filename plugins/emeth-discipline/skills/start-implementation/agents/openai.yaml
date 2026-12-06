@@ -1,7 +1,0 @@
-interface:
-  display_name: "Emeth: Start Implementation"
-  short_description: "Implement a Design with pstack playbooks"
-  default_prompt: "Use $start-implementation to implement a ready Design with scoped delegation, independent review, and verification."
-
-policy:
-  allow_implicit_invocation: false

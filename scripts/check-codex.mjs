@@ -188,9 +188,9 @@ try {
   assert.ok((await rpc('hooks/list', { cwds: [projectRoot] })).data[0].hooks.every(hook => hook.trustStatus === 'trusted'));
   const thread = await rpc('thread/start', { cwd: projectRoot, ephemeral: true, approvalPolicy: 'never',
     sandbox: 'workspace-write', modelProvider: 'emeth_fixture', model: 'gpt-6.1-sol' });
-  const skill = skills.find(candidate => candidate.name === 'emeth-discipline:development-design');
+  const skill = skills.find(candidate => candidate.name === 'emeth-discipline:design');
   const turn = await rpc('turn/start', { threadId: thread.thread.id, input: [
-    { type: 'text', text: '/emeth-discipline:development-design Validate the loaded instructions; do not write files.' },
+    { type: 'text', text: '/emeth-discipline:design Validate the loaded instructions; do not write files.' },
     { type: 'skill', name: skill.name, path: skill.path },
   ] });
   await until(() => notifications.some(message => message.method === 'turn/completed' && message.params.turn.id === turn.turn.id), 'fixture turn');
@@ -208,7 +208,7 @@ try {
   const sharedRules = composeEmethPrompt({ pluginRoot: installedRoot, host: 'codex', model: 'gpt-6.1-sol', records: false });
   assert.ok(sent.includes(JSON.stringify(sharedRules).slice(1, -1)), 'the complete shared baseline reaches Codex');
   assert.ok(sent.includes('Next design number: DESIGN-0001'));
-  assert.ok(sent.includes('# Development Design'));
+  assert.ok(sent.includes('# Design'));
   const runs = notifications.filter(message => message.method === 'hook/completed').map(message => message.params.run);
   assert.ok(runs.length >= 2, 'Codex executes SessionStart and UserPromptSubmit');
   console.log('Native Codex turn: shared rules, document numbering, and selected skill reach the provider boundary');

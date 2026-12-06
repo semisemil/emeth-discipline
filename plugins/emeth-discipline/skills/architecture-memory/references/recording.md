@@ -2,9 +2,9 @@
 
 Apply the host's document rules already in context. Look up a host rule when it is needed to write the record:
 
-- Codex with GPT-6.2 models: [../../rules/codex-gpt-6.2.md: Documents and reports](../../rules/codex-gpt-6.2.md#documents-and-reports).
-- Codex with earlier models: [../../rules/codex.md: Documents and reports](../../rules/codex.md#documents-and-reports).
-- Claude Code: [../../rules/SKILL.md: Document writing and revision](../../rules/SKILL.md#document-writing-and-revision).
+- Codex with GPT-6.2 models: [Documents and reports](../../rules/codex-gpt-6.2.md#documents-and-reports).
+- Codex with earlier models: [Documents and reports](../../rules/codex.md#documents-and-reports).
+- Claude Code: [Documents](../../rules/claude-code.md#documents).
 
 Use the manifest language and omit empty conditional sections or rows.
 Template placeholders describe content, not sentence form.
@@ -92,4 +92,4 @@ For a decision's `current` input, use the section revision fields without `docum
 
 Load [base-templates.md](base-templates.md) for a structural survey, [component-templates.md](component-templates.md) when L3 is needed, or [decision-templates.md](decision-templates.md) for ADR content. For section retirement or exact lifecycle/metadata edits, use [patching.md](patching.md).
 
-Reorganization is handled by [Architecture Memory Maintenance](../../architecture-memory-maintain/SKILL.md).
+Reorganization is handled by [Architecture Memory Maintenance](../../architecture-memory-manage/references/maintenance/workflow.md).

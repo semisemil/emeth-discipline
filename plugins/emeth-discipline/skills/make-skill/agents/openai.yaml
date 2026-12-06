@@ -1,2 +1,7 @@
+interface:
+  display_name: "Emeth: Make Skill"
+  short_description: "Create or revise a reusable agent skill"
+  default_prompt: "Use $make-skill to turn our release checklist into a reusable skill."
+
 policy:
   allow_implicit_invocation: false

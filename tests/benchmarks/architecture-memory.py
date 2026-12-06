@@ -28,9 +28,9 @@ prompt_files = [
     "skills/architecture-memory/SKILL.md",
     "skills/architecture-memory/references/recording.md",
     "skills/architecture-memory/references/retrieval.md",
-    "skills/architecture-memory-init/SKILL.md",
-    "skills/architecture-memory-init/references/initialization.md",
-    "skills/architecture-memory-update/SKILL.md",
+    "skills/architecture-memory-manage/references/initialization/workflow.md",
+    "skills/architecture-memory-manage/references/initialization/references/initialization.md",
+    "skills/architecture-memory-manage/references/update/workflow.md",
     "skills/architecture-memory/references/record-format.md",
     "skills/architecture-memory/references/workflow.md",
 ]

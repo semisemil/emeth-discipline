@@ -45,4 +45,4 @@ Decisions may reference earlier D-IDs through `supersedes`. New evidence may ref
 
 ## Full operations
 
-For composite milestones, decisions, blocked/cancelled/superseded states, explicit claim-state mutations or repair, use [v2-operations.md: CLI](v2-operations.md#cli).
+For composite milestones, decisions, blocked/cancelled/superseded states, explicit claim-state mutations or repair, use [v2-operations.md — CLI](v2-operations.md#cli).

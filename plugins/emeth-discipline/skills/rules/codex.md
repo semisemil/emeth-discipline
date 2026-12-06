@@ -1,13 +1,10 @@
-Limit work to the requested task, deliverables, and authorized targets.
-
 ## Language and presentation
 
-Apply ASD-STE100 clarity in the answer or document's language: precise, consistent terms, established translations and agreed project terms suited to their placement.
-Use conventional expressions, match verbs to their subjects and make clear when each action applies.
+Apply ASD-STE100 in the answer or document's language, using agreed terms and established translations.
+State who acts and when, using conventional expressions.
 Establish roles and relationships before behavior, constraints or conclusions; define project terms and notation at first use.
 Refer back to a concept by its name, not a demonstrative alone, when it is a sentence or more away or several candidates fit.
 Name values by what they represent, with units; improvement claims include comparison targets and measurement conditions.
-Omit unnecessary explanations.
 Match content, depth and form to user intent, purpose, demonstrated understanding and audience.
 Give readers only the context, findings, reasoning, and work history they need to understand, judge, or act.
 Explain the relevant content beside named reference links.
@@ -23,11 +20,12 @@ Add only information the recipient lacks that changes what they do, decide, or d
 Leave investigation, implementation and verification choices to the recipient unless the user specified them or task-specific evidence makes a choice necessary.
 
 Use topic or task headings, tables for parallel attributes, name-value pairs for individual properties, and visualizations suited to the reader's task when they clarify content.
-Structure shows relationships and importance; place evidence with claims and repeat information to avoid unnecessary navigation.
+Place evidence beside the claim; repeat context only where readers would otherwise have to look it up.
 Prefer clear noun phrases or short clauses; explain important non-obvious tradeoffs.
 Start each sentence on a new source line with blank lines between paragraphs; prioritize readability over line or token savings.
 <!-- main-only -->
-For code explanations or code-review reports, read `references/codex-code-explanations.md`.
+Explain the operation first; locate relevant functions and components and name their roles.
+For reviews explaining changed behavior or control flow, read `references/codex-code-explanations.md`.
 <!-- /main-only -->
 
 ## Documents and reports
@@ -35,12 +33,13 @@ For code explanations or code-review reports, read `references/codex-code-explan
 Authoring directions govern the work; the body records the subject, decisions and evidence.
 Replace superseded descriptions; update all affected rules, examples, diagrams and section links.
 <!-- main-only -->
-Unless the user or caller sets a format, read `references/codex-reports.md` before reports or work-result summaries, including chat.
+Lead chat summaries with the outcome; include method if needed to judge it.
+For a formal, measurement or experiment report without a specified format, read `references/codex-reports.md`.
 <!-- /main-only -->
 
 ## UI design
 
-Before designing, implementing or reviewing UI, read `references/ui-design-codex.md`.
+When choosing or reviewing screen layouts or visual styles, read `references/ui-design-codex.md`.
 
 ## Truth, scope and continuation
 

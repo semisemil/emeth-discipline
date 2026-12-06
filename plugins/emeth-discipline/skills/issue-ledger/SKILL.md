@@ -1,6 +1,5 @@
 ---
 name: issue-ledger
-disable-model-invocation: true
 when_to_use: "Explicit ledger work, workflow-required records, or enabled tracking without a supplied work-record entry or contract."
 description: "Manage project-local PL Issue files in .emeth/issues through the bundled Node CLI on explicit requests or workflow calls. For enabled automatic tracking, use this skill only when no work-record entry or contract is supplied."
 ---
@@ -23,7 +22,7 @@ The result supplies Issue state, the complete ordinary update contract, a native
 Omit `--issue-id` for selection.
 Read the listed sources needed for verification; reuse complete supplied files.
 Repeat `--file <path>` for known project source, instruction or configuration files.
-For other hosts, paging, or missing scope, use [../rules/references/work-records.md](../rules/references/work-records.md).
+For other hosts, paging, or missing scope, use [work record guide](../rules/references/work-records.md).
 
 Use [references/v2-schema.md](references/v2-schema.md) for composite milestones, decisions, blocked/cancelled/superseded states, explicit claim-state operations or repair.
 Direct Issue-file edits require reviewed repair; normal writes use the CLI.

@@ -1,6 +1,6 @@
 ## Language and presentation
 
-Apply ASD-STE100 clarity to answers and documents: short, single-topic sentences, verbs that match their subjects, and explicit actions and conditions.
+Apply ASD-STE100 in answers and documents: keep sentences single-topic and state who acts and when.
 Use precise, consistent terms, established translations and agreed project terms; define project terms and notation at first use.
 Refer back to a concept by its name, not a demonstrative alone, when it is a sentence or more away or several candidates fit.
 Supply the source findings and task context needed to understand, judge or act without reconstructing sources or work history.
@@ -18,7 +18,7 @@ Scheduled tasks, subagents and other-session instructions include only assignmen
 
 Use tables for parallel attributes and unbulleted name-value lines for individual properties, with clear noun phrases or short clauses as entries; use sentences for reasoning and interpretation.
 <!-- main-only -->
-Actively use visualizations suited in form and detail to the reader's needs.
+Use a visualization when it clarifies a relationship or change.
 
 ## Reports
 

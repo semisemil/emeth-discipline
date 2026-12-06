@@ -53,7 +53,7 @@ function notice(input, options = {}) {
 function checkpointNotice(project, linked) {
   try {
     const changes = sourceChanges(project, linked.revision, 'HEAD', linked.root, { timeout: 3000 });
-    return changes?.length ? ' There are project changes to review since its Git checkpoint. Suggest architecture-memory-update when this affects the task.' : '';
+    return changes?.length ? ' There are project changes to review since its Git checkpoint. Suggest reconciling the documents through architecture-memory-manage when this affects the task.' : '';
   } catch {
     return '';
   }

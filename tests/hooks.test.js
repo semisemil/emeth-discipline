@@ -56,7 +56,7 @@ function requestSource(response) {
 
 test('numbering and memory notices compose independently, including a failed number lookup', (t) => {
   const f = fixture(t); f.memory();
-  const response = output(f.run({ prompt: '/emeth-discipline:development-design' }));
+  const response = output(f.run({ prompt: '/emeth-discipline:design' }));
   assert.match(response.hookSpecificOutput.additionalContext, /\bDESIGN-0001\b/);
   assert.match(response.hookSpecificOutput.additionalContext, /connected at "docs\/architecture" via its managed manifest/);
   const issues = path.join(f.root, '.emeth/issues');
@@ -92,10 +92,10 @@ test('Design and Issue number notices use the parent project until a nested Git 
   fs.mkdirSync(path.join(nested, 'src'));
   const request = (cwd, skill) => output(f.run({ cwd, prompt: `/emeth-discipline:${skill}` })).hookSpecificOutput.additionalContext;
   for (const cwd of [f.root, working]) {
-    assert.match(request(cwd, 'development-design'), /Next design number: DESIGN-0008/);
+    assert.match(request(cwd, 'design'), /Next design number: DESIGN-0008/);
     assert.match(request(cwd, 'issue-ledger'), /Next issue number: PL-0012/);
   }
-  assert.match(request(path.join(nested, 'src'), 'development-design'), /Next design number: DESIGN-0001/);
+  assert.match(request(path.join(nested, 'src'), 'design'), /Next design number: DESIGN-0001/);
   assert.match(request(path.join(nested, 'src'), 'issue-ledger'), /Next issue number: PL-0001/);
 });
 
@@ -120,14 +120,14 @@ test('Codex workflow commands preserve the exact request without a Design number
   }
 });
 
-test('direct Codex design and implementation entries retain their request sources', (t) => {
+test('direct Codex design entries retain their request sources', (t) => {
   const f = fixture(t);
-  for (const skill of ['development-design', 'start-implementation']) {
+  for (const skill of ['design']) {
     for (const sigil of ['/', '$']) {
       const prompt = `${sigil}emeth-discipline:${skill}\r\n원문을 \\그대로 보존하세요.\n`;
       const input = { turn_id: `${skill}-${sigil === '/' ? 'slash' : 'mention'}`, prompt };
       const response = output(f.run(input));
-      if (skill === 'development-design') assert.match(response.hookSpecificOutput.additionalContext, /\bDESIGN-0001\b/);
+      if (skill === 'design') assert.match(response.hookSpecificOutput.additionalContext, /\bDESIGN-0001\b/);
       const source = requestSource(response);
       assert.deepEqual(fs.readFileSync(source), Buffer.from(prompt, 'utf8'));
       assert.equal(requestSource(output(f.run(input))), source);
@@ -143,8 +143,8 @@ test('ordinary text and similar skill names do not number or capture a request',
     '/emeth-discipline:get-it-done-later 조사해 주세요.',
     '/emeth-discipline:figure-it-out 조사해 주세요.',
     '/emeth-discipline:figure-it-out-lite 조사해 주세요.',
-    '$emeth-discipline:development-design-review 검토해 주세요.',
-    '/emeth-discipline:start-implementation-later 구현해 주세요.',
+    '$emeth-discipline:design-review 검토해 주세요.',
+    '/emeth-discipline:design-later 구현해 주세요.',
   ];
   for (const [index, prompt] of prompts.entries()) {
     assert.deepEqual(output(f.run({ turn_id: `ordinary-${index}`, prompt })), {});
@@ -223,6 +223,13 @@ test('project opt-in reaches fresh Codex workers and Claude sessions', t => {
   assert.match(claude.hookSpecificOutput.additionalContext, /automatic work records: enabled/);
 });
 
+test('plugin root remains available without record rules', () => {
+  const { composeEmethPrompt } = require('../plugins/emeth-discipline/lib/rules-prompt');
+  const prompt = composeEmethPrompt({ pluginRoot, records: false });
+  assert.ok(prompt.includes(`\`<plugin-root>\` = \`${pluginRoot}\``));
+  assert.doesNotMatch(prompt, /## Work records/);
+});
+
 test('record rules reach only projects with record roots or automatic records', t => {
   const f = fixture(t);
   fs.mkdirSync(path.join(f.root, '.git'));
@@ -295,7 +302,7 @@ test('Get It Done budget notices apply once to the coordinator and its independe
     }));
   }
 
-  capture('normal', '$emeth-discipline:start-implementation\n\nOriginal task.');
+  capture('normal', '$emeth-discipline:design\n\nOriginal task.');
   assert.deepEqual(usage('normal', 'root-turn', 'normal', 9000), {});
   assert.deepEqual(usage('normal-test', 'test-turn', 'normal', 2000, '/root/lite_test_author'), {});
 
@@ -322,7 +329,7 @@ test('Claude Code Get It Done keeps the request and applies budget notices to th
   const prompt = '/emeth-discipline:get-it-done 알림 설정을 개선해 줘\n';
   const source = requestSource(output(f.run({ session_id: 'lite', prompt_id: 'lite-prompt', prompt }, { env })));
   assert.deepEqual(fs.readFileSync(source), Buffer.from(prompt, 'utf8'));
-  requestSource(output(f.run({ session_id: 'normal', prompt_id: 'normal-prompt', prompt: '/emeth-discipline:start-implementation 작업\n' }, { env })));
+  requestSource(output(f.run({ session_id: 'normal', prompt_id: 'normal-prompt', prompt: '/emeth-discipline:design 작업\n' }, { env })));
 
   const project = path.join('claude-config', 'projects', 'C--project');
   function transcript(file, turns) {
@@ -375,7 +382,7 @@ test('only verified Get It Done forks receive child-only rules at SubagentStart'
   const parentRules = context({ hook_event_name: 'SessionStart', source: 'startup' });
   const fullChildRules = context({ hook_event_name: 'SubagentStart', agent_id: 'untracked' });
   context({ turn_id: 'lite-turn', prompt: '$emeth-discipline:get-it-done\n\nOriginal task.' });
-  context({ turn_id: 'normal-turn', prompt: '$emeth-discipline:start-implementation\n\nAnother task.' });
+  context({ turn_id: 'normal-turn', prompt: '$emeth-discipline:design\n\nAnother task.' });
 
   function rulesFor({ parent = 'session-a', turn = 'lite-turn', inherited = parentRules, childContext = true } = {}) {
     const agentId = 'worker';
