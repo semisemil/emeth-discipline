@@ -104,7 +104,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ## 🧩 포함된 스킬
 
 필요한 기능을 직접 호출하거나 자연어로 요청할 수 있습니다.
-`get-it-done`, `sharpen`, `make-skill`, `settings`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
+`get-it-done`, `sharpen`, `make-skill`, `correct`, `reflect`, `settings`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
@@ -117,6 +117,8 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 | `/emeth-discipline:architecture-memory-manage` | 아키텍처 문서 초기화, 갱신과 정리 | 기존 프로젝트 문서화, 커밋 반영, 검색하기 쉬운 문서 구성 |
 | `/emeth-discipline:test-harness-builder` | 필요한 테스트 환경과 실제 테스트 구축 | E2E, 속성 기반, 차등 테스트를 선택해 재현 가능한 검증 환경 구성 |
 | `/emeth-discipline:make-skill` | 스킬 제작과 수정 | 명세를 바탕으로 스킬을 만들고 대표 사례로 확인 |
+| `/emeth-discipline:correct` | 반복 실수 조사나 특정 사건의 재발 방지 | 원인별 근거와 방지 수단을 제안하고 승인 후 적용 및 검증 |
+| `/emeth-discipline:reflect` | 대화나 작업 경험을 바탕으로 스킬 개선 | 다음 실행에서 달라질 판단과 수정 위치를 제안하고 승인 후 반영 및 검증 |
 | `/emeth-discipline:issue-ledger` | 버그와 후속 작업 기록 | 상태와 다음 조치를 담은 이슈 |
 | `/emeth-discipline:settings` | 설정 변경과 대시보드 이용 | 기록, 언어 설정과 대시보드 관리 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Reflect"
+  short_description: "Identify lasting improvements to a skill"
+  default_prompt: "Use $reflect to review this conversation and propose lasting skill improvements."
+
+policy:
+  allow_implicit_invocation: false

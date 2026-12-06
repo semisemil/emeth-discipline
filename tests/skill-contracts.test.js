@@ -8,7 +8,7 @@ const test = require('node:test');
 const { parse } = require('yaml');
 
 const root = path.resolve(__dirname, '../plugins/emeth-discipline');
-const publicSkills = ['architecture-memory', 'architecture-memory-manage', 'clarify-request', 'design', 'explore', 'get-it-done', 'issue-ledger', 'make-skill', 'review', 'settings', 'sharpen', 'test-harness-builder'];
+const publicSkills = ['architecture-memory', 'architecture-memory-manage', 'clarify-request', 'correct', 'design', 'explore', 'get-it-done', 'issue-ledger', 'make-skill', 'reflect', 'review', 'settings', 'sharpen', 'test-harness-builder'];
 
 test('installed skill inventory has integrated entries and preserves explicit invocation boundaries', () => {
   const names = fs.readdirSync(path.join(root, 'skills')).filter(name => fs.existsSync(path.join(root, 'skills', name, 'SKILL.md')));
@@ -19,7 +19,7 @@ test('installed skill inventory has integrated entries and preserves explicit in
     const frontmatter = parse(body.split('---', 2)[1]);
     const metadata = parse(fs.readFileSync(path.join(directory, 'agents/openai.yaml'), 'utf8'));
     assert.equal(frontmatter.name, path.basename(name));
-    const explicit = ['get-it-done', 'sharpen', 'make-skill', 'settings', 'rules', '../codex-skills/adaptive-reasoning'].includes(name);
+    const explicit = ['correct', 'reflect', 'get-it-done', 'sharpen', 'make-skill', 'settings', 'rules', '../codex-skills/adaptive-reasoning'].includes(name);
     if (explicit) {
       assert.equal(frontmatter['disable-model-invocation'], true, name);
       assert.equal(metadata.policy?.allow_implicit_invocation, false, name);

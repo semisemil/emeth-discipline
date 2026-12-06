@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Correct"
+  short_description: "Prevent a project mistake from recurring"
+  default_prompt: "Use $correct to investigate this incident and propose how to prevent it."
+
+policy:
+  allow_implicit_invocation: false
