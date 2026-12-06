@@ -104,7 +104,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ## 🧩 포함된 스킬
 
 필요한 기능을 직접 호출하거나 자연어로 요청할 수 있습니다.
-`get-it-done`, `sharpen`, `make-skill`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
+`get-it-done`, `sharpen`, `make-skill`, `settings`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ PL-0012의 진행 상황과 확인 근거를 갱신해줘.
 
 여러 프로젝트의 작업 현황과 프로젝트 문서를 한곳에서 확인합니다.
 
-에이전트에게 “대시보드 열어 줘”라고 요청하거나 다음 명령을 실행하세요.
+다음 명령으로 대시보드를 열 수 있습니다.
 
 ```text
 /emeth-discipline:settings dashboard open

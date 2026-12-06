@@ -1,6 +1,7 @@
 ---
 name: settings
 when_to_use: "Explicit request only: view or change Emeth settings, or manage the dashboard."
+disable-model-invocation: true
 description: View or change Emeth settings such as the dashboard inbox and automatic work recording, or register a project and manage the dashboard server.
 argument-hint: "[status] | inbox on|off | records on|off | language ko|off | dashboard add|open|status|stop"
 ---
@@ -43,12 +44,14 @@ The dashboard listens on `http://127.0.0.1:43127`.
   Otherwise run `node <plugin-root>/dashboard/register-project.js register --project-root <absolute-current-working-directory>`.
   Accept `registered` or `no-op` as complete and report the JSON result.
   Do not search parent, child, sibling, or other filesystem paths.
-- `dashboard open`: Start the server if needed, then open its verified URL with the current plugin version in `expected_version`.
-  Report a port conflict if `43127` is occupied.
-- `dashboard status`: Report the verified running URL and identity, or the stopped reason.
-- `dashboard stop`: Stop only the process whose PID and health `instance_id` match the current server state.
 
-For `open`, `status`, and `stop`, run `node <plugin-root>/dashboard/control.js <action>` and report its JSON result.
+| Command | Run |
+|---|---|
+| `dashboard open` | `node <plugin-root>/dashboard/control.js open` |
+| `dashboard status` | `node <plugin-root>/dashboard/control.js status` |
+| `dashboard stop` | `node <plugin-root>/dashboard/control.js stop` |
+
+Report the returned JSON result, including the verified URL and identity, any `version_mismatch`, port conflict, stop reason or failure.
 
 ## Limits and failures
 
