@@ -101,7 +101,7 @@ test('Design and Issue number notices use the parent project until a nested Git 
 
 test('Codex workflow commands preserve the exact request without a Design number', (t) => {
   const f = fixture(t);
-  for (const [index, invocation] of ['/emeth-discipline:get-it-done', '$emeth-discipline:get-it-done', '/emeth-discipline:get-it-done-legacy', '$emeth-discipline:get-it-done-legacy'].entries()) {
+  for (const [index, invocation] of ['/emeth-discipline:get-it-done', '$emeth-discipline:get-it-done'].entries()) {
     const prompt = `${invocation}\r\n상태는 \`new\`, \`done\`, \`failed\`입니다.\r\n[계약](docs/contract.md)와 "원문"\\literal, 🧪을 유지하세요.  \n`;
     const input = { session_id: `session-${index}`, turn_id: 'turn-a', prompt };
     const response = output(f.run(input));
@@ -295,7 +295,7 @@ test('Get It Done budget notices apply once to the coordinator and its independe
     }));
   }
 
-  capture('normal', '$emeth-discipline:get-it-done-legacy\n\nOriginal task.');
+  capture('normal', '$emeth-discipline:start-implementation\n\nOriginal task.');
   assert.deepEqual(usage('normal', 'root-turn', 'normal', 9000), {});
   assert.deepEqual(usage('normal-test', 'test-turn', 'normal', 2000, '/root/lite_test_author'), {});
 
@@ -322,7 +322,7 @@ test('Claude Code Get It Done keeps the request and applies budget notices to th
   const prompt = '/emeth-discipline:get-it-done 알림 설정을 개선해 줘\n';
   const source = requestSource(output(f.run({ session_id: 'lite', prompt_id: 'lite-prompt', prompt }, { env })));
   assert.deepEqual(fs.readFileSync(source), Buffer.from(prompt, 'utf8'));
-  requestSource(output(f.run({ session_id: 'normal', prompt_id: 'normal-prompt', prompt: '/emeth-discipline:get-it-done-legacy 작업\n' }, { env })));
+  requestSource(output(f.run({ session_id: 'normal', prompt_id: 'normal-prompt', prompt: '/emeth-discipline:start-implementation 작업\n' }, { env })));
 
   const project = path.join('claude-config', 'projects', 'C--project');
   function transcript(file, turns) {
@@ -375,7 +375,7 @@ test('only verified Get It Done forks receive child-only rules at SubagentStart'
   const parentRules = context({ hook_event_name: 'SessionStart', source: 'startup' });
   const fullChildRules = context({ hook_event_name: 'SubagentStart', agent_id: 'untracked' });
   context({ turn_id: 'lite-turn', prompt: '$emeth-discipline:get-it-done\n\nOriginal task.' });
-  context({ turn_id: 'normal-turn', prompt: '$emeth-discipline:get-it-done-legacy\n\nAnother task.' });
+  context({ turn_id: 'normal-turn', prompt: '$emeth-discipline:start-implementation\n\nAnother task.' });
 
   function rulesFor({ parent = 'session-a', turn = 'lite-turn', inherited = parentRules, childContext = true } = {}) {
     const agentId = 'worker';
