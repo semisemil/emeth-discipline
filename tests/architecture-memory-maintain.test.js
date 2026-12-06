@@ -166,3 +166,89 @@ test('reorganization preserves accepted ADR bodies and introductions', t => {
   for (const input of attempts) assert.throws(() => f.run('reorganize', { revision: f.load().revision, ...input }), /Preserve accepted ADR bodies/);
   assert.deepEqual(f.snapshot(), saved);
 });
+
+test('reorganize moves sections across documents with the same ID, leaves no tombstone and respects ADR immutability', t => {
+  const f = fixture(t);
+  const extra = f.run('document', { kind: 'context', title: '세부 운영', slug: 'ops' }).documents[0];
+  const movedId = f.add('오프라인 저장 계약', '망 점검 중에도 로컬에 기록한다.', { terms: ['오프라인'] });
+  const caller = f.add('현장 접수', '오프라인 저장 계약을 따른다.', { links: [movedId] });
+  const oldReceipt = f.read(movedId).receipt;
+
+  const outcome = f.cli('author.js', 'reorganize', {
+    revision: f.load().revision,
+    sections: [{ document: extra.id, id: movedId, expected: oldReceipt }],
+  });
+  assert.equal(outcome.status, 'updated');
+  const moved = f.read(movedId);
+  assert.equal(f.load().byId.get(movedId).path, 'docs/architecture/context/ops.md');
+  assert.match(moved.text, /망 점검 중에도 로컬에 기록한다/);
+  assert.notEqual(moved.receipt, oldReceipt);
+  assert.equal(fs.readFileSync(path.join(f.directory, '04-context.md'), 'utf8').includes('## 오프라인 저장 계약'), false);
+  assert.equal(f.load().records.some(record => record.document === 'context' && record.id === movedId), false);
+  const resolved = f.cli('memory.js', 'read', undefined, ['--id', caller]);
+  assert.equal(resolved.documents.flatMap(doc => doc.sections).some(section => section.id === movedId), true);
+  assert.throws(() => f.run('reorganize', {
+    revision: f.load().revision,
+    sections: [{ document: 'context', id: movedId, expected: oldReceipt }],
+  }), { code: 'memory-record-changed' });
+
+  const adr = f.run('decision', { title: '저장 결정', status: 'accepted', body: '로컬 저장을 유지한다.', current: { id: caller, expected: f.read(caller).receipt } });
+  const adrDoc = adr.documents.find(doc => doc.kind === 'decision');
+  const adrRecord = f.load().records.find(item => item.document === adrDoc.id);
+  const saved = f.snapshot();
+  for (const [id, from, to] of [[adrRecord.id, adrDoc.id, extra.id], [movedId, extra.id, adrDoc.id]]) {
+    const section = f.read(id);
+    assert.throws(() => R.patch(path.resolve(f.directory, '../..'), {}, {
+      moves: [{ id, from, to, expected: section.receipt, text: section.text }],
+    }), /Preserve accepted ADR bodies/);
+    assert.deepEqual(f.snapshot(), saved);
+  }
+  assert.throws(() => f.run('reorganize', {
+    revision: f.load().revision,
+    sections: [{ document: extra.id, id: adrRecord.id, expected: f.read(adrRecord.id).receipt }],
+  }), /Preserve accepted ADR bodies/);
+  assert.throws(() => f.run('reorganize', {
+    revision: f.load().revision,
+    sections: [{ document: adrDoc.id, id: movedId, expected: f.read(movedId).receipt }],
+  }), /Preserve accepted ADR bodies/);
+});
+
+test('moving an unannotated section preserves identical fenced preamble text and the next section', t => {
+  const f = fixture(t);
+  const file = path.join(f.directory, '04-context.md');
+  const first = '## First\n\n**confirmed/current**\n\n    example();';
+  const intro = '# Context\n\n~~~md\n' + first + '\n~~~\n\n';
+  const next = '## Next\n\n**confirmed/current**\n\nNext body.\n';
+  fs.writeFileSync(file, intro + first + '\n\n' + next);
+  const dest = f.run('document', { kind: 'context', title: 'Destination' }).documents[0];
+  const old = f.load().records.find(record => record.title === 'First');
+  const moved = f.run('reorganize', { revision: f.load().revision,
+    sections: [{ document: dest.id, id: old.id, expected: f.read(old.id).receipt }] });
+  assert.equal(fs.readFileSync(file, 'utf8'), intro + next);
+  assert.equal(f.load().byId.get(old.id).title, 'Next');
+  assert.match(f.read(moved.ids[0]).text, /\n    example\(\);$/);
+});
+
+test('memory check reports non-blocking warnings for broken links, anchors and missing current paths', t => {
+  const f = fixture(t);
+  const root = path.resolve(f.directory, '../..');
+  fs.mkdirSync(path.join(root, 'src/worker'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src/worker/index.js'), 'export {};\n');
+
+  f.add('유효한 섹션', '정상 링크 [문서](04-context.md#유효한-섹션)와 코드 ``[무시](no-file.md)``.\n\n```md\n[코드블록](missing.md#none)\n```',
+    { paths: ['src/worker', 'src/worker/index.js'] });
+  f.add('계획 섹션', '아직 없는 경로는 경고하지 않는다.', { lifecycle: 'planned', paths: ['src/future'] });
+  f.add('이력 섹션', '삭제된 과거 경로는 경고하지 않는다.', { lifecycle: 'historical', paths: ['src/deleted'] });
+  const clean = f.cli('memory.js', 'check');
+  assert.equal(clean.valid, true);
+  assert.deepEqual(clean.warnings, []);
+
+  const broken = f.add('결함 섹션', '깨진 파일 [없음](missing.md)과 깨진 앵커 [대상](#없는-헤딩) 참고.',
+    { paths: ['src/nonexistent'] });
+  const checked = f.cli('memory.js', 'check');
+  assert.equal(checked.valid, true);
+  assert.ok(checked.warnings.some(w => w.code === 'broken-link' && w.target === 'missing.md'));
+  assert.ok(checked.warnings.some(w => w.code === 'broken-anchor' && w.target === '#없는-헤딩'));
+  assert.ok(checked.warnings.some(w => w.code === 'missing-path' && w.id === broken && w.scope === 'src/nonexistent'));
+  assert.equal(checked.warnings.some(w => w.scope === 'src/future' || w.scope === 'src/deleted' || w.scope === 'src/worker'), false);
+});

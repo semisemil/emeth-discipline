@@ -35,6 +35,7 @@ When shortening prose removes search terms, retain necessary terms in routing an
 
 Evaluate each incoming required link against its caller's supported uses: preserve both when to act and conditions on the action.
 Target the smallest coherent prerequisite; link optional navigation in Markdown and preserve affected heading destinations.
+Follow [document form](../../../architecture-memory/references/document-form.md) when splitting, moving, or rewriting sections.
 Apply related changes together with `author.js reorganize` under [Batch reorganization](references/batch-reorganization.md), including its recovery and pending init/update draft rules.
 Current prerequisites point directly to their destinations; old IDs remain readable.
 

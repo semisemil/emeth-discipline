@@ -26,6 +26,22 @@ function body(value) {
   if (typeof value !== 'string' || !value.trim()) invalid('Supply nonempty Markdown body.');
   return value.trim();
 }
+function slug(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(value)) {
+    invalid('Use a single-segment slug with letters, digits, hyphens or underscores.');
+  }
+  return value;
+}
+function sectionBody(text) {
+  return text
+    .replace(/^#{1,2} [^\r\n]*(?:\r?\n|$)/, '')
+    .replace(/^(?:[ \t]*\r?\n)*/, '')
+    .replace(/^<!-- am: [\s\S]*? -->(?:\r?\n|$)/, '')
+    .replace(/^(?:[ \t]*\r?\n)*/, '')
+    .replace(/^\*\*(?:confirmed|inferred|proposed|unknown)\/(?:current|planned|historical)\*\*(?:\r?\n|$)/, '')
+    .replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, '');
+}
 function label(value) { return value.replace(/[\\[\]|]/g, '\\$&'); }
 function link(from, to, text) { return `[${label(text)}](${path.posix.relative(path.posix.dirname(from), to)})`; }
 function fresh(prefix) { return `${prefix}-${randomUUID()}`; }
@@ -42,6 +58,7 @@ function plan(state, sources, command, input) {
   const words = TITLES[language] || TITLES.en;
   const documents = [...state.manifest.documents];
   const patches = new Map();
+  const moves = [];
   const result = { documents: [], ids: [] };
   function owner(record) {
     return documents.find(doc => path.relative(state.projectRoot, path.join(state.architectureRoot, doc.path)).split(path.sep).join('/') === record.path);
@@ -66,7 +83,7 @@ function plan(state, sources, command, input) {
   function create(kind, heading, file, id) {
     id ||= fresh(kind);
     file ||= `${kind}/${id}.md`;
-    if (documents.some(doc => doc.id === id || doc.path.toLowerCase() === file.toLowerCase())) invalid(`Document already exists: ${file}`);
+    if (documents.some(doc => doc.id.toLowerCase() === id.toLowerCase() || doc.path.toLowerCase() === file.toLowerCase())) invalid(`Document already exists: ${file}`);
     if (fs.existsSync(S.safePath(state.architectureRoot, file))) S.fail('memory-target-exists', `Preserve unregistered file: ${file}`);
     const doc = { id, kind, path: file };
     documents.push(doc);
@@ -75,6 +92,14 @@ function plan(state, sources, command, input) {
     return doc;
   }
   function ensure(kind) {
+    const fixed = W.BASE.find(([, value]) => value === kind);
+    if (fixed) {
+      const canonical = documents.find(doc => doc.id === fixed[0]);
+      if (canonical) {
+        if (sources.get(canonical.path) === null) introduction(canonical, `# ${words[kind] || kind}`);
+        return canonical;
+      }
+    }
     const matches = documents.filter(doc => doc.kind === kind);
     if (matches.length > 1) invalid(`Multiple ${kind} documents; select a canonical index first.`);
     if (matches.length) {
@@ -82,17 +107,28 @@ function plan(state, sources, command, input) {
       if (sources.get(doc.path) === null) introduction(doc, `# ${words[kind] || kind}`);
       return doc;
     }
-    const fixed = W.BASE.find(([, value]) => value === kind);
     return create(kind, words[kind] || kind, fixed?.[2] || 'components/README.md', fixed?.[0] || 'component-index');
   }
   function editable(doc) {
     if (doc.kind === 'decision' && /^- (?:Status|상태): (?:accepted|deprecated|superseded)\s*$/m.test(M.sections(sources.get(doc.path) || '').intro)) invalid('Preserve accepted ADR bodies; create a superseding decision.');
   }
-  function section(doc, value, extra = '', allocatedId) {
+  function section(doc, value, extra = '', allocatedId, { allowMove = false } = {}) {
     if (!object(value)) invalid('Each section must be an object.');
-    editable(doc);
     const old = value.id ? initial.byId.get(value.id) : null;
-    if (value.id && (!old || owner(old)?.id !== doc.id || value.expected !== M.receiptFor(old))) {
+    const sourceDoc = old ? owner(old) : null;
+    const moving = Boolean(old && sourceDoc && sourceDoc.id !== doc.id);
+    if (moving) {
+      if (!allowMove) S.fail('memory-record-changed', `Read the current section before editing: ${value.id}`);
+      editable(sourceDoc);
+      editable(doc);
+      if (['decision', 'decision-index', 'index', 'component-index'].includes(sourceDoc.kind)
+          || ['decision', 'decision-index', 'index', 'component-index'].includes(doc.kind)) {
+        invalid('Move sections only between system-context, containers, component and context documents.');
+      }
+    } else {
+      editable(doc);
+    }
+    if (value.id && (!old || !sourceDoc || (!allowMove && sourceDoc.id !== doc.id) || value.expected !== M.receiptFor(old))) {
       S.fail('memory-record-changed', `Read the current section before editing: ${value.id}`);
     }
     if (old && !/^## /u.test(old.text)) invalid('Add a section beneath the document preamble instead of replacing it.');
@@ -105,8 +141,20 @@ function plan(state, sources, command, input) {
     }
     if (!['confirmed', 'inferred', 'proposed', 'unknown'].includes(value.confidence)
         || !['current', 'planned', 'historical'].includes(value.lifecycle)) invalid('Supply confidence and lifecycle for each section.');
-    const text = `## ${title(value.title || old?.title)}\n<!-- am: ${JSON.stringify(metadata)} -->\n\n**${value.confidence}/${value.lifecycle}**\n\n${body(value.body)}${extra}\n`;
-    patchFor(doc).edits.push({ id: old?.id || id, ...(old && !old.stable ? { replacement_id: id } : {}), expected: old ? value.expected : null, text });
+    const preserveText = (moving || extra) && old?.stable && value.body === undefined &&
+      ['title', 'paths', 'terms', 'links', 'always'].every(key => value[key] === undefined || JSON.stringify(value[key]) === JSON.stringify(old[key]));
+    let text;
+    if (preserveText) {
+      text = old.text.trimEnd() + extra;
+    } else {
+      const content = old && value.body === undefined && (moving || extra) ? sectionBody(old.text) : body(value.body);
+      text = `## ${title(value.title || old?.title)}\n<!-- am: ${JSON.stringify(metadata)} -->\n\n**${value.confidence}/${value.lifecycle}**\n\n${content}${extra}\n`;
+    }
+    if (moving) {
+      moves.push({ id: old.id, ...(old && !old.stable ? { replacement_id: id } : {}), from: sourceDoc.id, to: doc.id, expected: value.expected, text });
+    } else {
+      patchFor(doc).edits.push({ id: old?.id || id, ...(old && !old.stable ? { replacement_id: id } : {}), expected: old ? value.expected : null, text });
+    }
     result.ids.push(id);
     return id;
   }
@@ -163,9 +211,9 @@ function plan(state, sources, command, input) {
     return 'ADR-' + String(last + 1).padStart(4, '0');
   }
   if (command === 'scaffold') {
-    for (const [, kind] of W.BASE) ensure(kind);
+    const ensured = W.BASE.map(([, kind]) => ensure(kind));
     const index = select('index');
-    for (const doc of documents.filter(doc => doc.id !== index.id && W.BASE.some(([, kind]) => kind === doc.kind))) {
+    for (const doc of ensured.filter(doc => doc.id !== index.id)) {
       indexEntry(index, doc, words[doc.kind] || doc.kind);
     }
     // An empty decision index records the collection's actual inventory.
@@ -227,7 +275,7 @@ function plan(state, sources, command, input) {
         || (value.lifecycle !== undefined && value.lifecycle !== old.lifecycle))) invalid('Reorganization preserves existing confidence and lifecycle; reconcile factual changes through update.');
       if (value.links !== undefined && !Array.isArray(value.links)) invalid('links must be an array.');
       section(select(value.document), { ...value, confidence: value.confidence ?? old?.confidence,
-        lifecycle: value.lifecycle ?? old?.lifecycle, ...(value.links !== undefined ? { links: value.links.map(resolve) } : {}) }, '', allocated[index]);
+        lifecycle: value.lifecycle ?? old?.lifecycle, ...(value.links !== undefined ? { links: value.links.map(resolve) } : {}) }, '', allocated[index], { allowMove: true });
     });
     for (const redirect of redirects) {
       if (!object(redirect) || !Array.isArray(redirect.to) || !redirect.to.length) invalid('A redirect needs an existing id, its receipt and nonempty to IDs or @refs.');
@@ -255,13 +303,16 @@ function plan(state, sources, command, input) {
     result.refs = Object.fromEntries(refs);
   } else if (command === 'document') {
     if (!['context', 'system-context', 'containers'].includes(input.kind)) invalid('Use document for context, system-context or containers.');
-    const doc = create(input.kind, input.title);
+    const s = slug(input.slug);
+    const doc = create(input.kind, input.title, s ? `${input.kind}/${s}.md` : undefined, s ? `${input.kind}-${s}` : undefined);
     addSections(doc, input.sections);
     indexEntry(ensure('index'), doc, input.title);
   } else if (command === 'component') {
     if (!/^CNT-\d+$/.test(input.container || '') || !documents.some(doc => doc.kind === 'containers'
       && new RegExp(`\\b${input.container}\\b`).test(sources.get(doc.path) || ''))) invalid('Select an existing CNT ID from the containers document.');
-    const doc = create('component', input.title, `components/${input.container}.md`);
+    const s = slug(input.slug);
+    const doc = create('component', input.title, s ? `components/${input.container}-${s}.md` : `components/${input.container}.md`,
+      s ? `component-${input.container}-${s}` : undefined);
     introduction(doc, `# ${title(input.title)}\n\n${words.container}: ${input.container}\n${words.reason}: ${title(input.reason)}`);
     addSections(doc, input.sections);
     const index = ensure('component-index');
@@ -274,15 +325,31 @@ function plan(state, sources, command, input) {
     if (!object(input.current) || !input.current.id) invalid('Supply the affected current section and its receipt.');
     const current = initial.byId.get(input.current.id);
     if (!current || ['decision', 'decision-index', 'index', 'component-index'].includes(current.kind)) invalid('Select a current architecture section.');
-    if (!['current', 'planned'].includes(input.current.lifecycle)) invalid('A current decision effect needs current or planned lifecycle.');
+    if (!['current', 'planned'].includes(current.lifecycle)) invalid('A current decision effect needs an existing current or planned section.');
+    let currentUpdate;
+    if (input.current.body === undefined) {
+      if (Object.keys(input.current).some(key => !['id', 'expected'].includes(key))) {
+        invalid('Supply body, confidence and lifecycle to revise the current section, or only id and expected to append the ADR link.');
+      }
+      currentUpdate = {
+        id: current.id,
+        expected: input.current.expected,
+        confidence: current.confidence,
+        lifecycle: current.lifecycle,
+      };
+    } else {
+      if (!['current', 'planned'].includes(input.current.lifecycle)) invalid('A current decision effect needs current or planned lifecycle.');
+      currentUpdate = input.current;
+    }
     const currentDoc = owner(current);
     const index = ensure('decision-index');
     const id = decisionNumber();
-    const doc = create('decision', input.title, `decisions/${id}.md`, id);
+    const s = slug(input.slug);
+    const doc = create('decision', input.title, s ? `decisions/${id}-${s}.md` : `decisions/${id}.md`, id);
     introduction(doc, `# ${id}: ${title(input.title)}\n\n- Status: ${input.status}\n- Decision date: ${date}\n- Supersedes: ${input.supersedes || 'none'}\n- Superseded by: none\n- Current document: ${link(doc.path, currentDoc.path, current.title)}`);
     section(doc, { title: words.decision, body: input.body, confidence: input.status === 'accepted' ? 'confirmed' : 'proposed',
       lifecycle: input.status === 'accepted' ? 'historical' : 'planned', paths: input.paths });
-    section(currentDoc, input.current, `\n\n${link(currentDoc.path, doc.path, id)}`);
+    section(currentDoc, currentUpdate, `\n\n${link(currentDoc.path, doc.path, id)}`);
     indexEntry(index, doc, `${id}: ${input.title}`, input.status);
     indexEntry(ensure('index'), index, words['decision-index']);
     if (input.supersedes) {
@@ -298,7 +365,13 @@ function plan(state, sources, command, input) {
       indexEntry(index, old, text.split('\n')[0].replace(/^# /, ''), 'superseded');
     }
   } else invalid(`Unknown authoring command: ${command}`);
-  return { payload: { documents: [...patches.values()].filter(item => item.intro || item.edits.length) }, result };
+  return {
+    payload: {
+      documents: [...patches.values()].filter(item => item.intro || item.edits.length),
+      ...(moves.length ? { moves } : {}),
+    },
+    result,
+  };
 }
 
 function run(project, command, input = {}) {
@@ -326,7 +399,7 @@ function run(project, command, input = {}) {
     if (!draft && [...sources.values()].some(text => text === null)) S.fail('memory-document-missing', 'A registered document is missing.');
     if (command === 'read') return { target: draft ? 'draft' : 'live', ...M.read(corpus(state, sources), input) };
     const planned = plan(state, sources, command, input);
-    if (!planned.payload.documents.length) return { status: 'no-op', target: draft ? 'draft' : 'live', ...planned.result };
+    if (!planned.payload.documents.length && !planned.payload.moves?.length) return { status: 'no-op', target: draft ? 'draft' : 'live', ...planned.result };
     const prepared = R.preparePatch(state, sources, {}, planned.payload);
     if (command === 'reorganize' && input.redirects?.length) {
       const retired = new Set(input.redirects.map(item => item.id));

@@ -52,9 +52,11 @@ New implementation requirements enter the Design through its owning revision wor
 
 ## Capture at a meaningful boundary
 
+Follow [document form](references/document-form.md) when writing sections.
+
 Capture durable information needed to interpret or change the system that code alone does not establish: domain meanings and relationships, operating conditions, business-rule background, and the reasons, scope, and tradeoffs of decisions. Code may express a rule without establishing its business meaning or rationale. Learn what code does from the code itself; its behavior is not project context. This includes ordinary project conversation after connection.
 
-When adding ordinary new subjects to one known document, publish them as one Markdown batch through `author.js append`. Use the registered `context` document for new domain and operating context. Read the supplied evidence together as size permits. Keep exact durable values, applicable conditions, the distinction between an accepted decision and observed implementation, and evidence next to each claim.
+When adding ordinary new domain or operating context to one known document, publish them as one Markdown batch through `author.js append`. Use the registered `context` document for new domain and operating context. For an explicit architectural or business choice whose rationale and considered alternatives will affect future decisions, record an ADR through `author.js decision` in [references/recording.md](references/recording.md) instead of appending another section to `04-context.md`. Read the supplied evidence together as size permits. Keep exact durable values, applicable conditions, the distinction between an accepted decision and observed implementation, and evidence next to each claim.
 
 ```text
 node <plugin-root>/skills/architecture-memory/scripts/author.js append --project-root <project> --document context

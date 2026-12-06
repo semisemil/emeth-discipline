@@ -33,4 +33,4 @@ For `complete: false`, continue with the same IDs or lookup topics and options, 
 
 Unannotated sections use temporary `document-id@line` IDs. Add stable routing under [record-format.md](record-format.md) only when maintaining them.
 
-`check` validates registration and section structure, excluding ordinary Markdown links and factual accuracy. Treat invalid registration as a retrieval failure. If the helper is unavailable, inspect the manifest and relevant source sections with their shared preambles and prerequisites.
+`check` validates registration and section structure and reports non-blocking `warnings` for broken relative Markdown links, `#anchor` heading mismatches, and missing `paths` on `current` sections; factual accuracy remains separate. Treat invalid registration as a retrieval failure. If the helper is unavailable, inspect the manifest and relevant source sections with their shared preambles and prerequisites.
