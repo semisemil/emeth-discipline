@@ -22,6 +22,8 @@ Present the framing and tradeoffs before committing to a long run. Reversible in
 
 Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the guidance in [Foundational Thinking](../../pstack/guidance/foundational-thinking.md)).
 
+For planned migrations, group coupled changes into one unit when keeping each edit green would require throwaway compatibility shims. State what may break inside the unit and where it must recover. Pass the unit's contract checks before landing it or starting the next unit.
+
 - Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
 - For one-way-door design decisions, run the workflow in [Blueprint](blueprint.md) (it runs [ensemble](../../ensemble/workflow.md)). Skip it for mechanical work whose shape is already concrete. A second ensemble over a settled design is over-engineering (the guidance in [laziness protocol](../../pstack/guidance/laziness-protocol.md)).
 - Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (the guidance in [Separate Before Serializing Shared State](../../pstack/guidance/separate-before-serializing-shared-state.md)). Don't over-fan. Pick each subagent's model and reasoning level per [subagent selection guidance](subagents.md#subagents).
