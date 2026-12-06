@@ -10,7 +10,7 @@ const repoRoot = path.resolve(__dirname, '..');
 const realpath = fs.realpathSync.native || fs.realpathSync;
 const temporaryRoot = path.normalize(realpath(os.tmpdir()));
 const testFiles = fs.readdirSync(__dirname, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name.endsWith('.test.js'))
+  .filter((entry) => entry.isFile() && (entry.name.endsWith('.test.js') || entry.name.endsWith('.test.mjs')))
   .map((entry) => path.join('tests', entry.name))
   .sort();
 
@@ -20,7 +20,6 @@ if (testFiles.length === 0) {
 } else {
   // These files share the dashboard's fixed port even with separate config directories.
   const fixedPortFiles = new Set([
-    path.join('tests', 'dashboard-server-control.test.js'),
     path.join('tests', 'dashboard-server-lifecycle.test.js'),
     path.join('tests', 'start-dashboard-server.test.js'),
   ]);

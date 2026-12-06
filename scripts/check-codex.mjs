@@ -228,7 +228,7 @@ try {
       assert.equal(finished.params.turn.status, 'completed', JSON.stringify(finished.params.turn.error));
       assert.equal(requests.length, before + 1);
       const delivered = JSON.stringify(requests[before]);
-      assert.ok(delivered.includes('Group tool work up to the next decision'), 'selected workflow reaches the provider');
+      assert.ok(delivered.includes('Use this full workflow only when the user explicitly selects get-it-done.'), 'selected workflow reaches the provider');
       const input = readFileSync(hookTrace, 'utf8').trim().split('\n').map(line => JSON.parse(line))
         .findLast(event => event.hook_event_name === 'UserPromptSubmit' && event.session_id === probe.thread.id);
       assert.ok(input, 'native hook input was observed');

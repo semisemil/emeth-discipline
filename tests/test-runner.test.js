@@ -26,7 +26,7 @@ function fixture(t) {
 
 test('fixed-port test files never overlap their shared resource ownership', (t) => {
   const suite = fixture(t);
-  for (const name of ['dashboard-server-control.test.js', 'dashboard-server-lifecycle.test.js', 'start-dashboard-server.test.js']) {
+  for (const name of ['dashboard-server-lifecycle.test.js', 'start-dashboard-server.test.js']) {
     suite.write(name, `
       const fs = require('node:fs');
       const test = require('node:test');
@@ -41,15 +41,15 @@ test('fixed-port test files never overlap their shared resource ownership', (t) 
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
-for (const failingFile of ['ordinary.test.js', 'dashboard-server-control.test.js']) {
+for (const failingFile of ['ordinary.test.mjs', 'dashboard-server-lifecycle.test.js']) {
   test(`runner preserves failures from ${failingFile} while running both groups`, (t) => {
     const suite = fixture(t);
-    for (const name of ['ordinary.test.js', 'dashboard-server-control.test.js']) {
+    for (const name of ['ordinary.test.mjs', 'dashboard-server-lifecycle.test.js']) {
       suite.write(name, `console.log(${JSON.stringify(`ran ${name}`)}); process.exitCode = ${name === failingFile ? 1 : 0};`);
     }
     const result = suite.run();
     assert.notEqual(result.status, 0);
-    assert.match(result.stdout, /ran ordinary\.test\.js/);
-    assert.match(result.stdout, /ran dashboard-server-control\.test\.js/);
+    assert.match(result.stdout, /ran ordinary\.test\.mjs/);
+    assert.match(result.stdout, /ran dashboard-server-lifecycle\.test\.js/);
   });
 }
