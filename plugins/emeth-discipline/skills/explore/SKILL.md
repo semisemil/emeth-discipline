@@ -1,6 +1,7 @@
 ---
 name: explore
 description: "Explain how code works and why it was built that way, teach a subsystem, or show code and architecture graphs."
+when_to_use: "Explaining how or why existing code works, teaching a subsystem, or generating code and architecture graphs."
 ---
 
 # Explore

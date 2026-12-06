@@ -1,6 +1,7 @@
 ---
 name: design
 description: "Explore architecture choices, design or redesign a system, or create, revise and inspect an Emeth Design."
+when_to_use: "Architecture decisions, concrete development design, or Emeth Design revision and status."
 ---
 
 # Design
@@ -10,8 +11,8 @@ Resolve gaps that change the design through [design discussion](../rules/referen
 
 - For the design of a concrete development change, use [Design documents](references/documents.md), including requests that ask to design a feature, behavior or interface without naming the document.
 - For system architecture exploration and decisions, use [architecture design](references/architecture/workflow.md). Carry its result into the Design document procedure when designing a development change.
-- For a Design revision or status, or a document required by the calling workflow, use [Design documents](references/documents.md).
-- A status-only request uses [document status](references/document-status.md) and ends with the requested status.
+- For a Design revision or a document required by the calling workflow, use [Design documents](references/documents.md).
+- For a status-only request, use [document status](references/document-status.md): report existing status for read-only status checks, run the status CLI only when a status change is requested, and end there.
 
 Architecture discussion alone does not require a Design document; a concrete development design request does.
 Preserve the existing recording conditions: capture agreed durable architecture context through [architecture-memory](../architecture-memory/SKILL.md), and maintain related Designs only within the authorized record scope.

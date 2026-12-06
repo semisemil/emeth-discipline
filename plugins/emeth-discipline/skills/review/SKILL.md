@@ -1,6 +1,7 @@
 ---
 name: review
 description: "Review requirements, designs, implementations, documents and UI, or perform structural refactors with proof of preserved behavior (refactor-proof) and source-equivalent ports (exact-port)."
+when_to_use: "Requested assessment of requirements, designs, code, documents or UI, or authorized behavior-preserving refactors and source-equivalent ports."
 ---
 
 # Review

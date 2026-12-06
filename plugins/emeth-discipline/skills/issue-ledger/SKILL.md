@@ -17,7 +17,7 @@ For missing state, run the bundled CLI from the project:
 node "<plugin-root>/writers/document-writer.js" context --records issues --project-root "<project>" --issue-id <known-ID> --code-context 8 --format text
 ```
 
-In Codex `functions.exec`, run this command with `--format codex-text` in `exec_command` and read its output directly.
+On Codex, pass `--format codex-text` and read its output directly.
 The result supplies Issue state, the complete ordinary update contract, a native save example, project inventory, root build files and ancestor AGENTS.md files.
 Omit `--issue-id` for selection.
 Read the listed sources needed for verification; reuse complete supplied files.
