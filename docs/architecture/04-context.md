@@ -76,7 +76,7 @@ pstack 가이던스 중 무질문 진행 원칙(`never-block-on-the-human.md`)�
 최적화 목표는 최저 토큰이 아니라 무스킬 대비 품질 우위를 최소 추가 비용으로 얻는 것이며, 품질을 해치는 비용 절감은 채택하지 않는다.
 아키텍처 메모리가 연결된 프로젝트에서는 커밋 후 문서 변경이 필요할 때 사용자에게 갱신 여부를 확인하고, 동의하거나 직접 요청하면 변경을 반영한다.
 
-참고: [README](../../README.md), [프롬프트 작성 원칙](../../docs/skill-prompt-authoring-principles.md), [아키텍처 문서의 기록과 유지보수](02-containers.md#아키텍처-문서의-기록과-유지보수).
+참고: [README](../../README.md), [프롬프트 작성 원칙](../../docs/skill-prompt-authoring-principles.md), [아키텍처 문서의 기록과 유지보수](components/CNT-002-records-memory.md#아키텍처-문서의-기록과-유지보수).
 근거: `AGENTS.md`, 사용자의 2026-10-20 커밋 갱신 정책 요청.
 
 ## 지침과 문서 테스트의 검증 범위
@@ -101,7 +101,7 @@ pstack 가이던스 중 무질문 진행 원칙(`never-block-on-the-human.md`)�
 
 현재 하위 작업 설정 우선순위는 사용자 지정, 워크플로 지정, 역할 기본값(`lib/model-routing.js`) 순이다.
 Codex에서는 탐색, 설명과 역사 조사 역할 및 기본 모델이 불가한 역할이 부모 설정을 상속하고, 후보 생성과 일부 구현 및 검토에는 역할 기준을 적용한다.
-`get-it-done`은 상속 설정이 맞을 때 호스트 fork를 우선하며, 현재 대화 자체의 추론 강도 조절은 [Codex 추론 강도 조절](02-containers.md#codex-추론-강도-조절)이 별도로 맡는다.
+`get-it-done`은 상속 설정이 맞을 때 호스트 fork를 우선하며, 현재 대화 자체의 추론 강도 조절은 [Codex 추론 강도 조절](components/CNT-001-workflows.md#codex-추론-강도-조절)이 별도로 맡는다.
 
 참고: [하위 작업 지침](../../plugins/emeth-discipline/references/implementation/references/subagents.md), [Codex 모델 라우팅](../../plugins/emeth-discipline/references/model-routing/codex.md), [벤치마크 조건](../../docs/benchmarks/README.md).
 
@@ -154,23 +154,24 @@ Design 리비전은 단순 저장 횟수가 아니라 합의된 설계 기준의
 초기 `work-trace` 스킬은 생성 비용 문제로 제거됐고, 아키텍처와 코드 시각화는 구 `map`을 거쳐 현재 `explore`의 그래프 절차로 통합됐다.
 
 Emeth는 자료와 관계 의미를 구성하고, Graph Viewer가 연결된 환경에서는 기존 표시 절차를 쓰며 미연결 환경에서는 답변에 Mermaid를 출력한다.
-근거: 사용자의 2026-10-27 시각화 목적 및 표시 경계 결정. 세부 절차는 [그래프의 자료와 표시 책임](02-containers.md#그래프의-자료와-표시-책임)에 둔다.
+근거: 사용자의 2026-10-27 시각화 목적 및 표시 경계 결정. 세부 절차는 [그래프의 자료와 표시 책임](components/CNT-001-workflows.md#그래프의-자료와-표시-책임)에 둔다.
 
 ## sharpen의 목적
 <!-- am: {"id":"AM-07d1553b-b603-4131-bbda-9333fe98ab4c","paths":["plugins/emeth-discipline/skills/sharpen"],"terms":["sharpen","전문 접근","고도","깊이","범위","방법론","전문 분야"]} -->
 
 **confirmed/current**
 
-`sharpen`은 높은 전문성과 외부 검증이 필요한 작업에 사용자가 명시적으로 호출하는 스킬이다.
+`sharpen`은 높은 전문성과 실행 가능한 외부 검증이 필요한 작업에 사용자가 명시적으로 호출하는 단독 스킬이다.
+방법론 우선 3단계 흐름으로 동작한다.
 
-- **고도(Altitude):** 작업이 달성할 명확한 목표를 세워 방법 선택과 판단 기준으로 삼는다.
-- **깊이(Depth):** 해당 분야 전문가가 쓰는 데이터, 방법, 근거 있는 임계값과 외부 검증 도구를 적용한다.
-- **범위(Scope):** 프로젝트 활동을 동사로 정의하고 관련 전문 분야별 독립 맥락 서브에이전트에 보완 질문을 맡긴다.
+1. **목표와 전문가 방법 고정:** 작업 목표에 맞춰 실제 분야 전문가가 쓰는 절차와 판정 기준, 실데이터와 도구, 확인할 주요 실패 모드를 먼저 정한다.
+2. **절차 실행과 외부 도구 검증:** 직관이나 용어 나열 대신 정한 절차를 실행하고, 실행 가능한 외부 도구로 결과물을 검증해 발견 사항을 수정한 뒤 재검증한다.
+3. **선택적 다분야 자문:** 여러 전문 분야의 독립 판단이 해법을 바꿀 때만 새 맥락 서브에이전트(Codex `fork_turns: "none"`)에 보완 질문을 맡기고, 단일 분야 작업에서는 불필요한 분산을 생략한다.
 
 장애 보고서 실험에서는 전문 검토가 복구 판정에 실질 기여했으나, 이미 검토와 테스트가 있는 일반 구현에서는 일괄 적용해도 결과가 같고 비용만 늘었다.
 이에 따라 사용자는 `sharpen`을 기본 워크플로에 합치지 않고 명시 호출 전용 단독 스킬로 채택했다.
 
-근거: 사용자의 2026-11-04 스킬화 요청, 2026-11-06 비교 실험과 단독 채택 결정. 참고: [sharpen](../../plugins/emeth-discipline/skills/sharpen/SKILL.md).
+근거: 사용자의 2026-11-04 스킬화 요청, 2026-11-06 비교 실험과 단독 채택 결정, 2026-12-07 방법론 우선 절차 개편. 참고: [sharpen](../../plugins/emeth-discipline/skills/sharpen/SKILL.md), [sharpen SPEC](../../plugins/emeth-discipline/skills/sharpen/SPEC.md).
 
 ## 요청 구체화와 실행 경계
 <!-- am: {"id":"AM-be066044-d7b9-4fdd-b6ab-0104a8b604af","paths":["plugins/emeth-discipline/skills/clarify-request","plugins/emeth-discipline/skills/get-it-done"],"terms":["clarify-request","요구사항 확인","체크리스트","실행 경계","실행 승인","검증 기준"]} -->

@@ -3,9 +3,9 @@
   "managed": true,
   "language": "ko",
   "git_checkpoint": {
-    "revision": "069bc121c21b5d4e01e8117017a6dadf19f064d2",
+    "revision": "fa70f5efdd8a6f425ab4f5cfe6835ec8ce503477",
     "branch_at_check": "main",
-    "checked_at": "2026-12-06T14:33:41.866Z"
+    "checked_at": "2026-12-06T16:14:59.226Z"
   },
   "documents": [
     {
@@ -45,6 +45,46 @@
       "path": "decisions/README.md",
       "kind": "decision-index",
       "order": 40,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-CNT-001-workflows",
+      "path": "components/CNT-001-workflows.md",
+      "kind": "component",
+      "order": 50,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-index",
+      "path": "components/README.md",
+      "kind": "component-index",
+      "order": 60,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-CNT-002-hooks-runtime",
+      "path": "components/CNT-002-hooks-runtime.md",
+      "kind": "component",
+      "order": 70,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-CNT-002-records-memory",
+      "path": "components/CNT-002-records-memory.md",
+      "kind": "component",
+      "order": 80,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-CNT-003-dashboard",
+      "path": "components/CNT-003-dashboard.md",
+      "kind": "component",
+      "order": 90,
       "verified_at": null,
       "source_revision": null
     }

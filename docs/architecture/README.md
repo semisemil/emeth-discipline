@@ -19,3 +19,8 @@
 <!-- am: {"id":"AM-index-8034c35ad6539e6143051816"} -->
 
 [아키텍처 결정](decisions/README.md)
+
+## 컴포넌트
+<!-- am: {"id":"AM-index-22331b17e4934f62103f78ef"} -->
+
+[컴포넌트](components/README.md)
