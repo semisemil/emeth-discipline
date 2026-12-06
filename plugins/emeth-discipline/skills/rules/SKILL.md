@@ -22,6 +22,16 @@ Apply each requested behavior wherever its own conditions hold, including existi
 An execution plan, assistant summary or partial result does not replace the original requirements.
 Keep optional improvements separate from required outcomes.
 
+<!-- main-only -->
+## Next-step skills
+
+When a distinct next step is useful, suggest a fitting available skill (including the explicit-only skills below) with its expected outcome.
+Never auto-run explicit-only skills; include `/emeth-discipline:<name>` when suggesting one.
+
+Explicit-only skills:
+{{explicit-only-skills}}
+
+<!-- /main-only -->
 <!-- records-only -->
 ## Work records
 

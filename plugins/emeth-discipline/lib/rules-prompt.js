@@ -25,6 +25,64 @@ function removeFrontmatter(content) {
     .replace(/^\r?\n/, '');
 }
 
+function parseScalar(raw) {
+  const value = raw.trim();
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) {
+    try { return JSON.parse(value); } catch { return value.slice(1, -1); }
+  }
+  if (value.startsWith("'") && value.endsWith("'") && value.length >= 2) {
+    return value.slice(1, -1).replace(/''/g, "'");
+  }
+  return value;
+}
+
+function parseSkillFrontmatter(content) {
+  const match = content.replace(/^\uFEFF/, '').match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
+  if (!match) return null;
+  const fields = {};
+  const lines = match[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const entry = /^([A-Za-z0-9_-]+):[ \t]*(.*)$/.exec(lines[i]);
+    if (!entry) continue;
+    const [, key, rest] = entry;
+    if (/^[|>][+-]?$/.test(rest.trim())) {
+      const block = [];
+      while (i + 1 < lines.length && /^[ \t]+\S/.test(lines[i + 1])) {
+        block.push(lines[++i].trim());
+      }
+      fields[key] = block.join(' ').trim();
+    } else {
+      fields[key] = parseScalar(rest);
+    }
+  }
+  return fields;
+}
+
+function listExplicitOnlySkills(pluginRoot) {
+  const skillsDir = path.join(pluginRoot, 'skills');
+  if (!fs.existsSync(skillsDir)) return [];
+  const entries = fs.readdirSync(skillsDir, { withFileTypes: true });
+  const skills = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const skillFile = path.join(skillsDir, entry.name, 'SKILL.md');
+    if (!fs.existsSync(skillFile)) continue;
+    const meta = parseSkillFrontmatter(readFileWithRetry(skillFile));
+    if (!meta || meta['disable-model-invocation'] !== true || meta['user-invocable'] === false) continue;
+    if (typeof meta.name !== 'string' || !meta.name || typeof meta.description !== 'string' || !meta.description) continue;
+    skills.push({ name: meta.name, description: meta.description });
+  }
+  return skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+function formatExplicitOnlySkills(pluginRoot) {
+  return listExplicitOnlySkills(pluginRoot)
+    .map(({ name, description }) => `- \`${name}\`: ${description}`)
+    .join('\n');
+}
+
 // Reference paths share one absolute root, so the prompt defines it once after the title.
 function resolveReferences(content, skillPath) {
   let referenced = false;
@@ -83,7 +141,10 @@ function composeEmethPrompt(options = {}) {
       ...additions].join('\n\n');
   }
   const baseline = resolved.replace(AUDIENCE_BLOCK, (_match, reader, content) => reader === audience ? content : '');
-  const prompt = baseline.replaceAll('node "{{plugin-root}}/', 'node "<plugin-root>/')
+  const withSkills = baseline.includes('{{explicit-only-skills}}')
+    ? baseline.replaceAll('{{explicit-only-skills}}', () => formatExplicitOnlySkills(pluginRoot))
+    : baseline;
+  const prompt = withSkills.replaceAll('node "{{plugin-root}}/', 'node "<plugin-root>/')
     .replaceAll('{{plugin-root}}', pluginRoot).trimEnd();
   if (!options.language) return prompt;
   // The language setting adds writing rules for that language after the shared rules.
@@ -91,4 +152,4 @@ function composeEmethPrompt(options = {}) {
   return `${prompt}\n\n${removeFrontmatter(readFileWithRetry(languagePath)).trim()}`;
 }
 
-module.exports = { composeEmethPrompt, rulesFile };
+module.exports = { composeEmethPrompt, rulesFile, listExplicitOnlySkills };

@@ -9,7 +9,7 @@ when_to_use: "The requested outcome needs clarification or its scope or completi
 ## Interview and establish the brief
 
 For work requests, check assumptions, conflicts, missing conditions and unclear success criteria.
-A direct explanation, review, design or status request can use its relevant skill without a separate general intake.
+A single missing fact or local choice needs only a concise question under the shared rules; a direct explanation, review, design or status request uses its relevant skill without a separate general intake.
 Establish from the conversation and relevant sources:
 
 - **Purpose:** intended users, problem and desired change; preserve an explicitly chosen solution.
@@ -37,8 +37,8 @@ The checklist is complete when the user can assess the intended work, completion
 ## Present next-step choices
 
 Present the brief and completed checklist, then choose useful next steps from the task's purpose, readiness and remaining uncertainties.
-For each choice, explain its expected outcome and recommend an available skill when it fits the task.
+For each choice, explain its expected outcome and suggest a fitting available skill (including explicit-only skills from the shared rules, with their command name).
 
 If the user already chose the next step, return the brief and checklist to the calling conversation and continue without repeating the choice; otherwise wait for the user's selection.
 Explicit-only skills retain their invocation boundary: a general request to improve or implement something is not a request to use get-it-done.
-For authorized implementation without the full get-it-done workflow, use the [execution procedure](../../references/workflow/execution.md).
+For authorized implementation without get-it-done, continue directly in the calling conversation under the shared rules, reusing the brief, checklist and valid evidence.

@@ -5,4 +5,4 @@ Use [ensemble](../../../../references/ensemble/workflow.md) with [Design explora
 Connect each choice to the overall structure and behavior, revising affected choices when gaps or conflicts emerge.
 Use [Design document form](../document-form.md) to synthesize and present the resulting architecture.
 Complete when important in-scope issues are resolved and the structure and behavior form a coherent whole; present the resulting architecture and its completion status.
-Then record the agreed decisions and structure under [Architecture Memory](../../../architecture-memory/SKILL.md).
+Record the agreed decisions and structure under [Architecture Memory](../../../architecture-memory/SKILL.md) when its connection and recording conditions allow; when unconnected, finish in conversation without initializing architecture documents unless requested or creating a Design.

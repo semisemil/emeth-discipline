@@ -36,9 +36,9 @@ Sketch 시작 시 후보 생성과 설계 재사용 중 어느 경로를 택하�
 요구사항이 분명한 일반 기능 구현은 상시 규칙으로 직접 수행하며 `review`나 `get-it-done`을 호출하지 않는다.
 설명, 설계, 검토와 구조 리팩터링 및 원본 동등 이식은 해당 전문 스킬로 바로 진행한다.
 이미 허용한 후속 작업은 이어서 수행하고, 사용자 판단이 필요한 선택이 남았을 때 선택을 요청한다.
-합의된 구현을 전체 `get-it-done` 없이 이어갈 때는 [실행 절차](../plugins/emeth-discipline/references/workflow/execution.md)를 따른다.
+합의된 구현을 전체 `get-it-done` 없이 이어갈 때는 합의한 브리프와 체크리스트, 유효한 근거를 재사용해 호출 대화에서 상시 규칙으로 직접 구현하고 검증한다.
 
-[get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 명시적으로 호출했을 때 요청한 산출물에 맞춰 조사, 아키텍처 협의, Design 작성, 검토, 테스트, 측정과 구현 흐름을 선택하고 조합한다.
+[get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 명시적으로 호출했을 때 범위나 완료 기준 합의가 필요하면 `clarify-request`를 먼저 거친 뒤, 요청한 산출물에 맞춰 조사, 아키텍처 협의, Design 작성, 검토, 테스트 인프라 구축, 테스트, 측정과 구현 흐름 및 적합한 가용 스킬을 선택하고 조합한다.
 각 흐름은 요청한 결과와 범위에서 완료한다.
 테스트와 측정은 기존 프로젝트 도구를 활용하는 [작업별 절차](../plugins/emeth-discipline/references/workflow/outcome-routing.md)를 따른다.
 구현 요청에서는 실행 흐름 선택, Design 준비, [review](../plugins/emeth-discipline/skills/review/SKILL.md) 검토와 [구현 절차](../plugins/emeth-discipline/references/implementation/workflow.md)를 조율한다.
@@ -82,7 +82,7 @@ Codex 서브에이전트는 호스트의 완료 기능으로 결과를 반환한
 ## 요청 원문과 번호 안내
 
 `lib/document-number.js`는 issue-ledger와 design의 직접 호출에 다음 문서 번호를 안내한다.
-`lib/request-source.js`는 Codex에서 `get-it-done`, `design` 호출 원문을 번호 안내와 독립적으로 보존한다.
+`lib/request-source.js`는 Codex(`turn_id`)와 Claude Code(`prompt_id`)에서 `get-it-done`, `design` 호출 원문을 번호 안내와 독립적으로 보존한다.
 실제 Design 생성 시에는 document-writer가 번호를 계산한다.
 
 ## 출처와 검증

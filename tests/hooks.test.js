@@ -230,6 +230,49 @@ test('plugin root remains available without record rules', () => {
   assert.doesNotMatch(prompt, /## Work records/);
 });
 
+test('main-only rules dynamically inject public explicit-only skills without leaking into subagents', (t) => {
+  const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
+  const listed = listExplicitOnlySkills(pluginRoot);
+  assert.deepEqual(listed.map(skill => skill.name), ['correct', 'get-it-done', 'make-skill', 'reflect', 'settings', 'sharpen']);
+
+  for (const options of [
+    { host: 'codex', audience: 'main', records: false },
+    { host: 'codex', model: 'gpt-6.2-sol', audience: 'main', records: false },
+    { host: 'claude', audience: 'main', records: false },
+  ]) {
+    const mainPrompt = composeEmethPrompt({ pluginRoot, ...options });
+    assert.match(mainPrompt, /## Next-step skills/);
+    assert.match(mainPrompt, /Explicit-only skills:/);
+    assert.doesNotMatch(mainPrompt, /\{\{explicit-only-skills\}\}/);
+    for (const { name, description } of listed) {
+      assert.ok(mainPrompt.includes(`- \`${name}\`: ${description}`), `${options.host}:${name}`);
+    }
+    for (const excluded of ['rules', 'adaptive-reasoning', 'clarify-request', 'design', 'explore', 'review']) {
+      assert.ok(!mainPrompt.includes(`- \`${excluded}\`:`), `${options.host}:excluded:${excluded}`);
+    }
+  }
+
+  for (const options of [
+    { host: 'codex', audience: 'subagent', records: false },
+    { host: 'codex', audience: 'subagent', inherited: true, records: false },
+    { host: 'claude', audience: 'subagent', records: false },
+  ]) {
+    const subPrompt = composeEmethPrompt({ pluginRoot, ...options });
+    assert.doesNotMatch(subPrompt, /## Next-step skills|Explicit-only skills:|\{\{explicit-only-skills\}\}/);
+  }
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-explicit-skills-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10 }));
+  fs.cpSync(pluginRoot, root, { recursive: true });
+  fs.mkdirSync(path.join(root, 'skills', 'custom-explicit'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, 'skills', 'custom-explicit', 'SKILL.md'),
+    '---\nname: custom-explicit\ndisable-model-invocation: true\ndescription: "Run a custom explicit workflow."\n---\n\n# Custom\n'
+  );
+  const dynamicPrompt = composeEmethPrompt({ pluginRoot: root, host: 'codex', audience: 'main', records: false });
+  assert.ok(dynamicPrompt.includes('- `custom-explicit`: Run a custom explicit workflow.'));
+});
+
 test('record rules reach only projects with record roots or automatic records', t => {
   const f = fixture(t);
   fs.mkdirSync(path.join(f.root, '.git'));
