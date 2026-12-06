@@ -6,7 +6,7 @@ const skills = path.resolve(__dirname, '../..').replaceAll('\\', '/');
 const implementation = '../references/implementation/workflow.md';
 const blueprint = '../references/implementation/references/blueprint.md';
 const ensemble = '../references/ensemble/workflow.md';
-const designForm = 'design/references/document-form.md';
+const designDocuments = 'design/references/documents.md';
 const playbooks = '../references/implementation/references/playbooks';
 
 const stages = new Map([
@@ -21,8 +21,8 @@ const stages = new Map([
     `Candidate details: ${skills}/${blueprint}#phase-b-sketch and ${skills}/${ensemble}#phase-a-frame`,
   ]],
   ['design', [
-    'Continue the named Design or one with the same goal after checking relevant paths or topics. Otherwise create one. Record the agreed outcome, scope, selected decisions, verification criteria and material open matters. Link source requirements and supporting detail where needed. Use document metadata for readiness.',
-    `Document details: ${skills}/${designForm} and ${skills}/design/references/document-status.md`,
+    'Continue the named Design or one with the same goal after checking relevant paths or topics. Otherwise create one. Reuse the selected design and valid review evidence; record the agreed outcome, scope, selected decisions, verification criteria and material open matters. Link source requirements and supporting detail where needed. Use document metadata for readiness.',
+    `Document details: ${skills}/${designDocuments} and ${skills}/design/references/document-status.md`,
   ]],
   ['review', [
     'Review the selected Design before implementation. Use the independent judge for Separate implementation and tests and for design-only work. In Combined implementation and tests, the coordinator reviews the Design and the judge reviews the integrated result, subject to the contained-change exception.',

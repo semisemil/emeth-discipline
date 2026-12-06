@@ -11,7 +11,7 @@ New Design creation or design exploration follows an explicit design request or 
 ## Develop a Design
 
 Apply [design discussion guidance](../../rules/references/design-discussion.md) while developing a Design and [document-form.md](document-form.md) when writing it.
-Reuse settled design choices and valid review evidence.
+Reuse settled or caller-selected design choices and valid review evidence without re-running candidate exploration.
 When the request includes unresolved design choices, develop those through the Ground and Sketch phases in [Blueprint](../../../references/implementation/references/blueprint.md).
 Its selected design forms the Design's implementation contract.
 Continue the named Design or one with the same goal; otherwise create one.

@@ -8,11 +8,12 @@ description: Choose and complete the workflows needed for the requested investig
 Use this full workflow only when the user explicitly selects get-it-done.
 A general request to perform work does not select it.
 
-For outcomes beyond implementation, use [outcome routing](../../references/workflow/outcome-routing.md). Combine the relevant procedures when the request spans several outcomes.
+When the requested scope or completion criteria need agreement first, clarify them through [clarify-request](../clarify-request/SKILL.md) and resume here with the agreed brief and checklist.
+For outcomes beyond implementation, use [outcome routing](../../references/workflow/outcome-routing.md). Combine the relevant procedures when the request spans several outcomes, and use any fitting available skill or project procedure for specialized sub-deliverables while verifying against the original requirements.
 
 ## Implementation
 
-Apply the [execution contracts](../../references/workflow/execution.md) for source-equivalent ports, structural refactors and code quality.
+For source-equivalent ports, structural refactors and code-writing quality, apply [source equivalence](../../references/exact-port/workflow.md), [structural proof](../../references/refactor-proof/workflow.md) and [code-writing guidance](../review/references/quality/references/code.md) as applicable.
 
 Get the current decision criteria with `node "<plugin-root>/skills/get-it-done/scripts/guide.js" <stage>`:
 
@@ -48,5 +49,5 @@ If a material finding cannot be resolved within the agreed contract, stop re-rev
 For Separate implementation and tests, close the judge's Design assignment at clearance. Verify implementation through the independent executable tests and coordinator checks. Resume the judge when the approved Design contract or its supporting evidence changes, with the affected Design passages and relevant evidence as the review target. For Combined implementation and tests, review the completed implementation where required. Apply any additional review requested by the user at its specified boundary.
 
 Run the independent suite and the project's required checks on the integrated result. Use the handoff and successful checks as the evidence for their covered outcomes. For a coverage gap, choose the smallest existing check or direct observation that can resolve it. If lasting coverage is needed, extend the relevant suite for that gap. Reopen the test assignment when a new outcome requires independent derivation.
-When project instructions name a test harness, follow its [full-run and reporting requirements](../../references/workflow/verification.md#project-harness).
+When project instructions name a test harness or missing or unusable test infrastructure blocks required verification, follow [project harness](../../references/workflow/verification.md#project-harness) and resume verification with the returned commands and evidence.
 Proceed from that reply or report. Ask for a specific missing fact first; inspect the relevant session excerpt only if conflicting or missing evidence still prevents a decision.
