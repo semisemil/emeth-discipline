@@ -32,10 +32,11 @@ Sketch 시작 시 후보 생성과 설계 재사용 중 어느 경로를 택하�
 
 ## 진입과 작업별 절차
 
-일반 작업 요청은 [clarify-request](../plugins/emeth-discipline/skills/clarify-request/SKILL.md)에서 범위와 완료 기준을 정리한다.
-설명, 설계, 검토처럼 목적이 분명한 요청은 해당 전문 스킬로 바로 진행한다.
+범위나 완료 기준을 합의해야 하는 요청은 [clarify-request](../plugins/emeth-discipline/skills/clarify-request/SKILL.md)에서 요청을 구체화한다.
+요구사항이 분명한 일반 기능 구현은 상시 규칙으로 직접 수행하며 `review`나 `get-it-done`을 호출하지 않는다.
+설명, 설계, 검토와 구조 리팩터링 및 원본 동등 이식은 해당 전문 스킬로 바로 진행한다.
 이미 허용한 후속 작업은 이어서 수행하고, 사용자 판단이 필요한 선택이 남았을 때 선택을 요청한다.
-자연어 구현 요청은 [실행 절차](../plugins/emeth-discipline/references/workflow/execution.md)를 따를 수 있다.
+합의된 구현을 전체 `get-it-done` 없이 이어갈 때는 [실행 절차](../plugins/emeth-discipline/references/workflow/execution.md)를 따른다.
 
 [get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 명시적으로 호출했을 때 요청한 산출물에 맞춰 조사, 아키텍처 협의, Design 작성, 검토, 테스트, 측정과 구현 흐름을 선택하고 조합한다.
 각 흐름은 요청한 결과와 범위에서 완료한다.
@@ -57,9 +58,10 @@ Sketch 시작 시 후보 생성과 설계 재사용 중 어느 경로를 택하�
 
 ## 역할과 인계
 
-[후보 비교 절차](../plugins/emeth-discipline/references/ensemble/workflow.md)는 독립 후보의 생성, 비교와 합성 및 독립 검토를 담당한다.
+[후보 비교 절차](../plugins/emeth-discipline/references/ensemble/workflow.md)는 후보 파견 전 비교 기준 고정, 독립 후보의 생성, 비교와 합성 및 독립 검토를 담당한다.
 `get-it-done`의 단계별 가이드는 설계 후보 생성과 독립 검토에 이 절차를 직접 연결한다.
 후보는 기본 2개로 시작하고 여러 설계 방향을 다루면 늘린다.
+합의된 계약과 범위 안의 수정이나 새 근거로 해소할 수 없는 심사 지적은 반복을 멈추고 사용자에게 결정을 요청한다.
 구현 요청에서는 호출한 실행 흐름이 검토 시점과 대상을 정한다.
 설계 전용 요청이나 요청된 설계 확인 단계에서는 후보 유무와 관계없이 선택된 설계를 전달하거나 구현하기 전에 독립 검토한다.
 검토 경계와 후보 없는 검토의 공통 계약은 [독립 검토 절차](../plugins/emeth-discipline/references/ensemble/workflow.md#independent-review)에 둔다.
@@ -86,10 +88,10 @@ Codex 서브에이전트는 호스트의 완료 기능으로 결과를 반환한
 ## 출처와 검증
 
 원본의 출처와 MIT 허가문은 [THIRD_PARTY_NOTICES.md](../plugins/emeth-discipline/THIRD_PARTY_NOTICES.md)에 둔다.
-다음 명령은 스킬 호출 메타데이터와 설치 패키지의 훅 및 문서 명령을 검증한다.
+다음 명령은 스킬 호출 메타데이터, 링크와 앵커 계약, 설치 패키지의 훅 및 문서 명령을 검증한다.
 
 ```text
-node --test --test-concurrency=1 tests/plugin-package.test.js
+node --test --test-concurrency=1 tests/skill-contracts.test.js tests/plugin-package.test.js
 ```
 
 실제 모델의 작업 선택, 품질, 시간과 비용은 별도 실행으로 측정한다.

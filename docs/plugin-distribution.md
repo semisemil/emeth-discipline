@@ -9,9 +9,9 @@ Codex와 Claude Code 마켓플레이스는 `plugins/emeth-discipline/`을 설치
 | 대상 | 위치 |
 | --- | --- |
 | 매니페스트 | 플러그인 폴더의 `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json` |
-| 실행 파일과 자원 | 플러그인 폴더의 `assets/`, `dashboard/`, `hooks/`, `lib/`, `skills/`, `writers/` |
+| 실행 파일과 자원 | 플러그인 폴더의 `assets/`, `codex-skills/`, `dashboard/`, `hooks/`, `lib/`, `references/`, `skills/`, `writers/` |
 | 마켓플레이스 목록 | 저장소 루트의 `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.json` |
-| 사용자 안내, 개발 문서와 테스트 | 저장소 루트의 `README.md`, `docs/`, `tests/` |
+| 사용자 안내, 개발 문서와 테스트 | 저장소 루트의 `README.md`, `docs/`, `scripts/`, `tests/` |
 
 `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md` 등 저장소 지침 파일은 플러그인 폴더에 두지 않는다.
 플러그인 폴더의 `LICENSE`는 설치본에 제공하는 라이선스이다.
