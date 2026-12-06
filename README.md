@@ -125,7 +125,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
-| `/emeth-discipline:clarify-request` | 새 요청의 빈틈 확인, 자동 선택 가능 | 인터뷰로 구체화한 지시서와 승인된 체크리스트, 항목별 상태와 완료 근거 |
+| `/emeth-discipline:clarify-request` | 새 요청의 빈틈 확인, 자동 선택 가능 | 완료 기준이 있는 체크리스트를 완성하고 작업 맥락에 맞는 다음 단계와 스킬 제안 |
 | `/emeth-discipline:development-design` | 개발 설계 작성과 수정 | 설계와 검증 기준을 담은 문서 묶음(Design) |
 | `/emeth-discipline:tenet-me` | 설계와 구현 검토 | 요구 결과를 막는 빈틈과 반례 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |

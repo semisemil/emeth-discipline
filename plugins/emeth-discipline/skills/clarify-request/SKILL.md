@@ -1,13 +1,10 @@
 ---
 name: clarify-request
-description: "Establish a brief, agree a minimal checklist, and execute with item-level evidence."
+description: "Clarify a request into a brief and verifiable checklist, then present next-step choices."
 when_to_use: "Task start or changed requirements, even for detailed requests or requests to finish without questions."
 ---
 
 # Clarify Request
-
-Own the brief, approved checklist and evidence-based completion in the calling conversation. Continue from settled requirements and approvals.
-For a delegated assignment, fulfill its supplied completion contract and return results or consequential gaps to the caller.
 
 ## Interview and establish the brief
 
@@ -18,47 +15,30 @@ Establish from the conversation and relevant sources:
 - **Scope:** required outcomes, boundaries, constraints, priorities, resources, access, dependencies, output format and destination where material. Separate delegated choices from user decisions.
 - **Completion:** observable conditions and verification, grounded in agreed examples, references or supported targets. Distinguish delivery acceptance from impact measurable only after delivery.
 
-Resolve factual questions from available materials. Ask the user about unresolved intentions, priorities or choices that change the work or its acceptance, settling prerequisite decisions first.
+Resolve factual questions from available materials and ask the user about unresolved choices that change the scope or completion criteria.
+Surface missing failure or boundary behavior and its consequences.
+Resolve decisions needed to define the work; represent remaining uncertainties as investigation work or explicit decisions to be made.
 
-Ask one focused question or a small independent group. Offer a recommendation with reasons and alternatives, keeping proposals distinct from user decisions.
-Use examples to clarify vague or subjective expectations; surface contradictions and missing failure or boundary behavior with their consequences.
+## Complete the checklist
 
-Update the brief from each answer and resolve new consequential gaps, reusing settled decisions.
-Move to planning when no unresolved user decision would materially change the work or its acceptance; a detailed request may reach this point immediately.
-If the goal remains uncertain, propose a bounded investigation to supply the missing decision basis.
-
-## Agree the execution plan
-
-Create the smallest checklist of verifiable results covering the brief and original requirements, in dependency order. Combine routine steps serving one result.
-Use the following fixed, one-line format throughout planning, updates and final reporting. An item changes from pending to completed as follows:
+Create a checklist in dependency order, grouping steps that serve one result while retaining all required content.
+Write every item on one line using this exact format, including the work, completion criterion and `/ pending`:
 
 ```text
-- [ ] 1. <work>: <done condition> / pending
-- [x] 1. <work>: <done condition> / <artifact/check>: <observed result>
+1. <work>: <done condition> / pending
 ```
 
-Copy the approved item number, work and done-condition text verbatim on every update. Change only the checkbox and the field after ` / `; plan revisions follow the approval rules below.
-Before implementation, record the checklist in the host's task-plan tool when available, otherwise in the conversation. Maintain this single checklist; use a project artifact when requested or required by an invoked workflow.
+Preserve agreed requirements and approvals.
+Make proposed changes explicit for user confirmation.
+Present the checklist in the conversation; use a project artifact only when requested or required by the calling workflow.
 
-Present the brief, checklist and any open decisions. Proceed with work already authorized by the request or prior agreement.
-Obtain approval before dependent work only for unresolved user decisions, changes to agreed outcomes, constraints or acceptance conditions, or an explicitly requested approval checkpoint.
-Resolve corrections and state necessary assumptions within the user's delegation; continue independent authorized work.
-For a request limited to interviewing, a brief or a plan, deliver that requested result without expanding into implementation.
+Reconcile the checklist with the original request and accepted changes: include all user-required content, outcomes and constraints, with observable completion criteria.
+Separate optional suggestions from required work and identify assumptions the user needs to assess.
+The checklist is complete when the user can assess the intended work, completion criteria and remaining uncertainties.
 
-## Execute and collect evidence
+## Present next-step choices
 
-Use [get-it-done](../get-it-done/SKILL.md) for development work through implementation and verification.
-Use [architecture-coop](../architecture-coop/SKILL.md) for architecture design or redesign.
-Use [development-design](../development-design/SKILL.md) for writing or revising development Designs.
+Present the brief and completed checklist, then choose useful next steps from the task's purpose, readiness and remaining uncertainties.
+For each choice, explain its expected outcome and recommend an available skill when it fits the task.
 
-Mark the current item's evidence field as in progress. Once its full done condition is established, replace that field with the actual artifact/check reference and observed result, and check `[x]` in the same update. Save the updated item before dependent work starts.
-Shared evidence can support several items: record the result once and reference it from each applicable item.
-Keep failed or unverified conditions incomplete with their specific gaps; continue independent authorized work where possible.
-Update the checklist only when required work, dependencies or completion conditions change. Obtain user approval before dependent work for changes to agreed outcomes, constraints or acceptance conditions.
-Reuse evidence while its relevant inputs and conditions remain unchanged; reopen affected items after changes.
-
-## Verify and complete
-
-Reconcile the checklist with the original requirements, accepted brief and actual result: every required outcome must be covered.
-Return the updated checklist as the completion report in the fixed format above.
-Complete the task only when all required items have supporting evidence and meet their conditions; otherwise show the open items and their gaps.
+Wait for the user's selection unless they already chose the next step.
