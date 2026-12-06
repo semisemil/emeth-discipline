@@ -3,11 +3,11 @@
 const path = require('node:path');
 
 const skills = path.resolve(__dirname, '../..').replaceAll('\\', '/');
-const implementation = 'start-implementation/SKILL.md';
-const blueprint = 'start-implementation/references/blueprint.md';
-const ensemble = 'ensemble/SKILL.md';
-const designForm = 'development-design/references/document-form.md';
-const playbooks = 'start-implementation/references/playbooks';
+const implementation = '../references/implementation/workflow.md';
+const blueprint = '../references/implementation/references/blueprint.md';
+const ensemble = '../references/ensemble/workflow.md';
+const designForm = 'design/references/document-form.md';
+const playbooks = '../references/implementation/references/playbooks';
 
 const stages = new Map([
   ['route', [
@@ -16,17 +16,17 @@ const stages = new Map([
     `Selection and grounding details: ${skills}/${implementation}#implementation-workflow and ${skills}/${blueprint}#phase-a-ground-the-problem`,
   ]],
   ['sketch', [
-    'Reuse a valid selected design for the same work. For a new or changed internal design, dispatch two independent candidates from the same task and evidence before forming a preference. Give them the open design decisions and preserve supplied public contracts.',
-    'Set comparison criteria before reading replies. Select and synthesize one design before dependent implementation. Record the decisions, tradeoffs and verification criteria in the Design.',
+    'Reuse a valid selected design for the same work. For a new or changed internal design, fix comparison criteria from the task and evidence before dispatching two independent candidates from that baseline, without a preferred solution. Give them the open design decisions and preserve supplied public contracts.',
+    'Compare the candidates against the fixed criteria. Select and synthesize one design before dependent implementation. Record the decisions, tradeoffs and verification criteria in the Design.',
     `Candidate details: ${skills}/${blueprint}#phase-b-sketch and ${skills}/${ensemble}#phase-a-frame`,
   ]],
   ['design', [
     'Continue the named Design or one with the same goal after checking relevant paths or topics. Otherwise create one. Record the agreed outcome, scope, selected decisions, verification criteria and material open matters. Link source requirements and supporting detail where needed. Use document metadata for readiness.',
-    `Document details: ${skills}/${designForm} and ${skills}/development-design/references/document-status.md`,
+    `Document details: ${skills}/${designForm} and ${skills}/design/references/document-status.md`,
   ]],
   ['review', [
     'Review the selected Design before implementation. Use the independent judge for Separate implementation and tests and for design-only work. In Combined implementation and tests, the coordinator reviews the Design and the judge reviews the integrated result, subject to the contained-change exception.',
-    'Give the judge the target, original requirements and relevant source evidence. Use tenet-me. Resolve material findings and review the affected revision. Honor a required user design checkpoint before implementation.',
+    'Give the judge the target, original requirements and relevant source evidence. Use review. Resolve material findings and review the affected revision. Honor a required user design checkpoint before implementation.',
     `Review details and exceptions: ${skills}/${ensemble}#independent-review and ${skills}/${implementation}#implementation-workflow`,
   ]],
   ['implement', [
@@ -34,7 +34,7 @@ const stages = new Map([
     `Defect: ${skills}/${playbooks}/bug-fix.md`,
     `New or changed behavior: ${skills}/${playbooks}/feature.md`,
     `Behavior-preserving restructuring: ${skills}/${playbooks}/refactoring.md`,
-    `Broad or unattended work, or no fitting playbook: ${skills}/start-implementation/references/large-change.md`,
+    `Broad or unattended work, or no fitting playbook: ${skills}/../references/implementation/references/large-change.md`,
   ]],
 ]);
 

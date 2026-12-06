@@ -1,0 +1,87 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const test = require('node:test');
+const { parse } = require('yaml');
+
+const root = path.resolve(__dirname, '../plugins/emeth-discipline');
+const publicSkills = ['architecture-memory', 'architecture-memory-manage', 'clarify-request', 'design', 'explore', 'get-it-done', 'issue-ledger', 'make-skill', 'review', 'settings', 'sharpen', 'test-harness-builder'];
+
+test('installed skill inventory has integrated entries and preserves explicit invocation boundaries', () => {
+  const names = fs.readdirSync(path.join(root, 'skills')).filter(name => fs.existsSync(path.join(root, 'skills', name, 'SKILL.md')));
+  assert.deepEqual(names.sort(), [...publicSkills, 'rules'].sort());
+  for (const name of [...names, '../codex-skills/adaptive-reasoning']) {
+    const directory = path.join(root, 'skills', name);
+    const body = fs.readFileSync(path.join(directory, 'SKILL.md'), 'utf8');
+    const frontmatter = parse(body.split('---', 2)[1]);
+    const metadata = parse(fs.readFileSync(path.join(directory, 'agents/openai.yaml'), 'utf8'));
+    assert.equal(frontmatter.name, path.basename(name));
+    const explicit = ['get-it-done', 'sharpen', 'make-skill', 'rules', '../codex-skills/adaptive-reasoning'].includes(name);
+    if (explicit) {
+      assert.equal(frontmatter['disable-model-invocation'], true, name);
+      if (metadata.policy) assert.equal(metadata.policy.allow_implicit_invocation, false, name);
+    } else {
+      assert.notEqual(frontmatter['disable-model-invocation'], true, name);
+      if (metadata.policy) assert.equal(metadata.policy.allow_implicit_invocation, true, name);
+    }
+  }
+});
+
+test('packaged procedure links still resolve after relocation', () => {
+  const missing = [];
+  const documents = new Map();
+  const headings = new Map();
+  for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const lines = [];
+    const anchors = new Set();
+    let fence = '';
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (fence) {
+        if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = '';
+        continue;
+      }
+      if (marker) {
+        fence = marker[1];
+        continue;
+      }
+      lines.push(line);
+      const heading = /^ {0,3}#{1,6}\s+(.+)$/.exec(line);
+      if (!heading) continue;
+      const title = heading[1].replace(/\s+#+\s*$/, '').trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      const base = title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, '').replace(/ /g, '-');
+      let slug = base;
+      for (let suffix = 1; anchors.has(slug); suffix++) slug = `${base}-${suffix}`;
+      anchors.add(slug);
+    }
+    documents.set(file, lines.join('\n'));
+    headings.set(file, anchors);
+  }
+  for (const [file, body] of documents) {
+    for (const match of body.matchAll(/\]\(([^\s)]+)\)/g)) {
+      const target = match[1];
+      if (target.includes('://') || target.startsWith('mailto:') || target.includes('<')) continue;
+      const [relativePath, fragment] = target.split('#');
+      const destination = relativePath ? path.resolve(path.dirname(file), relativePath) : file;
+      if (!fs.existsSync(destination) || (fragment && !headings.get(destination)?.has(decodeURIComponent(fragment)))) {
+        missing.push(`${path.relative(root, file)}: ${target}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('workflow guide emits existing procedure paths for every execution stage', () => {
+  for (const stage of ['route', 'sketch', 'design', 'review', 'implement']) {
+    const result = spawnSync(process.execPath, [path.join(root, 'skills/get-it-done/scripts/guide.js'), stage], { encoding: 'utf8', windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    const paths = [...result.stdout.matchAll(/(?:[A-Za-z]:\/|\/)[^\s,]+\.md/g)].map(match => match[0]);
+    assert.ok(paths.length, stage);
+    for (const file of paths) assert.ok(fs.existsSync(file), `${stage}: ${file}`);
+  }
+});

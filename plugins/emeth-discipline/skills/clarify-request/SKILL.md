@@ -1,14 +1,16 @@
 ---
 name: clarify-request
-description: "Clarify a request into a brief and verifiable checklist, then present next-step choices."
-when_to_use: "Task start or changed requirements, even for detailed requests or requests to finish without questions."
+description: "Clarify underspecified requests or agree scope and completion criteria when they are not yet settled."
+when_to_use: "The requested outcome needs clarification or its scope or completion criteria need agreement."
 ---
 
 # Clarify Request
 
 ## Interview and establish the brief
 
-Check even detailed requests for assumptions, conflicts, missing conditions and unclear success criteria.
+Reuse requirements already established in this conversation.
+For work requests, check assumptions, conflicts, missing conditions and unclear success criteria.
+A direct explanation, review, design or status request can use its relevant skill without a separate general intake.
 Establish from the conversation and relevant sources:
 
 - **Purpose:** intended users, problem and desired change; preserve an explicitly chosen solution.
@@ -28,11 +30,8 @@ Write every item on one line using this exact format, including the work, comple
 1. <work>: <done condition> / pending
 ```
 
-Preserve agreed requirements and approvals.
-Make proposed changes explicit for user confirmation.
 Present the checklist in the conversation; use a project artifact only when requested or required by the calling workflow.
 
-Reconcile the checklist with the original request and accepted changes: include all user-required content, outcomes and constraints, with observable completion criteria.
 Separate optional suggestions from required work and identify assumptions the user needs to assess.
 The checklist is complete when the user can assess the intended work, completion criteria and remaining uncertainties.
 
@@ -42,3 +41,7 @@ Present the brief and completed checklist, then choose useful next steps from th
 For each choice, explain its expected outcome and recommend an available skill when it fits the task.
 
 Wait for the user's selection unless they already chose the next step.
+
+Explicit-only skills retain their invocation boundary: a general request to improve or implement something is not a request to use get-it-done.
+If the user has already chosen the next work, return the brief and checklist to the calling conversation and continue that work without repeating the choice.
+For authorized implementation without the full get-it-done workflow, use the [execution procedure](../../references/workflow/execution.md).

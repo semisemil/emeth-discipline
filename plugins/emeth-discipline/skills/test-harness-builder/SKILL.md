@@ -12,8 +12,6 @@ Build a runnable verification environment with real tests, setup, fixtures and c
 
 Reuse established requirements and user decisions. When the behavior to verify, its purpose, scope or observable pass/fail criteria are unclear, use [clarify-request](../clarify-request/SKILL.md) to resolve those gaps in a brief scoped to the verification work.
 
-Carry the brief's agreed goals, constraints and completion criteria into test selection and construction below. The brief is input to building the runnable harness.
-
 ## Survey and scope
 
 Inspect existing tests, runners, commands and the behavior to verify. Check whether the agent can launch the target, supply inputs and observe the resulting output, errors and state. Reuse working infrastructure. When it already supports the requested verification, use ordinary test authoring or execution; this skill's work is complete without rebuilding it. With partial infrastructure, build only the missing capabilities.

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Emeth: Design"
+  short_description: "Explore and maintain system designs"
+  default_prompt: "Use $design to compare where input validation should live and record the chosen boundary."
+policy:
+  allow_implicit_invocation: true

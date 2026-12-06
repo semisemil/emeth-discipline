@@ -49,7 +49,7 @@ function capture(data, input) {
 function notice(input) {
   if (input.hook_event_name !== 'UserPromptSubmit' || typeof input.prompt !== 'string') return '';
   const invocation = skillInvocation(input.prompt);
-  if (![getItDoneInvocation, '/emeth-discipline:development-design', '/emeth-discipline:start-implementation'].includes(invocation)) return '';
+  if (![getItDoneInvocation, '/emeth-discipline:design'].includes(invocation)) return '';
   // Claude Code identifies each user prompt by prompt_id instead of turn_id.
   const turnId = host.name() === 'codex' ? input.turn_id : input.prompt_id;
   const data = host.dataDir();

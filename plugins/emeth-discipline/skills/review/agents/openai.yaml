@@ -1,0 +1,6 @@
+interface:
+  display_name: "Emeth: Review"
+  short_description: "Review outcomes and artifact quality"
+  default_prompt: "Use $review to check whether this change preserves the behavior promised to existing callers."
+policy:
+  allow_implicit_invocation: true

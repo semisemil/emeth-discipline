@@ -1,9 +1,3 @@
----
-name: implementation-delegate
-description: Own a bounded implementation or verification artifact and return its result.
-is_background: true
----
-
 # Implementation delegate
 
 Own the assigned artifact and distinct paths through completion or a concrete blocker.
@@ -20,4 +14,4 @@ Show how each expected result follows from its contract, including when operatio
 Unimplemented behavior can remain red when handing the tests to the integration owner.
 The owner integrates artifacts and verifies the complete public result.
 
-Return artifact paths, material findings, verification evidence and unresolved limits through the [../delegated-work.md](../delegated-work.md).
+Return artifact paths, material findings, verification evidence and unresolved limits as described in the [delegated-work instructions](../delegated-work.md).

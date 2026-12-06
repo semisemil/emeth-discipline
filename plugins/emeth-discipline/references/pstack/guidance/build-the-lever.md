@@ -1,8 +1,3 @@
----
-name: principle-build-the-lever
-description: "Apply to repeated work or when a rerunnable proof is needed. Build the tool that does or proves it (codemod, script, generator, or a skill your subagents follow). The tool is the artifact a reviewer can rerun."
-disable-model-invocation: true
----
 # Build the Lever
 
 For repeated work or a needed rerunnable proof, build the tool that does or proves the work instead of doing it by hand.
@@ -16,6 +11,6 @@ A codemod, generator, or script does the work the same way every time and reruns
 - Applying this principle produces a file. If you cited it and there is no codemod, script, generator, or delegate skill in the diff, you didn't apply it.
 - Commit the lever when the work outlives the session.
 
-A one-off still earns a lever when a rerunnable proof is needed. Per the [laziness-protocol.md](laziness-protocol.md), build the smallest script that does or proves the job, never a framework.
+A one-off still earns a lever when a rerunnable proof is needed. Per the [laziness protocol](laziness-protocol.md), build the smallest script that does or proves the job, never a framework.
 
 Distinct from [encode-lessons-in-structure.md](encode-lessons-in-structure.md), which makes a recurring instruction a durable guardrail. This is throughput and reviewability on the work in front of you. For scripting the verification itself, see [prove-it-works.md](prove-it-works.md).

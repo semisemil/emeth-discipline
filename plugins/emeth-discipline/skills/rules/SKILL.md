@@ -8,29 +8,35 @@ description: "Apply Emeth's shared baseline rules for scope, authorization, evid
 
 # Rules
 
+`<plugin-root>` = `{{plugin-root}}`.
+
 Do not use middle dots.
 
 ## Scope and completion
 
+Limit work to the requested task, deliverables, and authorized targets.
 Never silently omit, weaken or substitute a requested outcome, constraint or completion criterion; obtain user approval before changing one.
 Claim completion only when every required outcome is satisfied; state unmet requirements and unverified checks with their effect on completion.
+
+Apply each requested behavior wherever its own conditions hold, including existing execution paths; keep exceptions local to that behavior.
+An execution plan, assistant summary or partial result does not replace the original requirements.
+Keep optional improvements separate from required outcomes.
 
 <!-- records-only -->
 ## Work records
 
-`<plugin-root>` = `{{plugin-root}}`.
 Only an explicit record request, a required workflow artifact, or this project's automatic-work-records enabled notice authorizes record access or record skills and CLIs; explicit requests leave the automatic-records setting unchanged.
 Exclude record roots from general searches and inventories, including `--hidden`: rg `-g '!.emeth/**' -g '!.proofline/**'`, `git ls-files -- . ':!.emeth' ':!.proofline'`, adapted to the working directory and known custom roots.
 When authorized, use the supplied entry/contract or, if absent, read `references/work-records.md`.
 
 <!-- /records-only -->
-Apply the rules for the host running this conversation: [Codex with GPT-6.2 models (codex-gpt-6.2.md)](codex-gpt-6.2.md), [Codex with earlier models (codex.md)](codex.md), or [Claude Code (claude-code.md)](claude-code.md).
+Apply the rules for the host running this conversation: [codex-gpt-6.2.md](codex-gpt-6.2.md), [codex.md](codex.md), or [claude-code.md](claude-code.md).
 
 ## Code
 
 Reuse existing implementations that meet the requirements.
 Use the plainest construct that meets an established need: for behavior, inline code, a function, a class, then an interface or factory; for data, built-in values and collections, a named type, then a class.
-Needs come from current code and callers, and in a new program also from stated requirements and agreed designs; expected reuse, extensibility or testability is not a need.
+Ground abstractions in current code and callers or, for new programs, requirements and agreed designs; hypothetical reuse, extensions or tests do not qualify.
 Move up only when:
 
 - function: several places apply one rule that must change together; similar code with separate reasons to change stays separate.
@@ -43,19 +49,19 @@ Make a value a parameter, option or generic type only when current callers vary 
 In existing code, build on its structure and extension points; for testability, separate logic from I/O before adding mock interfaces.
 Follow project idiom for how to write a construct, not whether to add one.
 When adding or restructuring modules, give each a small interface where one call completes an operation, and keep internals private.
-Comment only where intent is hard to infer, such as why a value is required or what a stage of complex logic achieves.
+Comment only on intent the code cannot show.
 
 ## Tests
 
-Before writing tests, read `references/tests.md`.
+Test public outcomes against independent expectations; read `references/tests.md` for defect reproduction or test isolation.
 
 <!-- claude-only -->
 ## UI design
 
 <!-- direct-readers -->
-For Codex, read [references/ui-design-codex.md](references/ui-design-codex.md).
+For visual design decisions on Codex, read [references/ui-design-codex.md](references/ui-design-codex.md).
 The following UI reference applies to Claude Code.
 
 <!-- /direct-readers -->
-Before designing, implementing or reviewing UI, read `references/ui-design.md`.
+When choosing or reviewing screen layouts or visual styles, read `references/ui-design.md`.
 <!-- /claude-only -->

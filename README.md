@@ -72,7 +72,13 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 
 ### 작업 맡기기
 
+원하는 작업을 평소처럼 요청하세요.
+범위나 완료 기준을 합의해야 할 때는 `clarify-request`가 요청을 구체화합니다.
+요구사항이 분명한 일반 기능은 별도 스킬 없이 구현하고 검증합니다.
+설명, 설계, 검토처럼 목적이 분명하면 해당 기능을 바로 사용합니다.
+
 `get-it-done`에 목표와 원하는 결과를 전달하면 필요한 설계, 구현과 검증을 조율합니다.
+이 전체 워크플로는 명시적으로 호출할 때 사용합니다.
 
 ```text
 /emeth-discipline:get-it-done 파일 업로드 실패 원인을 찾아 수정하고 검증해 줘
@@ -84,7 +90,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 코드와 기존 문서를 바탕으로 프로젝트 구조와 주요 결정을 정리합니다.
 
 ```text
-/emeth-discipline:architecture-memory-init
+/emeth-discipline:architecture-memory-manage 기존 프로젝트의 구조와 주요 결정을 문서로 정리해 줘
 ```
 
 ### 코드 구조와 실행 흐름 보기
@@ -92,55 +98,41 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 코드 구조와 실행 흐름을 관계도로 확인합니다.
 
 ```text
-/emeth-discipline:map code 파일 저장 기능의 호출과 이벤트 흐름을 보여 줘
+/emeth-discipline:explore 파일 저장 기능의 호출과 이벤트 흐름을 관계도로 보여 줘
 ```
 
 ## 🧩 포함된 스킬
 
-### 공통 규칙과 작업 관리
+필요한 기능을 직접 호출하거나 자연어로 요청할 수 있습니다.
+`get-it-done`, `sharpen`, `make-skill`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
-| `/emeth-discipline:rules` | 기본 적용 | 요청 범위와 근거에 따른 작업 및 완료 보고 |
-| `/emeth-discipline:scope-integrity` | 복잡하거나 위험한 작업 | 요구사항과 완료 조건의 누락 방지 |
-| `/emeth-discipline:slop-check` | 코드 작성과 검토, 문서 검토, 웹과 앱의 UI/UX 검토 | 기존 구현 활용 및 대상별 중복, 불필요한 요소, 관례 이탈 지적 |
-| `/emeth-discipline:refactor-proof` | 구조를 바꾸는 리팩터링 | 구조 변경과 기존 동작 보존 검증 |
-| `/emeth-discipline:test-harness-builder` | 필요한 테스트 환경과 실제 테스트 구축 | E2E·속성 기반·차등 테스트를 선택해 재현 가능한 검증 환경 구성 |
-| `/emeth-discipline:exact-port` | 원본 동작을 유지하는 코드 이식 | 원본과의 일치 여부와 차이 확인 |
+| `/emeth-discipline:clarify-request` | 범위나 완료 기준을 합의해야 하는 요청 | 범위와 완료 기준을 정리하고 맥락에 맞는 다음 작업 제안 |
+| `/emeth-discipline:explore` | 코드 이해, 학습과 구조 파악 | 동작과 설계 이유 설명, 코드 및 아키텍처 관계도 |
+| `/emeth-discipline:design` | 구조 설계와 개발 설계 문서 작업 | 아키텍처 협의, Design 작성과 수정 및 상태 확인 |
+| `/emeth-discipline:review` | 요구사항, 설계, 구현, 문서와 UI 검토 또는 구조 리팩터링과 원본 동등 이식 | 검토만 요청하면 수정 없이 결과 보고. 변경을 요청하면 수행 후 구조와 동작 보존 또는 원본 동등성 검증 |
+| `/emeth-discipline:get-it-done` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
+| `/emeth-discipline:architecture-memory` | 프로젝트 맥락 조회와 대화 중 기록 | 관련 문서 검색과 결정 기록 |
+| `/emeth-discipline:architecture-memory-manage` | 아키텍처 문서 초기화, 갱신과 정리 | 기존 프로젝트 문서화, 커밋 반영, 검색하기 쉬운 문서 구성 |
+| `/emeth-discipline:test-harness-builder` | 필요한 테스트 환경과 실제 테스트 구축 | E2E, 속성 기반, 차등 테스트를 선택해 재현 가능한 검증 환경 구성 |
+| `/emeth-discipline:make-skill` | 스킬 제작과 수정 | 명세를 바탕으로 스킬을 만들고 대표 사례로 확인 |
 | `/emeth-discipline:issue-ledger` | 버그와 후속 작업 기록 | 상태와 다음 조치를 담은 이슈 |
 | `/emeth-discipline:settings` | 설정 변경과 대시보드 이용 | 기록, 언어 설정과 대시보드 관리 |
+| `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
 | `/emeth-discipline:adaptive-reasoning` | 추론 강도 조절, Codex 전용 | 현재 모델에서 작업에 맞는 추론 강도 |
 
-### 아키텍처
-
-| 스킬 | 사용처 | 작업 |
-| --- | --- | --- |
-| `/emeth-discipline:architecture-coop` | 새 구조 설계와 기존 구조 개선 | 대화로 구체화한 아키텍처 |
-| `/emeth-discipline:architecture-memory-init` | 기존 프로젝트 파악 | 구조와 주요 결정을 정리한 문서 |
-| `/emeth-discipline:architecture-memory` | 프로젝트 맥락 조회와 기록 | 관련 문서 검색과 결정 기록 |
-| `/emeth-discipline:architecture-memory-update` | 코드 변경 후 문서 갱신 | 변경 사항을 반영한 아키텍처 문서 |
-| `/emeth-discipline:architecture-memory-maintain` | 문서 중복과 복잡성 정리 | 찾기 쉽게 재구성한 문서 |
-
-### 워크플로
-
-| 스킬 | 사용처 | 작업 |
-| --- | --- | --- |
-| `/emeth-discipline:clarify-request` | 새 요청의 빈틈 확인, 자동 선택 가능 | 완료 기준이 있는 체크리스트를 완성하고 작업 맥락에 맞는 다음 단계와 스킬 제안 |
-| `/emeth-discipline:development-design` | 개발 설계 작성과 수정 | 설계와 검증 기준을 담은 문서 묶음(Design) |
-| `/emeth-discipline:tenet-me` | 설계와 구현 검토 | 요구 결과를 막는 빈틈과 반례 |
-| `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
-| `/emeth-discipline:get-it-done` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
-| `/emeth-discipline:start-implementation` | 준비된 설계 구현 | 구현과 검증을 마친 변경 사항 |
-
-### 코드 이해와 후보 비교
-
-| 스킬 | 사용처 | 작업 |
-| --- | --- | --- |
-| `/emeth-discipline:code-exploration` | 코드 이해와 학습 | 동작 방식과 설계 이유 설명 |
-| `/emeth-discipline:map` | 코드와 시스템 구조 파악 | `code`: 코드 관계도, `architecture`: 전체 구조도 |
-| `/emeth-discipline:ensemble` | 여러 설계와 구현 후보 비교 | 후보 평가와 장점을 합친 결과 |
-
 관계도는 Graph Viewer가 연결되어 있으면 그래프 탭에, 없으면 답변에 Mermaid로 표시합니다.
+
+### 이전 명령을 사용했다면
+
+| 이전 명령 | 현재 사용 방법 |
+| --- | --- |
+| `code-exploration`, `map` | `explore`에 설명이나 관계도 요청 |
+| `architecture-coop`, `development-design` | `design`에 설계, 수정 또는 상태 확인 요청 |
+| `tenet-me`, `slop-check` | `review`에 검토 대상과 목적 전달 |
+| `architecture-memory-init`, `architecture-memory-update`, `architecture-memory-maintain` | `architecture-memory-manage`에 초기화, 갱신 또는 정리 요청 |
+| `start-implementation`, `ensemble`, `exact-port`, `refactor-proof`, `scope-integrity` | 구현, 후보 비교, 이식, 리팩터링 또는 완료 기준 확인을 자연어로 요청. 전체 작업 조율은 `get-it-done` 호출 |
 
 ## 🗂️ 이슈 기록
 
@@ -195,7 +187,8 @@ PL-0012의 진행 상황과 확인 근거를 갱신해줘.
 
 프로젝트 구조와 운영 제약, 주요 결정과 그 이유를 문서로 남겨 다음 작업에서 참고합니다.
 
-첫 Design 저장 시 관련 맥락을 기록합니다. 기존 프로젝트 전체를 정리하려면 [초기화 스킬](#기존-프로젝트-파악하기)을 호출하세요.
+첫 Design 저장 시 관련 맥락을 기록합니다.
+기존 프로젝트 전체를 정리하려면 [아키텍처 문서 초기화](#기존-프로젝트-파악하기)를 요청하세요.
 지정 위치의 관리형 매니페스트가 발행되면 대화에서 해당 문서를 자동으로 연결합니다. 커밋 후에는 갱신이 필요한지 확인합니다.
 
 ## 🖥️ 통합 대시보드

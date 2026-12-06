@@ -1,51 +1,17 @@
 # UI character and polish
 
-Express the product's character through the layout, typography, color, shapes, spacing, and interactions of necessary information and controls, without depending on the logo or atmospheric copy.
-Connect these elements through a coherent set of design rules.
+Make the screen's purpose and information density visible in its focal element, grouping, proportions and control placement.
+A palette or font swap alone does not make a distinct layout.
 
-## Expression suited to the product
+Express character through necessary content and controls; omit atmospheric copy by default.
+Keep names, states, actions, costs, conditions, outcomes and error guidance; product introductions can explain actual benefits.
 
-Choose an expression that fits the product's subject, audience, screen purpose, information density, and interaction patterns. Directions such as “modern,” “premium,” or “clean” must translate into concrete differences in layout, typography, shapes, spacing, and state styling.
+Use typography and spacing to distinguish roles: align values with units, separate groups more than their contents, and reserve strong emphasis for primary actions.
+Use a panel or card to express a grouping, not as a wrapper for every item.
+Distinguish controls from read-only information and signal state with more than color.
 
-Do not treat the same layout with different colors and fonts as a distinct design. Where needed, choose different focal elements, information groupings, proportions, whitespace, and control arrangements.
+Show the outcome near its control and keep prerequisites visible where needed.
+Carry component styling through selected, pressed, disabled, loading, error and completed states, including open menus and panels.
 
-## Character in the necessary UI
-
-By default, omit purely atmospheric copy.
-Preserve text needed to identify objects, communicate states, actions, conditions, costs, and outcomes, or resolve errors.
-In product introductions, distinguish content that conveys actual reasons to buy or product functionality from atmospheric copy.
-
-Choose the amount of decoration to suit the screen without crowding out actual information and controls.
-
-## Relationships and visual emphasis
-
-Within a product, apply the same visual rules to the same roles, and make different roles and states recognizably distinct. Vary size, proportions, spacing, and emphasis so that important information and actions stand out sufficiently. Adjust the remaining elements to support those differences. Do not make every element similar in size and emphasis for the sake of consistency.
-
-### Typography
-
-Define size, weight, width, line height, line breaks, and alignment alongside the typeface. Use visual weight to distinguish the roles and importance of headings, names, numeric values, units, body text, and supporting information.
-
-### Color
-
-Distinguish color roles for backgrounds, surfaces, primary text, supporting information, primary actions, selections, and warnings. Adjust the prominence of strong colors to suit what needs emphasis, and convey state differences through cues beyond color.
-
-### Spacing and proportions
-
-Distinguish spacing within a group from spacing between groups. Do not consider the layout finished simply because every area has the same padding. Choose whitespace and information density to suit the screen's purpose.
-
-### Icons, panels, and buttons
-
-Coordinate stroke widths, corner shapes, internal spacing, borders, and surface treatments. Do not turn every piece of information into a card. Match button emphasis to the importance of the action, and distinguish interactive elements from information to read.
-
-### Interaction feedback
-
-Make the result of an action easy to identify and relate to its control.
-Keep information needed to complete an action available where it is used.
-
-Apply the same design rules to selected, pressed, disabled, loading, error, and completed states, as well as panel opening. Match the scale and speed of feedback to the action's role, and do not leave individual states in default component styling.
-
-## Polish in the actual screen
-
-Check not only the overall layout but also text baselines, the optical centers of icons, internal button spacing, long names, numbers and units, and line wrapping on narrow screens. Inspect the initial screen, key selection states, and open menus and panels using content in the actual language and at actual lengths.
-
-When a problem appears, specify the element to change and the adjustment to its size, spacing, alignment, emphasis, or state styling instead of asking to “make it more polished.”
+Inspect the initial and interactive states with real-language content at realistic lengths on narrow screens.
+Check wrapping, baselines, icon centering and button spacing; name the element and adjustment when reporting a defect.

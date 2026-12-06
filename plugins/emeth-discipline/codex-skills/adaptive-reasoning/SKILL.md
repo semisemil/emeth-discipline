@@ -1,5 +1,6 @@
 ---
 name: adaptive-reasoning
+disable-model-invocation: true
 description: Adjust this Codex session's reasoning effort as the work changes.
 ---
 

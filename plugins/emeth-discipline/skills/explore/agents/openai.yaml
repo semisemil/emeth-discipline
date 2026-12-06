@@ -1,0 +1,6 @@
+interface:
+  display_name: "Emeth: Explore"
+  short_description: "Understand code and architecture"
+  default_prompt: "Use $explore to trace a save request from the editor to persistent storage."
+policy:
+  allow_implicit_invocation: true
