@@ -18,8 +18,8 @@ Use the document language for headings/prose. Place one routing comment directly
 `paths` contains normalized repository-relative file/directory prefixes; `terms` holds actual domain vocabulary and aliases.
 
 `links` declares required accompanying section IDs, all of which must exist.
-Link definitions, scope limits and unresolved differences whose omission would change the section's meaning.
-Ordinary Markdown links are optional navigation.
+Use `links` only when reading the section without that target would change its meaning or cause a wrong or unsafe action (for example an authorization boundary, shared invariant, scope limit, or unresolved difference).
+Use ordinary Markdown links for related topics and optional navigation. Never leave a thin `current` wrapper section whose only role is forwarding via `links`.
 
 Put shared prerequisites, including source scope and evidence limits, before the first level-2 heading of each affected document or in a required accompanying section.
 Reserve `always: true` for short constraints affecting every architecture-dependent task.

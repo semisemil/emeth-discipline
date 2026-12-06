@@ -12,7 +12,7 @@ Use `source --path <path> --diff` for relevant hunks and `source --path <path>` 
 With a null checkpoint, use the [initialization evidence pass](../initialization/references/initialization.md#evidence-pass) on the captured inventory, reconcile current-state documents, and reconstruct no ADR history.
 
 Locate affected architecture documents with [retrieval guide](../../../architecture-memory/references/retrieval.md).
-Read and revise their draft sections through the authoring commands in [recording guide](../../../architecture-memory/references/recording.md), including `planned` sections the changes realize.
+Read and revise their draft sections through the authoring commands in [recording guide](../../../architecture-memory/references/recording.md) following [document form](../../../architecture-memory/references/document-form.md), re-synthesizing revised `current` sections instead of appending chronology tails and updating `planned` sections the changes realize.
 Reconcile sections whose meaning or prerequisites depend on a changed definition, condition or decision, even when their mapped code paths did not change.
 Update stable routing paths on renames.
 Non-ancestor checkpoints describe snapshot differences, not ordered history.
@@ -20,7 +20,7 @@ Non-ancestor checkpoints describe snapshot differences, not ordered history.
 Persist each classification with `classify --path <path> --effect architecture|none --reason "<short evidence-based reason>"`. Use `--prefix <directory/>` for a known homogeneous group, including both sides of renames; a directory name alone does not establish irrelevance. Remaining paths disappear from subsequent `changes` pages only when classified. Keep unresolved scope pending.
 
 Once the draft reflects every affected responsibility and premise, run `apply`, including when classification requires no document edits.
-Leave checkpoint fields to `apply`; it performs the structural check.
+Leave checkpoint fields to `apply`; it performs the structural check and reports non-blocking `warnings` for broken links, `#anchor` mismatches, and missing current `paths` against the captured snapshot; fix genuine defects if reported.
 Preserve document verification fields on partial edits.
 
 For paging, custom roots and failures, read [workflow commands and recovery](../../../architecture-memory/references/workflow.md). Publication completes at `applied`. Report changed topics and checkpoint in the user's language.

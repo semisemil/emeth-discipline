@@ -73,17 +73,31 @@ function ensureMemory(project, options = {}) {
   });
 }
 
+
 function preparePatch(state, sources, options, payload) {
   const directory = state.architectureRoot;
   const project = state.projectRoot;
   const corpus = recordsFromSources(state, new Map([...sources].map(([file, body]) => [file, body ?? ''])));
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) S.fail('memory-patch-invalid', 'Supply a patch object');
-  if (payload.documents && (payload.edits || payload.intro || options.document || options.path || options.kind)) S.fail('memory-patch-invalid', 'Use either documents or a single-document patch');
-  const patches = payload.documents || [{ ...options, ...payload }];
-  if (!Array.isArray(patches) || !patches.length) S.fail('memory-patch-invalid', 'Supply nonempty documents');
+  const hasBatch = payload.documents !== undefined || payload.moves !== undefined;
+  if (hasBatch && (payload.edits || payload.intro || options.document || options.path || options.kind)) {
+    S.fail('memory-patch-invalid', 'Use either documents/moves or a single-document patch');
+  }
+  const patches = hasBatch ? (payload.documents || []) : [{ ...options, ...payload }];
+  const moves = hasBatch ? (payload.moves || []) : [];
+  if (!Array.isArray(patches) || !Array.isArray(moves) || (!patches.length && !moves.length)) {
+    S.fail('memory-patch-invalid', 'Supply nonempty documents or moves');
+  }
   const documents = new Set();
   const touched = new Set();
-  const entries = [];
+  const working = new Map();
+  function ensureWorking(document) {
+    if (!working.has(document.id)) {
+      const before = sources.get(document.path) ?? null;
+      working.set(document.id, { document, before, replacements: [], additions: [] });
+    }
+    return working.get(document.id);
+  }
   for (const item of patches) {
     if (!item || typeof item.document !== 'string' || documents.has(item.document)) S.fail('memory-patch-invalid', 'Each document needs a unique ID');
     documents.add(item.document);
@@ -96,8 +110,7 @@ function preparePatch(state, sources, options, payload) {
       if (S.textFile(S.safePath(directory, document.path)) !== null) S.fail('memory-target-exists', 'Preserve the existing unregistered file');
     } else if (item.path && item.path !== document.path || item.kind && item.kind !== document.kind) S.fail('memory-patch-invalid', 'Patch does not move or reclassify an existing document');
     if (!Array.isArray(item.edits) || (!item.edits.length && !item.intro)) S.fail('memory-patch-invalid', 'Supply edits or an intro change');
-    const before = sources.get(document.path) ?? null;
-    let after = before || '';
+    const slot = ensureWorking(document);
     for (const edit of item.edits) {
       if (!edit || typeof edit.id !== 'string' || touched.has(edit.id) || (edit.text !== null && typeof edit.text !== 'string')) S.fail('memory-patch-invalid', 'Each edit needs a unique id and text or null');
       if (edit.text !== null && (!/^## /u.test(edit.text.trim()) || sections(edit.text.trim()).sections.length !== 1)) S.fail('memory-patch-invalid', 'Each replacement contains one routed level-2 section');
@@ -106,21 +119,71 @@ function preparePatch(state, sources, options, payload) {
       if (record) {
         const recordPath = path.relative(project, path.join(directory, document.path)).split(path.sep).join('/');
         if (record.path !== recordPath || edit.expected !== receiptFor(record)) S.fail('memory-record-changed', `Read the current record before editing: ${edit.id}`);
-        after = after.replace(record.text, () => edit.text?.trim() || '');
+        const original = slot.before.slice(record.start, record.end);
+        const replacement = edit.text === null ? '' : edit.text.trim() + original.slice(original.trimEnd().length);
+        slot.replacements.push({ start: record.start, end: record.end, text: replacement });
       } else {
         if (edit.expected !== null || edit.text === null) S.fail('memory-record-changed', `Record is absent: ${edit.id}`);
-        after = `${after.trimEnd()}\n\n${edit.text.trim()}\n`.trimStart();
+        slot.additions.push(edit.text.trim());
       }
     }
     if (item.intro) {
-      const parsed = sections(before || '');
-      const intro = before === null ? null : parsed.intro || (parsed.sections.length === 1 && !/^## /u.test(parsed.sections[0].text) ? before.trim() : '');
+      const parsed = sections(slot.before || '');
+      const intro = slot.before === null ? null : parsed.intro || (parsed.sections.length === 1 && !/^## /u.test(parsed.sections[0].text) ? slot.before.trim() : '');
       if (item.intro.before !== intro) S.fail('memory-record-changed', `Read the current document introduction: ${document.id}`);
       const replacement = item.intro.after;
       if (typeof replacement !== 'string' || sections(`${replacement.trim()}\n\n## sentinel\n`).intro !== replacement.trim()
           || replacement.includes('<!-- am:')) S.fail('memory-patch-invalid', 'Introduction must precede routed sections');
-      after = intro ? after.replace(intro, () => replacement.trim()) : `${replacement.trim()}\n\n${after.trimStart()}`;
+      const original = slot.before || '';
+      const start = original.length - original.trimStart().length;
+      slot.replacements.push({ start, end: start + (intro || '').length, text: replacement.trim() + (intro ? '' : '\n\n') });
     }
+  }
+  for (const move of moves) {
+    if (!move || typeof move.id !== 'string' || touched.has(move.id) || typeof move.from !== 'string'
+        || typeof move.to !== 'string' || move.from === move.to || typeof move.text !== 'string') {
+      S.fail('memory-patch-invalid', 'Each move needs a unique id, distinct from/to documents and text');
+    }
+    if (!/^## /u.test(move.text.trim()) || sections(move.text.trim()).sections.length !== 1) {
+      S.fail('memory-patch-invalid', 'Each moved section contains one routed level-2 section');
+    }
+    touched.add(move.id);
+    const sourceDoc = state.manifest.documents.find(doc => doc.id === move.from);
+    const destDoc = state.manifest.documents.find(doc => doc.id === move.to);
+    if (!sourceDoc || !destDoc) S.fail('memory-document-required', 'Move requires registered source and destination documents');
+    for (const doc of [sourceDoc, destDoc]) {
+      if (doc.kind === 'decision' && /^- (?:Status|상태): (?:accepted|deprecated|superseded)\s*$/m.test(sections(sources.get(doc.path) || '').intro)) {
+        S.fail('memory-patch-invalid', 'Preserve accepted ADR bodies; create a superseding decision.');
+      }
+      if (!['system-context', 'containers', 'component', 'context'].includes(doc.kind)) {
+        S.fail('memory-patch-invalid', 'Move sections only between architecture content documents.');
+      }
+    }
+    const record = corpus.byId.get(move.id);
+    const sourcePath = path.relative(project, path.join(directory, sourceDoc.path)).split(path.sep).join('/');
+    if (!record || record.path !== sourcePath || move.expected !== receiptFor(record)) {
+      S.fail('memory-record-changed', `Read the current record before moving: ${move.id}`);
+    }
+    if (move.replacement_id && (record.stable !== false || corpus.byId.has(move.replacement_id))) {
+      S.fail('memory-patch-invalid', 'Only unannotated sections can receive a new routed ID.');
+    }
+    documents.add(sourceDoc.id);
+    documents.add(destDoc.id);
+    const sourceSlot = ensureWorking(sourceDoc);
+    const destSlot = ensureWorking(destDoc);
+    sourceSlot.replacements.push({ start: record.start, end: record.end, text: '' });
+    destSlot.additions.push(move.text.trim());
+  }
+  const entries = [];
+  for (const { document, before, replacements, additions } of working.values()) {
+    let after = before || '';
+    let boundary = after.length;
+    for (const { start, end, text } of replacements.sort((a, b) => b.start - a.start || b.end - a.end)) {
+      if (end > boundary) S.fail('memory-patch-invalid', 'Document edits must not overlap');
+      after = after.slice(0, start) + text + after.slice(end);
+      boundary = start;
+    }
+    if (additions.length) after = [after.trimEnd(), ...additions].filter(Boolean).join('\n\n') + '\n';
     if (Buffer.byteLength(after) > 2 * 1024 * 1024) S.fail('memory-file-invalid', 'Document exceeds 2 MiB');
     sources.set(document.path, after);
     entries.push({ path: document.path, before: S.hash(before), after });
@@ -129,6 +192,15 @@ function preparePatch(state, sources, options, payload) {
   for (const item of patches) for (const edit of item.edits) {
     if (edit.replacement_id && (corpus.byId.get(edit.id)?.stable !== false || corpus.byId.has(edit.replacement_id))) S.fail('memory-patch-invalid', 'Only unannotated sections can receive a new routed ID.');
     if (edit.text === null ? next.byId.has(edit.id) : next.byId.get(edit.replacement_id || edit.id)?.text !== edit.text.trim()) S.fail('memory-patch-invalid', `Replacement must retain its routed ID: ${edit.id}`);
+  }
+  for (const move of moves) {
+    const finalId = move.replacement_id || move.id;
+    const destDoc = state.manifest.documents.find(doc => doc.id === move.to);
+    const destPath = path.relative(project, path.join(directory, destDoc.path)).split(path.sep).join('/');
+    const moved = next.byId.get(finalId);
+    if (!moved || moved.path !== destPath || moved.text !== move.text.trim()) {
+      S.fail('memory-patch-invalid', `Move must place the routed ID exactly once at the destination: ${move.id}`);
+    }
   }
   return { entries, documents: [...documents], ids: [...touched] };
 }

@@ -26,8 +26,11 @@ function normalizePath(value) {
 function sections(source) {
   const lines = source.split('\n');
   const starts = [];
+  let offset = 0;
   let fence = null;
   for (let index = 0; index < lines.length; index += 1) {
+    const start = offset;
+    offset += lines[index].length + 1;
     const line = lines[index].replace(/\r$/, '');
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (fence) {
@@ -35,15 +38,15 @@ function sections(source) {
       continue;
     }
     if (marker) { fence = marker[1]; continue; }
-    if (/^#{1,2} /.test(line) && (index > 0 || !line.startsWith('# '))) starts.push(index);
+    if (/^#{1,2} /.test(line) && (index > 0 || !line.startsWith('# '))) starts.push({ line: index + 1, start });
   }
-  if (!starts.length) return { intro: '', sections: [{ line: 1, text: source.trim() }] };
+  if (!starts.length) return { intro: '', sections: [{ line: 1, start: 0, end: source.length, text: source.trim() }] };
   return {
-    intro: lines.slice(0, starts[0]).join('\n').trim(),
-    sections: starts.map((start, index) => ({
-      line: start + 1,
-      text: lines.slice(start, starts[index + 1] ?? lines.length).join('\n').trim(),
-    })),
+    intro: source.slice(0, starts[0].start).trim(),
+    sections: starts.map(({ line, start }, index) => {
+      const end = starts[index + 1]?.start ?? source.length;
+      return { line, start, end, text: source.slice(start, end).trim() };
+    }),
   };
 }
 
@@ -127,6 +130,8 @@ function recordsFromSources(state, sources) {
         stable: Boolean(meta),
         path: path.relative(root, path.join(state.architectureRoot, document.path)).split(path.sep).join('/'),
         line: section.line,
+        start: section.start,
+        end: section.end,
         title: section.text.match(/^#{1,2} (.+)/m)?.[1]?.trim() || document.id,
         kind: document.kind,
         ...(decision ? { decision: { ...decision } } : {}),
@@ -159,7 +164,167 @@ function recordsFromSources(state, sources) {
       if (!byId.has(link)) fail('memory-link-missing', `${record.id}: missing required record ${link}`);
     }
   }
-  return { records, byId, revision: digest.digest('hex'), sourceBytes, state };
+  return { records, byId, revision: digest.digest('hex'), sourceBytes, state, sources };
+}
+
+function safeDecode(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+function headingAnchors(source) {
+  const anchors = new Set();
+  for (const line of outsideFences(source).split('\n')) {
+    const heading = /^ {0,3}#{1,6}\s+(.+)$/.exec(line.replace(/\r$/, ''));
+    if (!heading) continue;
+    const headingTitle = heading[1]
+      .replace(/\s+#+\s*$/, '')
+      .trim()
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    const base = headingTitle.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, '').replace(/ /g, '-');
+    let slug = base;
+    for (let suffix = 1; anchors.has(slug); suffix += 1) slug = `${base}-${suffix}`;
+    anchors.add(slug);
+  }
+  return anchors;
+}
+
+function addAncestors(set, relPath) {
+  let current = relPath;
+  while (current && current !== '.') {
+    set.add(current);
+    const slash = current.lastIndexOf('/');
+    current = slash > 0 ? current.slice(0, slash) : '';
+  }
+}
+
+function checkWarnings(corpus, options = {}) {
+  const { state } = corpus;
+  const projectRoot = path.resolve(state.projectRoot);
+  const archRoot = path.resolve(state.architectureRoot);
+  const sources = corpus.sources || new Map();
+  const anchorsByArchPath = new Map();
+  for (const [docPath, text] of sources) anchorsByArchPath.set(docPath, headingAnchors(text || ''));
+
+  let inventorySet = null;
+  let dirSet = null;
+  if (options.inventory) {
+    inventorySet = new Set(options.inventory);
+    dirSet = new Set();
+    for (const item of inventorySet) {
+      const slash = item.lastIndexOf('/');
+      if (slash > 0) addAncestors(dirSet, item.slice(0, slash));
+    }
+    const archRel = path.relative(projectRoot, archRoot).split(path.sep).join('/');
+    if (archRel && !archRel.startsWith('..') && !path.isAbsolute(archRel)) {
+      addAncestors(dirSet, archRel);
+      const manifestRel = `${archRel}/.architecture-memory/manifest.json`;
+      inventorySet.add(manifestRel);
+      addAncestors(dirSet, `${archRel}/.architecture-memory`);
+      for (const doc of state.manifest.documents) {
+        const docRepoRel = `${archRel}/${doc.path}`;
+        inventorySet.add(docRepoRel);
+        const slash = docRepoRel.lastIndexOf('/');
+        if (slash > 0) addAncestors(dirSet, docRepoRel.slice(0, slash));
+      }
+    }
+  }
+
+  const externalAnchors = new Map();
+  const warnings = [];
+  const seen = new Set();
+  function push(warning) {
+    const key = JSON.stringify(warning);
+    if (!seen.has(key)) { seen.add(key); warnings.push(warning); }
+  }
+
+  function insideDir(baseDir, candidate) {
+    const rel = path.relative(baseDir, candidate);
+    return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  }
+
+  function readExternalAnchors(destFullPath, repoRel) {
+    const cacheKey = repoRel ?? destFullPath;
+    if (externalAnchors.has(cacheKey)) return externalAnchors.get(cacheKey);
+    let text = null;
+    if (repoRel && options.readProjectFile) {
+      text = options.readProjectFile(repoRel);
+    } else {
+      try {
+        const realPath = fs.realpathSync(destFullPath);
+        if ((insideDir(projectRoot, realPath) || insideDir(archRoot, realPath)) && fs.statSync(realPath).isFile()) {
+          text = fs.readFileSync(realPath, 'utf8');
+        }
+      } catch { text = null; }
+    }
+    const result = typeof text === 'string' ? headingAnchors(text) : null;
+    externalAnchors.set(cacheKey, result);
+    return result;
+  }
+
+  for (const doc of state.manifest.documents) {
+    const source = sources.get(doc.path) || '';
+    const docFullPath = path.resolve(archRoot, ...doc.path.split('/'));
+    const docRelPath = path.relative(projectRoot, docFullPath).split(path.sep).join('/');
+    const stripped = outsideFences(source).replace(/`+[^`\r\n]*`+/g, '');
+    for (const match of stripped.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g)) {
+      const target = match[1];
+      if (target.includes('://') || target.startsWith('mailto:') || target.includes('<') || target.includes('>')) continue;
+      const hashIdx = target.indexOf('#');
+      const rawFile = (hashIdx >= 0 ? target.slice(0, hashIdx) : target).split('?')[0];
+      const rawFragment = hashIdx >= 0 ? target.slice(hashIdx + 1) : '';
+      const filePart = safeDecode(rawFile);
+      const fragment = safeDecode(rawFragment).toLowerCase();
+      const destFullPath = filePart ? path.resolve(path.dirname(docFullPath), filePart) : docFullPath;
+
+      if (!insideDir(projectRoot, destFullPath) && !insideDir(archRoot, destFullPath)) continue;
+      if (insideDir(archRoot, destFullPath)) {
+        const destArchRel = path.relative(archRoot, destFullPath).split(path.sep).join('/');
+        if (sources.has(destArchRel)) {
+          if (fragment && !anchorsByArchPath.get(destArchRel)?.has(fragment)) {
+            push({ code: 'broken-anchor', document: doc.id, path: docRelPath, target });
+          }
+          continue;
+        }
+      }
+
+      if (inventorySet && insideDir(projectRoot, destFullPath)) {
+        const repoRel = path.relative(projectRoot, destFullPath).split(path.sep).join('/');
+        const exists = !repoRel || inventorySet.has(repoRel) || dirSet.has(repoRel);
+        if (!exists) {
+          push({ code: 'broken-link', document: doc.id, path: docRelPath, target });
+        } else if (fragment && repoRel.toLowerCase().endsWith('.md') && inventorySet.has(repoRel)) {
+          const anchors = readExternalAnchors(destFullPath, repoRel);
+          if (anchors && !anchors.has(fragment)) {
+            push({ code: 'broken-anchor', document: doc.id, path: docRelPath, target });
+          }
+        }
+        continue;
+      }
+
+      if (!fs.existsSync(destFullPath)) {
+        push({ code: 'broken-link', document: doc.id, path: docRelPath, target });
+      } else if (fragment && destFullPath.toLowerCase().endsWith('.md')) {
+        const anchors = readExternalAnchors(destFullPath, null);
+        if (anchors && !anchors.has(fragment)) {
+          push({ code: 'broken-anchor', document: doc.id, path: docRelPath, target });
+        }
+      }
+    }
+  }
+
+  for (const record of corpus.records) {
+    if (record.lifecycle !== 'current') continue;
+    for (const scope of record.paths) {
+      const exists = inventorySet
+        ? (inventorySet.has(scope) || dirSet.has(scope))
+        : fs.existsSync(path.resolve(projectRoot, ...scope.split('/')));
+      if (!exists) {
+        push({ code: 'missing-path', id: record.id, document: record.document, path: record.path, scope });
+      }
+    }
+  }
+
+  return warnings;
 }
 
 function pointer(record) {
@@ -396,7 +561,7 @@ function main(argv = process.argv.slice(2)) {
     const result = command === 'search' ? search(corpus, options) : command === 'read' ? read(corpus, options)
       : command === 'lookup' ? lookup(corpus, options) : command === 'inspect' ? inspect(corpus, options) : {
       valid: true, documents: corpus.state.manifest.documents.length, records: corpus.records.length,
-      source_bytes: corpus.sourceBytes, revision: corpus.revision,
+      source_bytes: corpus.sourceBytes, revision: corpus.revision, warnings: checkWarnings(corpus),
     };
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
@@ -406,4 +571,4 @@ function main(argv = process.argv.slice(2)) {
 }
 
 if (require.main === module) main();
-module.exports = { loadRecords, recordsFromSources, sections, search, read, inspect, receiptFor, parseArgs, MAX_CORPUS_BYTES };
+module.exports = { loadRecords, recordsFromSources, sections, search, read, inspect, checkWarnings, headingAnchors, receiptFor, parseArgs, MAX_CORPUS_BYTES };

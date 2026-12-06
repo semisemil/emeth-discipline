@@ -1,11 +1,6 @@
 # Record durable context
 
-Apply the host's document rules already in context. Look up a host rule when it is needed to write the record:
-
-- Codex with GPT-6.2 models: [Documents and reports](../../rules/codex-gpt-6.2.md#documents-and-reports).
-- Codex with earlier models: [Documents and reports](../../rules/codex.md#documents-and-reports).
-- Claude Code: [Documents](../../rules/claude-code.md#documents).
-
+Follow [document-form.md](document-form.md) and [record-format.md](record-format.md) for section structure, current-state re-synthesis, document placement, and routing metadata.
 Use the manifest language and omit empty conditional sections or rows.
 Template placeholders describe content, not sentence form.
 
@@ -67,14 +62,14 @@ Commands target the pending init/update draft, or the connected architecture doc
 
 | Command | Input |
 |---|---|
-| `scaffold` | Create missing base files and their index; preserve existing content. |
-| `document` | `kind` (`context`, `system-context`, `containers`), `title`, optional `sections`. |
-| `component` | `title`, existing `container` (`CNT-…`), `reason`, optional `sections`. |
-| `decision` | `title`, `status` (`accepted` or `proposed`), Markdown `body`, `current` section update; optional `date` and `supersedes` ADR ID. |
+| `scaffold` | Create missing base files and their index; preserve existing content and extra documents. |
+| `document` | `kind` (`context`, `system-context`, `containers`), `title`, optional `slug` (`<kind>/<slug>.md`), optional `sections`. |
+| `component` | `title`, existing `container` (`CNT-…`), `reason`, optional `slug` (`components/<container>-<slug>.md`), optional `sections`. |
+| `decision` | `title`, `status` (`accepted` or `proposed`), Markdown `body`, `current` section reference or revision; optional `slug` (`decisions/ADR-xxxx-<slug>.md`), `date`, `paths`, and `supersedes` ADR ID. |
 | `read` | `ids`, with optional `seen`, `cursor`, `maxChars` for paged reads. |
 | `recover` | Resume interrupted authoring before retrying. |
 
-The writer allocates IDs, validates the document structure and maintains indexes and decision links. A decision date defaults to `unknown`; supply an established date as `YYYY-MM-DD`.
+The writer allocates IDs, validates the document structure and maintains indexes and decision links. A decision date defaults to `unknown`; supply an established date as `YYYY-MM-DD`. A `slug` must be a single path segment using letters, digits, hyphens, or underscores; omitting `slug` keeps the default filename.
 
 ### Section fields
 
@@ -88,7 +83,7 @@ The writer allocates IDs, validates the document structure and maintains indexes
 
 `confirmed/current` needs evidence for the wording; a user's reported fact remains attributed. `confirmed/planned` records an accepted target without asserting implementation; once inspected code realizes it, revise the section to `current` with that evidence. If a table mixes states, put each state and evidence beside its claim instead of confirming the whole section.
 
-For a decision's `current` input, use the section revision fields without `document` and describe the complete revised current effect with `current` or `planned` lifecycle.
+For a decision's `current` input, pass `{id, expected}` when the existing `current` or `planned` section already describes the decision's current effect accurately (the writer appends the ADR link without replacing the body). When the decision changes the current effect, supply the full section revision fields without `document` and describe the revised current state with `current` or `planned` lifecycle. Historical sections cannot be selected as `current`.
 
 Load [base-templates.md](base-templates.md) for a structural survey, [component-templates.md](component-templates.md) when L3 is needed, or [decision-templates.md](decision-templates.md) for ADR content. For section retirement or exact lifecycle/metadata edits, use [patching.md](patching.md).
 

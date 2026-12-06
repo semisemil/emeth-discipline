@@ -12,6 +12,8 @@ An empty batch returns `no-op`.
 `sections` uses the normal section fields and a registered `document` ID or unique kind.
 Existing sections retain confidence and lifecycle when those fields are omitted; reorganization cannot change their classification.
 New sections require both fields.
+To move an existing section, pass its `id` and `expected` receipt with a different registered `document` of kind `system-context`, `containers`, `component`, or `context`.
+Omit `body` to preserve it or supply revised Markdown.
 Optional local `ref` names let `links` and redirect destinations refer to new IDs as `@<ref>` within the same batch.
 The writer returns the allocated IDs under `refs`.
 
@@ -34,7 +36,6 @@ Accepted ADR bodies remain unchanged.
 
 `introductions: [{"document":"context","body":"# Project context\n\n<complete revised preamble>"}]` replaces a preamble in the same batch.
 Preserve its source scope and evidence limits with the affected sections.
-Keep Markdown destinations valid when renaming headings; the structural check validates routing IDs, not ordinary Markdown links or semantic equivalence.
 
 On a stale revision or receipt, reread and reconcile the batch.
 Resume interrupted publication with `author.js recover` instead of allocating new IDs.

@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseManifest, loadArchitecture, readArchitectureDocument } = require('../../../dashboard/architecture.js');
-const { recordsFromSources } = require('./memory.js');
+const { recordsFromSources, checkWarnings } = require('./memory.js');
 const S = require('./storage.js');
 const { git, isMemoryPath, sourceChanges } = require('./git-sources.js');
 const { CONFIG } = require('../../../lib/document-roots.js');
@@ -294,11 +294,41 @@ function prepareEntries(project, found, state) {
   return files.map(([file, after]) => ({ file, before: state.before[file] ?? null, after, after_hash: S.hash(after) }))
     .filter((entry) => entry.before !== entry.after_hash);
 }
+function appliedResult(project, directory, state) {
+  const publishedManifest = parseManifest(S.textFile(S.safePath(directory, MANIFEST), 256 * 1024));
+  const publishedSources = new Map(publishedManifest.documents.map((doc) => [doc.path, S.textFile(S.safePath(directory, doc.path))]));
+  const publishedCorpus = recordsFromSources({ projectRoot: project, architectureRoot: directory, manifest: publishedManifest }, publishedSources);
+  const allWarnings = checkWarnings(publishedCorpus, state.snapshot.revision ? {
+    inventory: git(project, ['ls-tree', '-r', '--name-only', '-z', state.snapshot.revision]).split('\0').filter(Boolean),
+    readProjectFile: (repoRel) => git(project, ['show', `${state.snapshot.revision}:./${repoRel}`], { optional: true }),
+  } : {});
+
+  const result = { status: 'applied', changed_files: state.entries.length, checkpoint: state.snapshot.revision,
+    warnings: [], warning_count: allWarnings.length };
+  let shortened = false;
+  for (const warning of allWarnings.slice(0, 25)) {
+    const display = { ...warning };
+    for (const key of ['target', 'scope']) {
+      if (display[key]?.length > 512) {
+        display[key] = display[key].slice(0, 511) + '…';
+        shortened = true;
+      }
+    }
+    result.warnings.push(display);
+    if (JSON.stringify(result).length >= MAX_OUTPUT - 1) {
+      result.warnings.pop();
+      break;
+    }
+  }
+  if (!shortened && result.warnings.length === allWarnings.length) delete result.warning_count;
+  return result;
+}
+
 function apply(project, { afterWrite } = {}) {
   const found = work(project);
   return S.exclusive(found.directory, () => {
     const state = loadState(found.directory);
-    if (state.phase === 'applied') return report(state, found.directory);
+    if (state.phase === 'applied') return appliedResult(project, found.directory, state);
     if (state.phase === 'draft') {
       state.entries = prepareEntries(project, found, state);
       // Check all before-images before publishing even the first document.
@@ -333,7 +363,7 @@ function apply(project, { afterWrite } = {}) {
     }
     for (const entry of state.entries) if (S.hash(S.textFile(publicationPath(project, found, entry.file))) !== entry.after_hash) S.fail('memory-target-changed', `Target changed during publication: ${entry.file}`);
     state.phase = 'applied'; saveState(found.directory, state);
-    return { status: 'applied', changed_files: state.entries.length, checkpoint: state.snapshot.revision };
+    return appliedResult(project, found.directory, state);
   });
 }
 function parseArgs(args) {
