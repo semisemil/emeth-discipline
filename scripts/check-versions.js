@@ -8,8 +8,10 @@ function checkVersions(root = path.resolve(__dirname, '../plugins/emeth-discipli
   const read = (directory) => JSON.parse(fs.readFileSync(path.join(root, directory, 'plugin.json'), 'utf8'));
   const codex = read('.codex-plugin');
   const claude = read('.claude-plugin');
-  if (!codex.version || codex.version !== claude.version || codex.name !== claude.name) {
-    throw new Error('Codex and Claude plugin names and versions must match the .codex-plugin/plugin.json source.');
+  const antigravity = read('.antigravity-plugin');
+  if (!codex.name || !codex.version || [claude, antigravity].some(manifest =>
+    manifest.name !== codex.name || manifest.version !== codex.version)) {
+    throw new Error('Codex, Claude and Antigravity plugin names and versions must match the .codex-plugin/plugin.json source.');
   }
   return codex.version;
 }

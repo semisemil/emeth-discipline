@@ -4,8 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 const codexRules = '# Shared fixture rules\nCodex fixture rules';
 
 const pluginRoot = path.resolve(__dirname, '../plugins/emeth-discipline');
@@ -19,7 +20,7 @@ function fixture(t) {
   fs.writeFileSync(path.join(plugin, 'skills/rules/codex.md'), 'Codex fixture rules');
   fs.writeFileSync(path.join(plugin, 'skills/rules/claude-code.md'), 'Claude fixture rules');
   const env = {
-    ...process.env, HOME: root, USERPROFILE: root, PLUGIN_ROOT: plugin,
+    ...hostIndependentEnv(), HOME: root, USERPROFILE: root, PLUGIN_ROOT: plugin,
     APPDATA: path.join(root, 'config'), XDG_CONFIG_HOME: path.join(root, 'config'),
     PLUGIN_DATA: path.join(root, 'plugin-data'),
   };
@@ -45,6 +46,119 @@ function output(result) {
   assert.equal(result.status, 0, result.stderr);
   return result.stdout ? JSON.parse(result.stdout) : {};
 }
+
+test('Antigravity identity takes precedence over plugin compatibility variables and resolves its state paths', () => {
+  const host = require('../plugins/emeth-discipline/lib/host');
+  const app = path.join(os.tmpdir(), 'agy-app');
+  const data = path.join(os.tmpdir(), 'agy-data');
+  const home = path.join(os.tmpdir(), 'agy-home');
+  for (const signals of [
+    { ANTIGRAVITY_AGENT: '1' },
+    { ANTIGRAVITY_CONVERSATION_ID: 'chat' },
+    { ANTIGRAVITY_APP_DATA_DIR: app },
+  ]) {
+    const env = { PLUGIN_ROOT: pluginRoot, PLUGIN_DATA: data, CODEX_THREAD_ID: 'codex', ...signals };
+    assert.equal(host.name(env), 'antigravity');
+    assert.equal(host.dataDir({ env }), data);
+    assert.equal(host.logDir({ env, homeDir: home }), path.join(data, 'log'));
+  }
+  const workspace = { ANTIGRAVITY_APP_DATA_DIR: app, PLUGIN_ROOT: pluginRoot };
+  assert.equal(host.dataDir({ env: workspace }), path.join(app, 'emeth-plugin-state'));
+  assert.equal(host.logDir({ env: workspace }), path.join(app, 'emeth-plugin-state', 'log'));
+  const noData = { ANTIGRAVITY_AGENT: '1', CLAUDE_PLUGIN_DATA: data };
+  assert.equal(host.dataDir({ env: noData }), null);
+  assert.equal(host.dataDir({ env: noData, temporaryFallback: true }), path.join(os.tmpdir(), 'emeth-antigravity-plugin-state'));
+  assert.equal(host.logDir({ env: noData, homeDir: home }), path.join(home, '.gemini', 'antigravity-cli', 'log'));
+  assert.equal(host.name({ PLUGIN_ROOT: pluginRoot, ANTIGRAVITY_AGENT: '0' }), 'codex');
+  assert.equal(host.name({ CLAUDE_PLUGIN_ROOT: pluginRoot }), 'claude');
+});
+
+test('Antigravity native hooks deliver distinct main and subagent rules and process each transcript turn once', async t => {
+  const f = fixture(t);
+  f.write('plugin/skills/rules/antigravity.md', 'Antigravity fixture rules\n<!-- main-only -->\nMain fixture rules\n<!-- /main-only -->\n<!-- subagent-only -->\nWorker fixture rules\n<!-- /subagent-only -->\n');
+  f.write('.emeth/work-records.json', '{"schema_version":1,"enabled":true}');
+  const transcriptPath = path.join(f.root, 'transcript_full.jsonl');
+  const prompt = '/emeth-discipline:design Inspect the result';
+  const env = f.env;
+  function call(event) {
+    return output(spawnSync(process.execPath, [path.join(f.plugin, 'hooks/antigravity.js')], {
+      cwd: f.plugin, env, encoding: 'utf8',
+      input: JSON.stringify({
+        cwd: f.root, modelName: 'pro', conversationId: 'main', rootConversationId: 'main',
+        transcriptPath, ...event,
+      }),
+    }));
+  }
+  const context = response => response.injectSteps?.[0]?.systemMessage?.systemMessage;
+  const main = context(call({ hookEventName: 'SessionStart' }));
+  const worker = context(call({ hookEventName: 'SessionStart', conversationId: 'worker' }));
+  assert.match(main, /Antigravity fixture rules\nMain fixture rules/);
+  assert.doesNotMatch(main, /Worker fixture rules|Codex fixture rules/);
+  assert.match(worker, /Antigravity fixture rules\nWorker fixture rules/);
+  assert.doesNotMatch(worker, /Main fixture rules/);
+  for (const text of [main, worker]) assert.match(text, /automatic work records: enabled/);
+
+  f.write('transcript_full.jsonl', JSON.stringify({ type: 'USER_INPUT', step_index: 0 }) + '\n');
+  const submit = (event = {}) => call({ hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: prompt, ...event });
+  assert.deepEqual(submit({ conversationId: 'worker' }), {});
+  assert.deepEqual(submit({ invocationNum: 1 }), {});
+  assert.deepEqual(submit({ lastUserInput: '' }), {});
+  const first = context(submit());
+  assert.match(first, /Next design number: DESIGN-0001/);
+  assert.ok(first.includes(path.join(env.PLUGIN_DATA, 'request-sources', 'main', 'step-0', 'input.md')));
+  assert.equal(fs.readFileSync(path.join(env.PLUGIN_DATA, 'request-sources', 'main', 'step-0', 'input.md'), 'utf8'), prompt);
+  fs.appendFileSync(transcriptPath, '{"type":"TOOL_RESULT","step_index":6}\n');
+  assert.deepEqual(submit({ initialNumSteps: 6 }), {}, 'Reactive wakeup is not a new user turn');
+  fs.appendFileSync(transcriptPath, '{"type":"USER_INPUT","step_index":7}\n{"partial":');
+  const second = context(submit({ initialNumSteps: 7 }));
+  assert.match(second, /Next design number: DESIGN-0001/);
+  assert.ok(second.includes(path.join(env.PLUGIN_DATA, 'request-sources', 'main', 'step-7', 'input.md')));
+  assert.deepEqual(submit(), {});
+  assert.match(context(submit({ conversationId: 'other', rootConversationId: 'other' })), /Next design number/);
+  const fallbackEvent = { transcriptPath: undefined, conversationId: 'fallback', rootConversationId: 'fallback' };
+  const initial = context(submit(fallbackEvent));
+  assert.match(initial, /Next design number/);
+  assert.deepEqual(submit({ ...fallbackEvent, initialNumSteps: 8 }), {});
+  const changed = context(submit({ ...fallbackEvent, lastUserInput: prompt + ' again' }));
+  const repeated = context(submit(fallbackEvent));
+  assert.match(changed, /Next design number/);
+  assert.match(repeated, /Next design number/);
+  assert.notEqual(initial, repeated, 'Nonconsecutive prompts must not share a fallback task ID');
+  assert.deepEqual(submit({ transcriptPath: undefined }), {}, 'A missing transcript does not repeat a known turn');
+
+  // Two independent hook processes must not both handle the same conversation turn.
+  const concurrent = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(f.plugin, 'hooks/antigravity.js')], { cwd: f.plugin, env, windowsHide: true });
+    let stdout = '', stderr = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', status => resolve({ status, stdout, stderr }));
+    child.stdin.end(JSON.stringify({
+      hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: prompt,
+      cwd: f.root, conversationId: 'concurrent', rootConversationId: 'concurrent', transcriptPath,
+    }));
+  });
+  const responses = (await Promise.all([concurrent(), concurrent()])).map(output);
+  assert.equal(responses.filter(response => context(response)).length, 1);
+  assert.equal(responses.filter(response => !Object.keys(response).length).length, 1);
+});
+
+test('Antigravity prompt composition selects only its host and audience rules and avoids slash-command suggestions', () => {
+  const { composeEmethPrompt, rulesFile } = require('../plugins/emeth-discipline/lib/rules-prompt');
+  assert.equal(rulesFile('antigravity', 'gpt-6.2-sol'), 'antigravity.md');
+  const main = composeEmethPrompt({ host: 'antigravity', audience: 'main', records: false });
+  const worker = composeEmethPrompt({ host: 'antigravity', audience: 'subagent', records: false });
+  assert.match(main, /Ask one concise question and wait only for dependent work/);
+  assert.doesNotMatch(main, /Return missing material information/);
+  assert.match(main, /name the skill when suggesting one\./);
+  assert.doesNotMatch(main, /include `\/emeth-discipline:<name>` when suggesting one/);
+  assert.match(worker, /Return missing material information/);
+  assert.doesNotMatch(worker, /Ask one concise question and wait only for dependent work|Next-step skills/);
+  for (const host of ['codex', 'claude']) {
+    assert.match(composeEmethPrompt({ host }), /include `\/emeth-discipline:<name>` when suggesting one/);
+  }
+});
 
 function requestSource(response) {
   const context = response.hookSpecificOutput?.additionalContext || '';

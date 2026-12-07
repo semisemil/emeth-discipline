@@ -1,6 +1,6 @@
 # Emeth
 
-**Codex, Claude Code용 개발 플러그인**
+**Codex, Claude Code, Antigravity용 개발 플러그인**
 
 ## ✨ 주요 기능
 
@@ -33,6 +33,8 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 | | Core | 194.3/196 | 6.7/14 | 6:52 | $1.684 |
 | **Sonnet 5.5 medium** | None | 195.3/196 | 6.3/14 | 4:00 | $0.574 |
 | | Core | 195.7/196 | 6.3/14 | 4:38 | $0.639 |
+| **Gemini 4 Neon high** | None | 195/196 | 8.3/14 | 13:35 | 미환산 |
+| | Core | 195/196 | 8.7/14 | 12:40 | 미환산 |
 
 [평가 항목과 회차별 결과](docs/benchmarks/README.md) / [원본 데이터](docs/benchmarks/superjson.json)
 
@@ -65,6 +67,22 @@ Claude Code에서 마켓플레이스를 추가한 다음 플러그인을 설치�
 /plugin marketplace add semisemil/emeth-discipline
 /plugin install emeth-discipline@emeth-discipline
 ```
+
+### Antigravity에서 설치
+
+Antigravity CLI에서 플러그인을 설치합니다.
+
+```bash
+agy plugin install https://github.com/semisemil/emeth-discipline/tree/main/plugins/emeth-discipline
+```
+
+로컬 저장소에서 바로 설치할 때는 `agy plugin install ./plugins/emeth-discipline`을 실행합니다.
+설치와 활성화 상태는 `agy plugin list`로 확인할 수 있습니다.
+
+### 호스트별 스킬 호출 방식
+
+- **Codex · Claude Code**: `/emeth-discipline:<스킬명>` 형식 또는 자연어로 요청합니다.
+- **Antigravity**: `/emeth-discipline:` 접두사 없이 스킬 이름이나 자연어로 요청합니다. 명시적 호출 전용 스킬은 스킬 이름을 직접 적어 요청하세요.
 
 ## 🚀 빠르게 사용하기
 
@@ -125,16 +143,6 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 | `/emeth-discipline:adaptive-reasoning` | 추론 강도 조절, Codex 전용 | 현재 모델에서 작업에 맞는 추론 강도 |
 
 관계도는 Graph Viewer가 연결되어 있으면 그래프 탭에, 없으면 답변에 Mermaid로 표시합니다.
-
-### 이전 명령을 사용했다면
-
-| 이전 명령 | 현재 사용 방법 |
-| --- | --- |
-| `code-exploration`, `map` | `explore`에 설명이나 관계도 요청 |
-| `architecture-coop`, `development-design` | `design`에 설계, 수정 또는 상태 확인 요청 |
-| `tenet-me`, `slop-check` | `review`에 검토 대상과 목적 전달 |
-| `architecture-memory-init`, `architecture-memory-update`, `architecture-memory-maintain` | `architecture-memory-manage`에 초기화, 갱신 또는 정리 요청 |
-| `start-implementation`, `ensemble`, `exact-port`, `refactor-proof`, `scope-integrity` | 구현, 후보 비교, 이식, 리팩터링 또는 완료 기준 확인을 자연어로 요청. 전체 작업 조율은 `get-it-done` 호출 |
 
 ## 🗂️ 이슈 기록
 

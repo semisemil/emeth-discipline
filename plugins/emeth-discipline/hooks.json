@@ -1,0 +1,6 @@
+{
+  "emeth-discipline": {
+    "SessionStart": [{ "type": "command", "command": "node ./hooks/antigravity.js", "timeout": 20 }],
+    "PreInvocation": [{ "type": "command", "command": "node ./hooks/antigravity.js", "timeout": 10 }]
+  }
+}

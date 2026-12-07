@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 const { buildProjectIndex, ProjectIndexService } = require('../plugins/emeth-discipline/dashboard/records/project-index.js');
 const { ArchitectureService } = require('../plugins/emeth-discipline/dashboard/architecture.js');
 const { nextDocumentId, DOCUMENT_SKILLS } = require('../plugins/emeth-discipline/lib/document-number.js');
@@ -22,7 +23,8 @@ function fixture(t, config) {
   fs.mkdirSync(path.join(project, '.emeth'), { recursive: true });
   const write = (file, content) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); };
   write(path.join(project, '.emeth/documents.json'), JSON.stringify({ schema_version: 1, ...(config ? config(vault) : { root: vault }) }));
-  const env = { ...process.env, APPDATA: path.join(temporary, 'config'), XDG_CONFIG_HOME: path.join(temporary, 'config') };
+  const env = { ...hostIndependentEnv(), APPDATA: path.join(temporary, 'config'), XDG_CONFIG_HOME: path.join(temporary, 'config'),
+    PLUGIN_ROOT: repo, PLUGIN_DATA: path.join(temporary, 'plugin-data') };
   t.after(() => { assert.equal(path.dirname(temporary), os.tmpdir()); fs.rmSync(temporary, { recursive: true, force: true }); });
   const cli = (file, args, input) => spawnSync(process.execPath, [path.join(repo, file), ...args], { input, env, encoding: 'utf8', windowsHide: true });
   const writer = (command, args = [], input) => {

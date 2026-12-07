@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,15 +11,13 @@ const pluginRoot = path.resolve(__dirname, '../plugins/emeth-discipline');
 const command = path.join(pluginRoot, 'lib/model-routing.js');
 
 test('model guidance uses the active host', () => {
-  const env = { ...process.env };
-  for (const key of [
-    'PLUGIN_DATA', 'PLUGIN_ROOT', 'CLAUDE_PLUGIN_DATA', 'CLAUDE_PLUGIN_ROOT',
-    'CODEX_THREAD_ID', 'CLAUDECODE',
-  ]) delete env[key];
+  const env = hostIndependentEnv();
   for (const [signals, file] of [
     [{ CODEX_THREAD_ID: 'active-codex-session' }, 'codex.md'],
     [{ CLAUDECODE: '1' }, 'claude-code.md'],
     [{ PLUGIN_ROOT: pluginRoot, CLAUDE_PLUGIN_ROOT: pluginRoot }, 'codex.md'],
+    [{ ANTIGRAVITY_AGENT: '1', PLUGIN_ROOT: pluginRoot }, 'antigravity.md'],
+    [{ ANTIGRAVITY_CONVERSATION_ID: 'active-agy-session' }, 'antigravity.md'],
   ]) {
     const result = spawnSync(process.execPath, [command], {
       cwd: __dirname, env: { ...env, ...signals }, encoding: 'utf8', windowsHide: true,
