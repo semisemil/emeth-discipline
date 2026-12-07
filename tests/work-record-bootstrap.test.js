@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 
 const plugin = path.resolve(__dirname, '../plugins/emeth-discipline');
 const hook = path.join(plugin, 'hooks/work-records.js');
@@ -15,7 +16,7 @@ function fixture(t, enabled = true) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10 }));
   const project = path.join(root, 'project');
   fs.mkdirSync(project);
-  const env = { ...process.env, HOME: root, USERPROFILE: root, CODEX_HOME: path.join(root, 'codex'),
+  const env = { ...hostIndependentEnv(), HOME: root, USERPROFILE: root, CODEX_HOME: path.join(root, 'codex'),
     APPDATA: path.join(root, 'config'), XDG_CONFIG_HOME: path.join(root, 'config'),
     PLUGIN_ROOT: plugin, PLUGIN_DATA: path.join(root, 'plugin-data'),
     CLAUDE_PLUGIN_ROOT: '', CLAUDE_PLUGIN_DATA: '' };

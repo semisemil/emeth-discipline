@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -12,7 +13,7 @@ const { registerProject, getRegistryPath } = require('../plugins/emeth-disciplin
 test('ordinary Codex hook supplies a writer and recording preserves the review state', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(),'emeth-work-record-'));
   t.after(() => fs.rmSync(root,{recursive:true,force:true}));
-  const env = { ...process.env, APPDATA:root, XDG_CONFIG_HOME:root, PLUGIN_ROOT:path.resolve('plugins/emeth-discipline') };
+  const env = { ...hostIndependentEnv(), APPDATA:root, XDG_CONFIG_HOME:root, PLUGIN_ROOT:path.resolve('plugins/emeth-discipline') };
   const registryPath = getRegistryPath({env});
   const registered = registerProject(root,{registryPath}).project;
   const input = {hook_event_name:'UserPromptSubmit',session_id:'test-chat',turn_id:'first',cwd:root,prompt:'Check this file'};
@@ -47,7 +48,7 @@ test('claude prompt hook follows the shared opt-in and supplies a usable task id
   const root = fs.mkdtempSync(path.join(os.tmpdir(),'emeth-inbox-hook-'));
   t.after(() => fs.rmSync(root,{recursive:true,force:true}));
   const plugin = path.resolve('plugins/emeth-discipline');
-  const env = { ...process.env, APPDATA:root, XDG_CONFIG_HOME:root, PLUGIN_ROOT:'', PLUGIN_DATA:'',
+  const env = { ...hostIndependentEnv(), APPDATA:root, XDG_CONFIG_HOME:root, PLUGIN_ROOT:'', PLUGIN_DATA:'',
     CLAUDE_PLUGIN_ROOT:plugin, CLAUDE_PLUGIN_DATA:root };
   const options = {registryPath:getRegistryPath({env})};
   const project = registerProject(root,options).project;
@@ -64,4 +65,35 @@ test('claude prompt hook follows the shared opt-in and supplies a usable task id
   assert.equal(readInbox([project],options).items[0].text,'Ready for review');
   run('skills/settings/scripts/settings.js',['inbox','off']);
   assert.doesNotMatch(submit(),/dashboard[\\/]inbox\.js/);
+});
+
+test('Antigravity prompt hook uses a stable namespaced inbox task per transcript turn', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-agy-inbox-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const plugin = path.resolve('plugins/emeth-discipline');
+  const env = { ...hostIndependentEnv(), APPDATA: root, XDG_CONFIG_HOME: root, PLUGIN_ROOT: plugin,
+    PLUGIN_DATA: '', ANTIGRAVITY_AGENT: '1', ANTIGRAVITY_APP_DATA_DIR: path.join(root, 'agy') };
+  const options = { registryPath: getRegistryPath({ env }) };
+  const project = registerProject(root, options).project;
+  const transcriptPath = path.join(root, 'transcript_full.jsonl');
+  const run = (file, args, input) => execFileSync(process.execPath, [path.join(plugin, file), ...args], { env, cwd: root, input, encoding: 'utf8' });
+  const submit = () => JSON.parse(run('hooks/antigravity.js', [], JSON.stringify({
+    hookEventName: 'PreInvocation', cwd: root, conversationId: 'chat', rootConversationId: 'chat',
+    invocationNum: 0, lastUserInput: 'Inspect the result', transcriptPath,
+  })));
+  fs.writeFileSync(transcriptPath, '{"type":"USER_INPUT","step_index":0}\n');
+  assert.deepEqual(submit(), {});
+  run('skills/settings/scripts/settings.js', ['inbox', 'on']);
+  for (const step of [7, 14]) {
+    fs.appendFileSync(transcriptPath, JSON.stringify({ type: 'USER_INPUT', step_index: step }) + '\n');
+    const text = submit().injectSteps[0].systemMessage.systemMessage;
+    const match = text.match(/inbox\.js" "([^"]+)" "([^"]+)"/);
+    assert.deepEqual(match.slice(1), ['antigravity:chat', `step-${step}`]);
+    run('dashboard/inbox.js', [match[1], match[2], 'result', 'Completed', `Turn ${step}`]);
+    assert.deepEqual(submit(), {});
+  }
+  assert.deepEqual(readInbox([project], options).items.map(item => item.text).sort(), ['Turn 14', 'Turn 7']);
+  run('skills/settings/scripts/settings.js', ['inbox', 'off']);
+  fs.appendFileSync(transcriptPath, '{"type":"USER_INPUT","step_index":21}\n');
+  assert.deepEqual(submit(), {});
 });

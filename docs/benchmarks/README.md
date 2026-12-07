@@ -25,6 +25,8 @@ DeepSWE 벤치마크 과제 1종 — 플러그인 적용 조건별 품질, 시�
 | Sonnet 5.5 medium | Core | 195.7/196 | 6.3/14 | 4분 38초 | $0.639 |
 | Fable 5.2 medium | None | 194.3/196 | 7/14 | 6분 47초 | $3.096 |
 | Fable 5.2 medium | Core | 194.7/196 | 7.3/14 | 6분 20초 | $2.889 |
+| Gemini 4 Neon high | None | 195/196 | 8.3/14 | 13분 35초 | 미환산 |
+| Gemini 4 Neon high | Core | 195/196 | 8.7/14 | 12분 40초 | 미환산 |
 | 6 Astra low | None | 196/196 | 4.3/14 | 4분 38초 | $1.110 |
 | 6 Astra low | Core | 196/196 | 4/14 | 4분 56초 | $1.276 |
 | 6.1 Sol medium | None | 195.7/196 | 4/14 | 6분 20초 | $0.272 |
@@ -42,10 +44,11 @@ Core 재측정은 Codex CLI 0.172.0과 플러그인 0.29.2에서 수행했습니
 조건별 측정 시점과 플러그인 버전이 다르므로, 현재 버전의 통제된 동시 비교로 해석하지 않습니다.
 
 같은 기준 코드와 과제 원문을 사용했습니다.
-GPT는 Codex에서, Claude는 Claude Code의 auto 권한 모드에서 실행했습니다.
+GPT는 Codex에서, Claude는 Claude Code의 auto 권한 모드에서, Gemini는 Antigravity CLI 1.5.25의 격리 환경에서 실행했습니다.
 None과 Core의 사용자 입력은 동일하며, Workflow는 입력 앞에 해당 스킬 호출을 붙였습니다.
 Workflow의 하위 역할은 부모와 같은 모델과 추론 수준으로 고정했습니다.
 6.2 Astra의 Light는 Codex의 `low` 설정입니다.
+Gemini 4 Neon high는 단가표가 등록되지 않아 비용을 미환산으로 남겼으며(평균 총 토큰 None 1,828,143 · Core 1,756,530, 0.96배), 초기 Core 1회(`core-1`)는 ESM 프로젝트에서 훅이 로드되지 않아 무효 처리해 제외하고 [원본 데이터](superjson.json)에 별도로 기록했습니다.
 2026-11-03 측정에서 설정이 달랐던 6회는 비교표에서 제외하고 [원본 데이터](superjson.json)에 별도로 기록했습니다.
 사전 검증과 외부 채점은 측정 시간과 비용에서 제외했습니다.
 비용은 부모와 하위 작업의 사용량을 합산한 API 단가 기준 추정치이며, 실제 청구액이 아닙니다.
@@ -63,6 +66,7 @@ Workflow의 하위 역할은 부모와 같은 모델과 추론 수준으로 고�
 | Opus 5.5 medium | 1.23배 | 1.22배 |
 | Sonnet 5.5 medium | 1.11배 | 1.16배 |
 | Fable 5.2 medium | 0.93배 | 0.94배 |
+| Gemini 4 Neon high | 미환산 | 0.93배 |
 | 6 Astra low | 1.15배 | 1.07배 |
 | 6.1 Sol medium | 1.34배 | 1.07배 |
 
@@ -131,6 +135,12 @@ Workflow의 하위 역할은 부모와 같은 모델과 추론 수준으로 고�
 | Fable 5.2 medium | Core | 1 | 195/196 | 8/14 | 6분 39초 | $2.988 |
 | Fable 5.2 medium | Core | 2 | 194/196 | 8/14 | 6분 23초 | $2.941 |
 | Fable 5.2 medium | Core | 3 | 195/196 | 6/14 | 5분 59초 | $2.738 |
+| Gemini 4 Neon high | None | 1 | 195/196 | 8/14 | 14분 47초 | 미환산 |
+| Gemini 4 Neon high | None | 2 | 195/196 | 8/14 | 12분 23초 | 미환산 |
+| Gemini 4 Neon high | None | 3 | 195/196 | 9/14 | 13분 37초 | 미환산 |
+| Gemini 4 Neon high | Core | 1 | 195/196 | 9/14 | 12분 14초 | 미환산 |
+| Gemini 4 Neon high | Core | 2 | 196/196 | 8/14 | 12분 47초 | 미환산 |
+| Gemini 4 Neon high | Core | 3 | 194/196 | 9/14 | 12분 59초 | 미환산 |
 | 6 Astra low | None | 1 | 196/196 | 6/14 | 5분 24초 | $1.145 |
 | 6 Astra low | None | 2 | 196/196 | 3/14 | 4분 18초 | $0.987 |
 | 6 Astra low | None | 3 | 196/196 | 4/14 | 4분 11초 | $1.199 |
@@ -181,6 +191,11 @@ Workflow의 하위 역할은 부모와 같은 모델과 추론 수준으로 고�
 - Fable 5.2 medium Core 1회차: 195/196
 - Fable 5.2 medium Core 2회차: 194/196
 - Fable 5.2 medium Core 3회차: 195/196
+- Gemini 4 Neon high None 1회차: 195/196
+- Gemini 4 Neon high None 2회차: 195/196
+- Gemini 4 Neon high None 3회차: 195/196
+- Gemini 4 Neon high Core 1회차: 195/196
+- Gemini 4 Neon high Core 3회차: 194/196
 - 6.1 Sol medium None 1회차: 195/196
 - 6.1 Sol medium Core 1회차: 195/196
 - 6.1 Sol medium Core 2회차: 194/196

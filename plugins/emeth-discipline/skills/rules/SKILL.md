@@ -3,7 +3,7 @@ name: rules
 when_to_use: "Explicit rules request."
 disable-model-invocation: true
 user-invocable: false
-description: "Apply Emeth's shared baseline rules for scope, authorization, evidence, language, compression, and code."
+description: "Internal Emeth baseline rules injected automatically by hooks; do not invoke directly."
 ---
 
 # Rules
@@ -40,7 +40,7 @@ Exclude record roots from general searches and inventories, including `--hidden`
 When authorized, use the supplied entry/contract or, if absent, read `references/work-records.md`.
 
 <!-- /records-only -->
-Apply the rules for the host running this conversation: [codex-gpt-6.2.md](codex-gpt-6.2.md), [codex.md](codex.md), or [claude-code.md](claude-code.md).
+Apply the rules for the host running this conversation: [codex-gpt-6.2.md](codex-gpt-6.2.md), [codex.md](codex.md), [claude-code.md](claude-code.md), or [antigravity.md](antigravity.md).
 
 ## Code
 

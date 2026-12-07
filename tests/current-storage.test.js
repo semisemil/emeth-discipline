@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 const repo = path.resolve(__dirname, '../plugins/emeth-discipline');
 
 function fixture(t) {
@@ -17,7 +18,7 @@ function fixture(t) {
     fs.writeFileSync(target, value);
   };
   const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-  const env = { ...process.env, APPDATA: path.join(root, 'config'), XDG_CONFIG_HOME: path.join(root, 'config'),
+  const env = { ...hostIndependentEnv(), APPDATA: path.join(root, 'config'), XDG_CONFIG_HOME: path.join(root, 'config'),
     PLUGIN_DATA: path.join(root, 'plugin'), HOME: root, USERPROFILE: root };
   return { root, write, read, env };
 }

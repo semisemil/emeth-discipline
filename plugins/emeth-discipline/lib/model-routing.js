@@ -8,6 +8,7 @@ const host = require('./host');
 const policies = {
   codex: 'codex.md',
   claude: 'claude-code.md',
+  antigravity: 'antigravity.md',
 };
 
 try {

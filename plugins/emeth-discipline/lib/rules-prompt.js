@@ -108,7 +108,7 @@ const HOST_RULES = /^Apply the rules for the host running this conversation: [^\
 const AUDIENCE_BLOCK = /<!-- (main|subagent)-only -->\r?\n([\s\S]*?)<!-- \/\1-only -->\r?\n?/g;
 // Record rules have nothing to exclude or authorize in projects without record roots or automatic records.
 const RECORDS_BLOCK = /<!-- records-only -->\r?\n([\s\S]*?)<!-- \/records-only -->\r?\n?/g;
-const HOST_FILES = Object.freeze({ codex: 'codex.md', claude: 'claude-code.md' });
+const HOST_FILES = Object.freeze({ codex: 'codex.md', claude: 'claude-code.md', antigravity: 'antigravity.md' });
 // GPT-6.2 follows OpenAI's 6.2 prompt guidance; earlier and unknown Codex models keep codex.md.
 const GPT_6_2 = /^gpt-6\.2(?:-|$)/;
 
@@ -131,7 +131,9 @@ function composeEmethPrompt(options = {}) {
     throw invalidPrompt('Emeth Discipline host-rules line must appear exactly once.', 'INVALID_HOST_SLOT', skillPath);
   }
   const hostRules = readFileWithRetry(hostPath).replace(/^\uFEFF/, '').trim();
-  const hostShared = host === 'codex' ? shared.replaceAll('`skills/rules/references/', '`references/') : shared;
+  const hostShared = host === 'codex' ? shared.replaceAll('`skills/rules/references/', '`references/')
+    : host === 'antigravity' ? shared.replace('include `/emeth-discipline:<name>` when suggesting one.', 'name the skill when suggesting one.')
+    : shared;
   const audience = options.audience === 'subagent' ? 'subagent' : 'main';
   const resolved = resolveReferences(hostShared.replace(HOST_RULES, () => hostRules), skillPath);
   if (audience === 'subagent' && options.inherited) {

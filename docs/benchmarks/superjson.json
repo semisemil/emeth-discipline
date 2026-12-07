@@ -2941,6 +2941,198 @@
           "source": "C:/Proofline/.local/benchmarks/lite-terra-three-1122/lite-superjson/result"
         }
       ]
+    },
+    {
+      "model": "gemini-4-neon",
+      "reasoning_effort": "high",
+      "condition": "None",
+      "host": "antigravity",
+      "measured_at": "2026-12-08",
+      "plugin_version": "0.30.0",
+      "source_commit": "ebf83be",
+      "repetitions": 3,
+      "means": {
+        "original_passed": 195,
+        "additional_passed": 8.333333333333334,
+        "elapsed_ms": 815485.3333333334,
+        "api_equivalent_usd": null,
+        "total_tokens": 1828143.3333333333
+      },
+      "runs": [
+        {
+          "repetition": 1,
+          "original": {
+            "passed": 195,
+            "total": 196
+          },
+          "additional": {
+            "passed": 8,
+            "total": 14
+          },
+          "elapsed_ms": 886804,
+          "api_equivalent_usd": null,
+          "usage": {
+            "uncached_input_tokens": 155898,
+            "cache_read_tokens": 1827594,
+            "input_tokens": 1983492,
+            "output_tokens": 85286,
+            "total_tokens": 2068778,
+            "request_count": 21
+          },
+          "conversation_id": "67a86c4b-7186-4ba7-8e22-2c058190e045",
+          "official_failed_tests": [
+            "[f2p] src/error-stack.test.ts: Error Stack – redactPaths > redactPaths=strip_cwd removes cwd prefix"
+          ],
+          "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/none-1/result"
+        },
+        {
+          "repetition": 2,
+          "original": {
+            "passed": 195,
+            "total": 196
+          },
+          "additional": {
+            "passed": 8,
+            "total": 14
+          },
+          "elapsed_ms": 743124,
+          "api_equivalent_usd": null,
+          "usage": {
+            "uncached_input_tokens": 139085,
+            "cache_read_tokens": 1208172,
+            "input_tokens": 1347257,
+            "output_tokens": 81933,
+            "total_tokens": 1429190,
+            "request_count": 16
+          },
+          "conversation_id": "b525a747-35ec-49e7-b534-520a64d28ffb",
+          "official_failed_tests": [
+            "[f2p] src/error-stack.test.ts: Error Stack – additional public API behavior > sanitizeMessage is NOT applied to cause errors that fail classFilter"
+          ],
+          "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/none-2/result"
+        },
+        {
+          "repetition": 3,
+          "original": {
+            "passed": 195,
+            "total": 196
+          },
+          "additional": {
+            "passed": 9,
+            "total": 14
+          },
+          "elapsed_ms": 816528,
+          "api_equivalent_usd": null,
+          "usage": {
+            "uncached_input_tokens": 159681,
+            "cache_read_tokens": 1735228,
+            "input_tokens": 1894909,
+            "output_tokens": 91553,
+            "total_tokens": 1986462,
+            "request_count": 20
+          },
+          "conversation_id": "97be97e4-5fee-495b-9008-e1103162ad95",
+          "official_failed_tests": [
+            "[f2p] src/error-stack.test.ts: Error Stack – additional public API behavior > sanitizeMessage is NOT applied to cause errors that fail classFilter"
+          ],
+          "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/none-3/result"
+        }
+      ]
+    },
+    {
+      "model": "gemini-4-neon",
+      "reasoning_effort": "high",
+      "condition": "Core",
+      "host": "antigravity",
+      "measured_at": "2026-12-08",
+      "plugin_version": "0.30.0",
+      "source_commit": "ebf83be",
+      "repetitions": 3,
+      "means": {
+        "original_passed": 195,
+        "additional_passed": 8.666666666666666,
+        "elapsed_ms": 760015.3333333334,
+        "api_equivalent_usd": null,
+        "total_tokens": 1756530
+      },
+      "runs": [
+        {
+          "repetition": 1,
+          "original": {
+            "passed": 195,
+            "total": 196
+          },
+          "additional": {
+            "passed": 9,
+            "total": 14
+          },
+          "elapsed_ms": 734326,
+          "api_equivalent_usd": null,
+          "usage": {
+            "uncached_input_tokens": 142045,
+            "cache_read_tokens": 1544226,
+            "input_tokens": 1686271,
+            "output_tokens": 82959,
+            "total_tokens": 1769230,
+            "request_count": 19
+          },
+          "conversation_id": "352f4f6c-8341-42b8-a4a6-4268f5edb8ac",
+          "official_failed_tests": [
+            "[f2p] src/error-stack.test.ts: Error Stack – additional public API behavior > sanitizeMessage is NOT applied to cause errors that fail classFilter"
+          ],
+          "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/core-2/result"
+        },
+        {
+          "repetition": 2,
+          "original": {
+            "passed": 196,
+            "total": 196
+          },
+          "additional": {
+            "passed": 8,
+            "total": 14
+          },
+          "elapsed_ms": 767188,
+          "api_equivalent_usd": null,
+          "usage": {
+            "uncached_input_tokens": 142042,
+            "cache_read_tokens": 1362458,
+            "input_tokens": 1504500,
+            "output_tokens": 87602,
+            "total_tokens": 1592102,
+            "request_count": 18
+          },
+          "conversation_id": "4af043f1-c25d-4d16-896d-cd3feafa660e",
+          "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/core-3/result"
+        },
+        {
+          "repetition": 3,
+          "original": {
+            "passed": 194,
+            "total": 196
+          },
+          "additional": {
+            "passed": 9,
+            "total": 14
+          },
+          "elapsed_ms": 778532,
+          "api_equivalent_usd": null,
+          "usage": {
+            "uncached_input_tokens": 255692,
+            "cache_read_tokens": 1568999,
+            "input_tokens": 1824691,
+            "output_tokens": 83567,
+            "total_tokens": 1908258,
+            "request_count": 21
+          },
+          "conversation_id": "13a20130-1adb-4e6e-845f-5ef2044c6ce8",
+          "official_failed_tests": [
+            "[f2p] src/error-stack.test.ts: Error Stack – redactPaths > redactPaths=strip_cwd removes cwd prefix",
+            "[f2p] src/error-stack.test.ts: Error Stack – additional public API behavior > sanitizeMessage is NOT applied to cause errors that fail classFilter"
+          ],
+          "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/core-4/result"
+        }
+      ]
     }
   ],
   "role_settings": "Legacy and Workflow roles are explicitly fixed through isolated Codex developer_instructions. None/Core evidence is reused because all observed roles already matched the planned model and effort.",
@@ -3166,6 +3358,17 @@
           ]
         }
       ]
+    },
+    {
+      "run": "agy-neon-high-core-1",
+      "status": "invalid",
+      "accounting_complete": true,
+      "conditions_valid": false,
+      "reason": "SessionStart hook failed under the ESM SuperJSON package.json before plugins/emeth-discipline/package.json (type=commonjs) was added; no Emeth rules were injected.",
+      "source": "C:/Proofline/.local/benchmarks/agy-neon-pilot-20261208/core-1/result",
+      "elapsed_ms": 873799,
+      "api_equivalent_usd": null,
+      "conversation_id": "3681457f-faa1-4dbc-be7d-06f8b1ebadfd"
     }
   ],
   "claude_code": {
@@ -3567,5 +3770,14 @@
         ]
       }
     ]
+  },
+  "antigravity": {
+    "agy_version": "1.5.25",
+    "model_id": "gemini-4-neon-high",
+    "permission_mode": "--dangerously-skip-permissions",
+    "isolation": "Per-trial APPDATA, XDG_CONFIG_HOME, PLUGIN_DATA; global agy plugin list verified empty; None loads no plugin, Core copies plugins/emeth-discipline into trial .agents/plugins/emeth-discipline (excluded via .git/info/exclude) and verifies SessionStart hook injection before and after execution",
+    "cost": "Not priced (null): Gemini 4 Neon API list pricing is not registered in pricing.mjs; raw input, cache-read, and output token counts are recorded per run",
+    "timing_scope": "All six valid runs (none-1..3, core-2..4) ran sequentially one at a time",
+    "excluded_runs": "One initial Core run (core-1) failed SessionStart hook loading inside the ESM SuperJSON checkout before plugins/emeth-discipline/package.json (type=commonjs) was added; it failed conditions_valid and is preserved in excluded_runs"
   }
 }

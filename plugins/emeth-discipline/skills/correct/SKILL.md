@@ -1,6 +1,6 @@
 ---
 name: correct
-description: "Investigate recurring project mistakes or prevent a specified incident from happening again."
+description: "Explicit request only: investigate recurring project mistakes or prevent a specified incident from happening again."
 disable-model-invocation: true
 ---
 

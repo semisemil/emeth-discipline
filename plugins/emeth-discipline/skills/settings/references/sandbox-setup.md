@@ -18,4 +18,4 @@ node -e "console.log(require(process.argv[1]).getDashboardConfigDir())" <plugin-
 After a successful Issue, Design or Memory write, retry only `node <plugin-root>/dashboard/register-project.js register --project-root <absolute-project-root>` and report registration separately.
 Accept `registered` or `no-op` for that retry.
 
-Follow the recovery steps for [Codex](codex.md) or [Claude Code](claude-code.md).
+Follow the recovery steps for [Codex](codex.md), [Claude Code](claude-code.md), or [Antigravity](antigravity.md).

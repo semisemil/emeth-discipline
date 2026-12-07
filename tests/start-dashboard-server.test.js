@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { hostIndependentEnv } = require('./helpers/host-environment');
 
 const {
   dashboardDirectory,
@@ -18,7 +19,7 @@ const processTimeoutMs = 20_000;
 
 function isolatedEnvironment(root) {
   return {
-    ...process.env,
+    ...hostIndependentEnv(),
     PLUGIN_DATA: path.join(root, 'plugin-data'),
     APPDATA: path.join(root, 'appdata'),
     HOME: path.join(root, 'home'),

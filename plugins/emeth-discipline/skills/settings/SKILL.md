@@ -2,7 +2,7 @@
 name: settings
 when_to_use: "Explicit request only: view or change Emeth settings, or manage the dashboard."
 disable-model-invocation: true
-description: View or change Emeth settings such as the dashboard inbox and automatic work recording, or register a project and manage the dashboard server.
+description: "Explicit request only: view or change Emeth settings such as the dashboard inbox and automatic work recording, or register a project and manage the dashboard server."
 argument-hint: "[status] | inbox on|off | records on|off | language ko|off | dashboard add|open|status|stop"
 ---
 
@@ -13,7 +13,7 @@ Resolve `<plugin-root>` from this SKILL.md; do not substitute a project-local sc
 
 ## Settings
 
-Settings apply to every registered project of this user across Codex and Claude Code, and each defaults to off.
+Settings apply to every registered project of this user across Codex, Claude Code, and Antigravity, and each defaults to off.
 
 | Command | Run |
 |---|---|

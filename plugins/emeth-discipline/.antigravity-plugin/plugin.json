@@ -1,0 +1,12 @@
+{
+  "name": "emeth-discipline",
+  "version": "0.31.0",
+  "author": {
+    "name": "semisemil",
+    "url": "https://github.com/semisemil"
+  },
+  "homepage": "https://github.com/semisemil/emeth-discipline",
+  "repository": "https://github.com/semisemil/emeth-discipline",
+  "license": "MIT",
+  "logo": "assets/icon.svg"
+}
