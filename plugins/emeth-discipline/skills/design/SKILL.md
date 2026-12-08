@@ -18,6 +18,6 @@ Architecture discussion alone does not require a Design document; a concrete dev
 Preserve the existing recording conditions: capture agreed durable architecture context through [architecture-memory](../architecture-memory/SKILL.md), and maintain related Designs only within the authorized record scope.
 
 Complete the requested design result with its decisions, rationale and material open choices.
-Apply [independent review](../../references/ensemble/workflow.md#independent-review) when delivering a newly selected design or a requested design checkpoint; saving already-settled choices or checking status does not require a new review.
+Apply [independent review](../../references/ensemble/workflow.md#independent-review) when delivering a newly selected design or a requested design checkpoint; saving already-settled choices, checking status, or mechanically extending an established shape does not require a new review.
 When invoked by another workflow, return the Design path, readiness, open matters and valid review evidence so the caller can continue; otherwise suggest further work only when the result calls for it.
 A design request alone does not authorize implementation.

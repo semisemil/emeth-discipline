@@ -158,6 +158,11 @@ test('Antigravity prompt composition selects only its host and audience rules an
   for (const host of ['codex', 'claude']) {
     assert.match(composeEmethPrompt({ host }), /include `\/emeth-discipline:<name>` when suggesting one/);
   }
+  const claudeSubagent = composeEmethPrompt({ host: 'claude', audience: 'subagent', records: false });
+  assert.match(claudeSubagent, /Aim for 1,000 generated tokens for your assignment/);
+  assert.doesNotMatch(composeEmethPrompt({ host: 'claude', audience: 'main', records: false }), /Aim for 1,000 generated tokens/);
+  assert.doesNotMatch(composeEmethPrompt({ host: 'codex', audience: 'subagent', records: false }), /Aim for 1,000 generated tokens/);
+  assert.doesNotMatch(worker, /Aim for 1,000 generated tokens/);
 });
 
 function requestSource(response) {

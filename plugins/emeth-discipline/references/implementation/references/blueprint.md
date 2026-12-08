@@ -15,12 +15,13 @@ For reused results, name their source and explain why they remain valid.
 
 ## Phase B: Sketch
 
-When selecting a new or changed internal design, run [ensemble](../../ensemble/workflow.md) to develop and compare two independent candidates before choosing the design.
+When a new or changed internal design involves competing structural directions, hard-to-reverse boundaries or state ownership, or an explicit request to compare alternatives, run [ensemble](../../ensemble/workflow.md) to develop and compare two independent candidates before choosing the design.
 Use the common task, relevant evidence and [blueprint/runner-prompt.md](blueprint/runner-prompt.md), applying [Design exploration](../../design-exploration.md).
 Supplied interfaces, types and required behavior constrain the candidates; explore how the internal structure satisfies them.
+When a single internal direction cleanly satisfies the requirements and existing architecture, draft the design directly in the calling conversation instead of dispatching candidates.
 For work that applies an already selected concrete design or mechanically follows an established shape, reuse that design while its contract and evidence remain valid.
 Cite the source, any completed candidate comparison and how they settle the affected responsibility, state ownership and data-flow decisions.
-At the start of Sketch, report whether you will generate candidates or reuse an existing design, naming the open internal decisions or the reuse evidence.
+At the start of Sketch, report whether you will generate candidates, draft directly, or reuse an existing design, naming the open internal decisions or the reuse evidence.
 Synthesize the selected design using [Design document form](../../../skills/design/references/document-form.md) before review.
 Apply [independent review](../../ensemble/workflow.md#independent-review) at its owning boundary.
 Select the design before dependent implementation.

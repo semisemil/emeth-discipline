@@ -16,11 +16,11 @@ If the target is vague ("why do we do it this way?" with no clear referent), mak
 
 For a bounded local history question, start with the relevant lines and a short commit summary (`git log --follow -n 5 --oneline -- <file>`). Use `git blame -L <start>,<end> -- <file>` to identify a specific change and `git show <commit> -- <path-at-commit>` only when its diff matters. If local evidence answers the question, report the rationale and its limits directly.
 
-For a question that needs external evidence, carry forward the relevant paths, symbols, commits and unresolved questions. Follow linked PRs or tickets only where they can explain the change. Investigate directly unless independent questions benefit from parallel investigators.
+For a question that needs external evidence, carry forward the relevant paths, symbols, commits and unresolved questions. Follow linked PRs or tickets only where they can explain the change. Investigate directly in the calling conversation by default; delegate only when unresolved rationale depends on multiple independent external sources whose parallel search or output isolation justifies separate investigators.
 
 ## Step 3. Delegate independent evidence questions
 
-Select each investigator's model and reasoning effort through [subagent selection guidance](../../../references/implementation/references/subagents.md#subagents) and use the [host tool mapping](../../../references/implementation/references/subagents.md#harness).
+Use this step only when Step 2 leaves material rationale gaps that require searching multiple independent external sources. Select each investigator's model and reasoning effort through [subagent selection guidance](../../../references/implementation/references/subagents.md#subagents) and use the [host tool mapping](../../../references/implementation/references/subagents.md#harness).
 
 Spawn every investigator as a general subagent with connected MCP tools available; the MCP-backed investigators depend on them. Where the host's read-only mode removes MCP access, spawn without that mode and state the write restriction in the assignment prompt.
 
@@ -40,8 +40,7 @@ Map each available MCP to one evidence category:
 
 Source control is always available through git and `gh`. For the other six, classify using the MCP name, server instructions, tool names, and resource descriptors. If an MCP could fit more than one category, choose the one matching its primary evidence. Record ambiguous cases in the coverage map.
 
-For delegated research, assign independent evidence questions and the tools needed to answer them.
-Run independent investigations concurrently.
+Connected MCP servers are candidate sources, not a mandatory spawn list. Select only the one or two categories most likely to resolve the current evidence gap for the question, and run those independent inquiries concurrently.
 
 Each investigator's prompt is [investigator prompt](why/investigator-prompt.md) filled in, plus:
 - the category playbook selected and adapted from the [source playbook index](why/source-playbook.md)
@@ -50,7 +49,7 @@ Each investigator's prompt is [investigator prompt](why/investigator-prompt.md) 
 
 ### Investigator roster, one per available evidence category
 
-Each category below is uniquely positioned to surface one shape of "why", shown after "Best at". Use it to know what to expect back, to name a gap when a category returns empty, and to choose sources that can resolve the current evidence gaps.
+Use the categories below to pick only the source types relevant to the open evidence gap, to name a gap when a searched category returns empty, and to note unsearched sources that could change the conclusion. Do not spawn an investigator for a category merely because its MCP is connected.
 
 1. **Source control** (git history, `gh` for PRs, code comments, tests). Available locally without a connected service. Best at *implementation-time rationale captured during review*.
 2. **Issue / ticket tracker** (e.g. Linear, Jira, GitHub Issues, Plane, Shortcut MCP). Best at *the product or business forcing function*. Strongest when the why is external to engineering.
