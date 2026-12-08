@@ -5,8 +5,7 @@
 Set one common task from the user's requirements and the current source evidence.
 State the artifact and open boundary each candidate owns, with distinct output paths.
 Fix the comparison criteria from the task and source evidence before dispatch.
-Start with two independent candidates.
-Add candidates when the task covers multiple design directions.
+Use candidate fan-out when competing design directions justify independent exploration. Start with two independent candidates, and add candidates only when distinct directions warrant it.
 Select their settings through [subagent selection guidance](../implementation/references/subagents.md#subagents).
 
 ## Phase B: Fan out

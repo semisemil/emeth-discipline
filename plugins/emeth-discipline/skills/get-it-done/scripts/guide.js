@@ -16,8 +16,8 @@ const stages = new Map([
     `Selection and grounding details: ${skills}/${implementation}#implementation-workflow and ${skills}/${blueprint}#phase-a-ground-the-problem`,
   ]],
   ['sketch', [
-    'Reuse a valid selected design for the same work. For a new or changed internal design, fix comparison criteria from the task and evidence before dispatching two independent candidates from that baseline, without a preferred solution. Give them the open design decisions and preserve supplied public contracts.',
-    'Compare the candidates against the fixed criteria. Select and synthesize one design before dependent implementation. Record the decisions, tradeoffs and verification criteria in the Design.',
+    'Reuse a valid selected design for the same work. When a new or changed internal design involves competing structural directions, hard-to-reverse boundaries, or an explicit request to compare alternatives, fix comparison criteria from the task and evidence before dispatching two independent candidates from that baseline without a preferred solution; otherwise draft the design directly in the calling conversation while preserving supplied public contracts.',
+    'When candidates were used, compare them against the fixed criteria and synthesize one design before dependent implementation. Record the decisions, tradeoffs and verification criteria in the Design.',
     `Candidate details: ${skills}/${blueprint}#phase-b-sketch and ${skills}/${ensemble}#phase-a-frame`,
   ]],
   ['design', [

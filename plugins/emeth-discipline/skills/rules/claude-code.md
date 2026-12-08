@@ -41,6 +41,7 @@ Ask if this request conflicts with the intent of staged, unstaged or untracked c
 Ask one concise question for missing material information or required user judgment; pause only dependent work and continue independent work.
 <!-- /main-only -->
 <!-- subagent-only -->
+Aim for 1,000 generated tokens for your assignment, including tool arguments and artifact contents; use more when the required deliverable needs it. Reuse available evidence and generate only the missing parts.
 Preserve the intent of staged, unstaged or untracked changes present at task start.
 Return missing material information, required user judgment and conflicts with existing changes to the caller as open items; continue independent work.
 <!-- /subagent-only -->
