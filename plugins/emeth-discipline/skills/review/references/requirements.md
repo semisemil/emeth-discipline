@@ -2,7 +2,8 @@
 
 ## Anchor the outcomes
 
-Derive required outcomes from source intent and accepted contracts, independently of the candidate flow and tests. For each, identify a final observation that distinguishes fulfillment from a plausible violation.
+Derive required outcomes from the original request and accepted contracts, independently of the proposed solution and tests. For each, identify a final observation that distinguishes fulfillment from a plausible violation.
+Where requirements overlap, determine which conditions apply together and to what. If plausible interpretations predict different outcomes, use a case that separates them and justify the expected result from the contract. Flag unresolved ambiguity rather than treating implementation and test agreement as proof.
 
 Read related Memory only when it affects a traced condition. A Memory entry supports a condition only as far as its own recorded evidence does; citing it adds no evidence.
 
@@ -12,15 +13,11 @@ For each outcome, trace necessary conditions, including omitted ones, backward t
 
 Conditions must hold through the final observation across applicable paths, including relevant failures, retries, and reused state. Separate necessary conditions from replaceable mechanisms.
 
-For example, if a completion notice promises durable storage, trace it back to evidence that storage is committed before the notice. A callback meaning only request acceptance leaves that guarantee unsupported.
-
-An observed result alone does not establish its prerequisites.
-
 ## Check gaps forward
 
 For each suspected gap, trace a concrete input or state allowed by the contract and evidence forward to the final observation. A supported scenario violating a required outcome establishes a defect; insufficient evidence leaves an unresolved condition with a stated way to settle it.
 
-Before implementation, assess proposed transitions and whether expected observations distinguish violations; future code and test results are not missing evidence. After implementation, distinguish code-inferred failures from failures observed in execution.
+Before implementation, challenge the decision's premises and completeness; future code and test results are not missing evidence. For integrated results, trace actual paths, including overlooked ones. Use a focused execution when it settles a material question the available evidence cannot. Distinguish inferred failures from observed ones.
 
 ## Return the findings
 

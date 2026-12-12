@@ -6,7 +6,7 @@ Use the [implementation role prompt](../../pstack/implementation-prompt.md) for 
 The calling conversation runs the playbook and retains coupled implementation and integration.
 Routed workflows keep their own roles and role prompts.
 
-**Defaults for every subagent call.** Pass the role prompt and [delegated-work contract](../../delegated-work.md) by path, with the assignment's source and owned artifact paths.
+Pass the role prompt by path with the assignment's sources and target. For artifact producers, include owned paths and the [delegated-work contract](../../delegated-work.md). Independent judges use the review procedure directly.
 Use background execution and keep connected tools available when the role needs them.
 
 **Model selection.** Explicit user settings take precedence over workflow settings and role defaults.
@@ -25,7 +25,7 @@ Attribute agreement to the independent reviewers.
 
 Keep work in the same session when its parts must coordinate decisions with each other as they progress, or when direct execution answers the question without bloating the calling context.
 When a delegate needs context already gathered in the parent conversation and benefits from shared prompt-prefix reuse, prefer the host's native conversation fork mechanism.
-Use a fresh independent context when delegating independent reviews, independent tests, bulk research, cross-model work, or self-contained parallel assignments whose outcome must not depend on parent reasoning.
+Use a fresh context for independent reviews and whenever parent history could bias the assignment. Fork for independent tests only from a factual baseline before solution choices or interpretations are exposed.
 Continue an assignment with its owner when correcting its artifact or reviewing affected corrections.
 Pass changed contracts, source paths and stopping conditions with the follow-up.
 
@@ -35,8 +35,8 @@ Pass changed contracts, source paths and stopping conditions with the follow-up.
 
 - **Subagents.** Choose the delegation mechanism from the assignment's context need:
   - **Shared-context fork:** use the host's native fork capability when the delegate must inherit parent conversation context and cache prefix.
-  - **Independent session:** when the delegate needs a fresh context without parent history, prefer an independent agent session tool provided by the host or surrounding environment when available and suited to the assignment; otherwise start a fresh subagent through the host's subagent tool without parent history. Give every fresh assignment its prescribed role prompt, self-contained output contract, and the paths to the task, grounding, and output artifacts.
-  - If the host provides no delegation tool, carry out the delegated steps yourself in order.
+  - **Independent session:** when the delegate needs a fresh context without parent history, prefer an independent agent session tool provided by the host or surrounding environment when available and suited to the assignment; otherwise start a fresh subagent through the host's subagent tool without parent history. Give every fresh assignment its prescribed role prompt, self-contained output contract, and the task and grounding by reference or exact text, with any owned output paths.
+  - If the host provides no delegation tool, perform feasible checks directly and disclose unmet independence requirements; self-review cannot satisfy them.
 - **Questions.** Use the host's structured-question tool, such as `request_user_input_async` in Codex. Without one, ask in chat with numbered options.
 - **Completion.** For delegated work, use the host completion mechanism. In Codex, follow the delegated work completion rules for [GPT-6.2 models](../../../skills/rules/codex-gpt-6.2.md#delegated-work-completion) or [earlier models](../../../skills/rules/codex.md#delegated-work-completion).
 

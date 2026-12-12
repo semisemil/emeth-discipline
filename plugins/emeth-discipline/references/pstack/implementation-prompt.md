@@ -6,10 +6,11 @@ Retrieve additional context when a decision needs evidence those inputs do not p
 
 For code, deliver the assigned behavior, its integration constraints and affected verification.
 For independent tests, first read the original requirements, prior public behavior at its baseline revision and relevant test conventions.
-Derive the inputs and expected results and express them in tests before reading candidate designs, design comparisons or the new implementation.
+Independently decide which situations matter for the assigned behavior and derive their expected results. Express them in tests before reading candidate designs, design comparisons or the new implementation.
 Use the accepted public interface as needed to call the behavior; design rationale and implementation choices do not define expected results.
 Then reconcile the tests with that interface and run them against the implementation.
-Cover decisive observable outcomes and required interactions, reusing relevant existing tests.
+Reuse existing checks. Add the smallest public scenarios that distinguish required outcomes from plausible violations the other checks would miss.
+Where competing interpretations predict different results, exercise that difference. Failure on an unimplemented baseline alone does not distinguish them.
 Show how each expected result follows from its contract, including when operation order or prior state changes that result.
 Unimplemented behavior can remain red when handing the tests to the integration owner.
 The owner integrates artifacts and verifies the complete public result.
