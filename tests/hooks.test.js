@@ -337,6 +337,33 @@ test('a mid-session switch to another Codex model generation replaces the inject
   assert.equal(submit('gpt-6.1-sol', { agent_id: 'worker' }), undefined);
   assert.ok(submit('gpt-6-astra').endsWith(codexRules));
   assert.equal(submit('gpt-6.2-sol', { session_id: 'unrecorded' }), undefined);
+  assert.ok(submit('gpt-6.3-astra', { session_id: 'unrecorded' }).endsWith('# Shared fixture rules\nAstra 6.3 fixture rules'));
+
+  f.write('plugin/skills/rules/SKILL.md',
+    '# Rules\n\n## Shared\n\nKeep this.\n\nApply the rules for the host running this conversation: fixture');
+  f.write('plugin/skills/rules/codex.md', '## Style\n\nBe clear.\nUse tables.\n\n## Review\n\nCheck evidence.');
+  f.write('plugin/skills/rules/codex-gpt-6.3-astra.md', '## Style\n\nBe clear.\n\n## Review\n\nCheck evidence.');
+  f.write('plugin/skills/rules/codex-gpt-6.2.md', '## Style\n\nBe clear.\n\n## Review\n\nVerify the result.');
+  const initial = output(f.run({ hook_event_name: 'SessionStart', source: 'compact', model: 'gpt-6.3-sol' }));
+  assert.match(initial.hookSpecificOutput.additionalContext, /## Shared[\s\S]*Use tables/);
+  const prefix = 'The active model changed. Emeth:\n';
+  assert.equal(submit('gpt-6.3-astra'), prefix + '## Style\nDrop:\nUse tables.');
+  assert.equal(submit('gpt-6.3-astra-fast'), undefined);
+  assert.equal(submit('gpt-6.2-sol', { agent_id: 'worker' }), undefined);
+  assert.equal(submit('gpt-6.2-sol'), prefix + '## Review\nReplace with:\nVerify the result.');
+  assert.equal(submit('gpt-6.3-sol'), prefix + '## Style\nAdd:\nUse tables.\n\n## Review\nReplace with:\nCheck evidence.');
+
+  // A one-line edit must not hide a reorder or quote rules changed on disk after injection.
+  f.write('plugin/skills/rules/codex-gpt-6.3-astra.md', '## Style\n\nUse tables.\nBe clear.\nBe brief.\n\n## Review\n\nCheck evidence.');
+  assert.equal(submit('gpt-6.3-astra'), prefix + '## Style\nReplace with:\nUse tables.\nBe clear.\nBe brief.');
+  f.write('plugin/skills/rules/codex-gpt-6.3-astra.md', '## Style\n\nBe clear.\nUse tables.\nNever sent.\n\n## Review\n\nCheck evidence.');
+  assert.equal(submit('gpt-6.3-sol'), prefix + '## Style\nReplace with:\nBe clear.\nUse tables.');
+
+  // Dropping a section needs an explicit reset, not just the surviving sections.
+  f.write('plugin/skills/rules/codex-gpt-6.3-astra.md', '## Style\n\nBe clear.');
+  const reset = submit('gpt-6.3-astra');
+  assert.match(reset, /^The active model changed\. These Emeth rules replace/);
+  assert.ok(reset.endsWith('# Rules\n\n## Shared\n\nKeep this.\n\n## Style\n\nBe clear.'));
 });
 
 test('project opt-in reaches fresh Codex workers and Claude sessions', t => {
