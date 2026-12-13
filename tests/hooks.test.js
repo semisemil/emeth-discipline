@@ -303,13 +303,17 @@ test('subagents receive caller-facing rules instead of user-facing presentation 
 
 test('Codex sessions and workers receive the rules for their GPT model generation', t => {
   const f = fixture(t);
+  fs.writeFileSync(path.join(f.plugin, 'skills/rules/codex-gpt-6.3-astra.md'), 'Astra 6.3 fixture rules');
   fs.writeFileSync(path.join(f.plugin, 'skills/rules/codex-gpt-6.2.md'), 'GPT-6.2 fixture rules');
   const rules = event => output(f.run(event)).hookSpecificOutput.additionalContext;
   for (const model of ['gpt-6.2-astra', 'gpt-6.2-sol']) {
     assert.equal(rules({ hook_event_name: 'SessionStart', source: 'startup', model }), '# Shared fixture rules\nGPT-6.2 fixture rules');
     assert.equal(rules({ hook_event_name: 'SubagentStart', agent_id: 'worker', model }), '# Shared fixture rules\nGPT-6.2 fixture rules');
   }
-  for (const model of ['gpt-6.1-sol', 'gpt-6-astra', undefined]) {
+  const model = 'gpt-6.3-astra';
+  assert.equal(rules({ hook_event_name: 'SessionStart', source: 'startup', model }), '# Shared fixture rules\nAstra 6.3 fixture rules');
+  assert.equal(rules({ hook_event_name: 'SubagentStart', agent_id: 'worker', model }), '# Shared fixture rules\nAstra 6.3 fixture rules');
+  for (const model of ['gpt-6.3-sol', 'gpt-6.1-sol', 'gpt-6-astra', undefined]) {
     assert.equal(rules({ hook_event_name: 'SessionStart', source: 'startup', model }), codexRules);
   }
   const claudeEnv = { PLUGIN_ROOT: '', PLUGIN_DATA: '', CLAUDE_PLUGIN_ROOT: f.plugin, CLAUDE_PLUGIN_DATA: path.join(f.root, 'claude-data') };
@@ -319,6 +323,7 @@ test('Codex sessions and workers receive the rules for their GPT model generatio
 
 test('a mid-session switch to another Codex model generation replaces the injected rules', t => {
   const f = fixture(t);
+  fs.writeFileSync(path.join(f.plugin, 'skills/rules/codex-gpt-6.3-astra.md'), 'Astra 6.3 fixture rules');
   fs.writeFileSync(path.join(f.plugin, 'skills/rules/codex-gpt-6.2.md'), 'GPT-6.2 fixture rules');
   const submit = (model, event = {}) => output(f.run({ prompt: 'Continue.', model, ...event })).hookSpecificOutput?.additionalContext;
   output(f.run({ hook_event_name: 'SessionStart', source: 'startup', model: 'gpt-6.1-sol' }));
@@ -327,6 +332,8 @@ test('a mid-session switch to another Codex model generation replaces the inject
   assert.match(switched, /^The active model changed\. These Emeth rules replace/);
   assert.ok(switched.endsWith('# Shared fixture rules\nGPT-6.2 fixture rules'));
   assert.equal(submit('gpt-6.2-sol'), undefined);
+  assert.ok(submit('gpt-6.3-astra').endsWith('# Shared fixture rules\nAstra 6.3 fixture rules'));
+  assert.equal(submit('gpt-6.3-astra'), undefined);
   assert.equal(submit('gpt-6.1-sol', { agent_id: 'worker' }), undefined);
   assert.ok(submit('gpt-6-astra').endsWith(codexRules));
   assert.equal(submit('gpt-6.2-sol', { session_id: 'unrecorded' }), undefined);
@@ -357,6 +364,7 @@ test('main-only rules dynamically inject public explicit-only skills without lea
   for (const options of [
     { host: 'codex', audience: 'main', records: false },
     { host: 'codex', model: 'gpt-6.2-sol', audience: 'main', records: false },
+    { host: 'codex', model: 'gpt-6.3-astra', audience: 'main', records: false },
     { host: 'claude', audience: 'main', records: false },
   ]) {
     const mainPrompt = composeEmethPrompt({ pluginRoot, ...options });
@@ -374,6 +382,7 @@ test('main-only rules dynamically inject public explicit-only skills without lea
   for (const options of [
     { host: 'codex', audience: 'subagent', records: false },
     { host: 'codex', audience: 'subagent', inherited: true, records: false },
+    { host: 'codex', model: 'gpt-6.3-astra', audience: 'subagent', records: false },
     { host: 'claude', audience: 'subagent', records: false },
   ]) {
     const subPrompt = composeEmethPrompt({ pluginRoot, ...options });

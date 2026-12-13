@@ -40,7 +40,7 @@ Exclude record roots from general searches and inventories, including `--hidden`
 When authorized, use the supplied entry/contract or, if absent, read `references/work-records.md`.
 
 <!-- /records-only -->
-Apply the rules for the host running this conversation: [codex-gpt-6.2.md](codex-gpt-6.2.md), [codex.md](codex.md), [claude-code.md](claude-code.md), or [antigravity.md](antigravity.md).
+Apply the rules for the host running this conversation: [Codex GPT-6.3 Astra](codex-gpt-6.3-astra.md), [Codex GPT-6.2](codex-gpt-6.2.md), [other Codex models](codex.md), [Claude Code](claude-code.md), or [Antigravity](antigravity.md).
 
 ## Code
 

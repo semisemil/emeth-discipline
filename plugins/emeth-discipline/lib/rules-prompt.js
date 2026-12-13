@@ -109,11 +109,12 @@ const AUDIENCE_BLOCK = /<!-- (main|subagent)-only -->\r?\n([\s\S]*?)<!-- \/\1-on
 // Record rules have nothing to exclude or authorize in projects without record roots or automatic records.
 const RECORDS_BLOCK = /<!-- records-only -->\r?\n([\s\S]*?)<!-- \/records-only -->\r?\n?/g;
 const HOST_FILES = Object.freeze({ codex: 'codex.md', claude: 'claude-code.md', antigravity: 'antigravity.md' });
-// GPT-6.2 follows OpenAI's 6.2 prompt guidance; earlier and unknown Codex models keep codex.md.
-const GPT_6_2 = /^gpt-6\.2(?:-|$)/;
-
 function rulesFile(host, model) {
-  if (host === 'codex' && GPT_6_2.test(typeof model === 'string' ? model.trim() : '')) return 'codex-gpt-6.2.md';
+  if (host === 'codex' && typeof model === 'string') {
+    const id = model.trim();
+    if (/^gpt-6\.3-astra(?:-|$)/.test(id)) return 'codex-gpt-6.3-astra.md';
+    if (/^gpt-6\.2(?:-|$)/.test(id)) return 'codex-gpt-6.2.md';
+  }
   return HOST_FILES[host];
 }
 
