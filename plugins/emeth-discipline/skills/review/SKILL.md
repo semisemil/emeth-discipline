@@ -6,7 +6,9 @@ when_to_use: "Requested assessment of requirements, designs, code, documents or 
 
 # Review
 
-Use [requirements and counterexamples](references/requirements.md) to assess the requested outcomes and affected existing behavior independently.
+Read the contract first. For disputed outcomes, state the expected result and deciding clause, or what remains open.
+Before reading the implementation, challenge changed tests. Which expectation has the weakest basis in the contract? Try to satisfy overlapping clauses together. A rule defining an operation's effect does not waive a limit on where it applies. Check that limit for each subject it governs unless the contract grants an exception. Then review the implementation for shared mistakes. Even if the disputed expectation were corrected, what other failures could still pass the tests? Probe distinct risks together and account for unexpected results.
+Use [requirements and counterexamples](references/requirements.md) to assess requested outcomes and affected existing behavior independently.
 Use [quality guidance](references/quality/workflow.md) for requested quality assessments or when a specific code, document or UI risk calls for it.
 Ordinary feature implementation follows the shared rules without invoking review.
 
@@ -14,6 +16,5 @@ When authorized to change the structure, perform the refactor and apply [structu
 When authorized to port behavior, implement the target and verify it by [source comparison](../../references/exact-port/workflow.md).
 For review-only requests, assess the supplied result against the applicable contract without changing files.
 
-Return a verdict with material findings, their locations, evidence, impact and unresolved limits. A direct review ends with these findings and any follow-up they warrant.
-As an independent judge, send an early finding only when it changes work in progress or needs an immediate decision. Otherwise return findings together. The caller coordinates corrections.
-On recheck, start with what changed since the last verdict. Reuse unaffected evidence and follow the effects of the correction wherever they could invalidate a conclusion or introduce a new defect.
+Return a verdict with material findings, locations, evidence, impact and unresolved limits. A direct review ends there.
+As judge, group findings unless one changes ongoing work or needs an immediate decision. The caller coordinates fixes. Recheck changes and their effects, reusing unaffected evidence.
