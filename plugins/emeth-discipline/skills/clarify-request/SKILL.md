@@ -16,7 +16,7 @@ Establish from the conversation and relevant sources:
 - **Scope:** required outcomes, boundaries, constraints, priorities, dependencies and deliverable format where material. Separate delegated choices from user decisions.
 - **Completion:** observable conditions and verification, grounded in agreed examples, references or supported targets. Distinguish delivery acceptance from impact measurable only after delivery.
 
-Resolve facts from available materials. If materially different user outcomes still fit, use Intent for that gap only. Resume here with the decisions, asking only about remaining choices that change scope or completion.
+Resolve facts from available materials. If materially different user outcomes still fit, follow [Intent](../intent/SKILL.md) for that gap **before asking the first question**. Resume here with the decisions, asking only about remaining choices that change scope or completion.
 Surface missing failure or boundary behavior and its consequences.
 Resolve decisions needed to define the work; represent remaining uncertainties as investigation work or explicit decisions to be made.
 
