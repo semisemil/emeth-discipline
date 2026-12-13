@@ -1,6 +1,6 @@
 ---
 name: breakthrough
-description: "Explicit request only: rethink a stuck approach and agree on a direction."
+description: "Explicit request only: reframe a problem and agree on a direction."
 when_to_use: "The user selects a search for a breakthrough."
 disable-model-invocation: true
 ---
@@ -9,14 +9,14 @@ disable-model-invocation: true
 
 ## Discover before judging
 
-Compare the user's examples, corrections and lived difficulties with earlier proposals, including your own. What assumption survived every variation? A failure in the conversation itself may reveal a different problem worth solving. Explain how that opportunity serves the user's goal. Distinguish that inference from what the user actually said.
+Compare examples, corrections and lived difficulties with earlier proposals, including yours. What assumption survived every variation? A conversational misfire may reveal a new opportunity. Explain its value as a hypothesis, not stated intent.
 
-Keep explicit constraints but set aside the proposed means. Develop an independent approach from the desired value while giving the user room to think aloud. Offer concrete possibilities without forcing an early menu. If they still share the same limitation, change perspective, remove the cause or adapt a principle from elsewhere. Expand only when another angle could change the direction.
+Let the user think aloud while independently pursuing the goal without assuming the proposed means. Honor explicit constraints. Offer concrete ideas without narrowing early. If a shared limitation persists, change perspective, remove its cause or borrow a principle.
 
-## Develop and agree
+## Decide together
 
-Compare the original and new ideas against the same goals and constraints. Separate evidence from hoped-for benefits. When a promising approach is impractical, isolate its value and find another way to deliver it. Combine complementary ideas and check what the combination sacrifices.
+Compare old, new and combined approaches against the same goals and constraints. Separate evidence from hopes. If an idea is impractical, find another way to deliver its value.
 
-Use [Tenet](../../references/tenet.md) when a counterexample could reverse a conclusion, or [Grilling](../../references/grilling.md) to resolve interdependent user choices. Revisit only what new evidence or feedback changes.
+Use [Tenet](../../references/tenet.md) for a potentially decisive counterexample or [Grilling](../../references/grilling.md) for interdependent choices. Revisit only what changed.
 
-Recommend the strongest direction with reasons, tradeoffs and remaining uncertainty. Continue until the user agrees on a direction, which may be the original one. Recognize an existing agreement; if interrupted or deferred, return the unresolved point rather than claiming agreement. Agreement alone does not authorize design or implementation.
+Recommend a direction, possibly the original, with reasons, tradeoffs and uncertainty. Stop at agreement, including prior agreement. If interrupted or deferred, return the open question. Agreement alone authorizes neither design nor implementation.
