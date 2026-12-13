@@ -17,7 +17,9 @@ Conditions must hold through the final observation across applicable paths, incl
 
 For each suspected gap, trace a concrete input or state allowed by the contract and evidence forward to the final observation. A supported scenario violating a required outcome establishes a defect; insufficient evidence leaves an unresolved condition with a stated way to settle it.
 
-Before implementation, challenge the decision's premises and completeness; future code and test results are not missing evidence. For integrated results, trace actual paths, including overlooked ones. Use a focused execution when it settles a material question the available evidence cannot. Distinguish inferred failures from observed ones.
+Before implementation, challenge the decision's premises and completeness; future code and test results are not missing evidence.
+For integrated results, identify what the actual path assumes for a consequential decision to be valid. Look for an allowed case that breaks that assumption while existing checks still pass. Trace its effect to the public outcome, including paths the tests omit.
+Use a focused execution when it settles a material question the available evidence cannot. Distinguish inferred failures from observed ones.
 
 ## Return the findings
 

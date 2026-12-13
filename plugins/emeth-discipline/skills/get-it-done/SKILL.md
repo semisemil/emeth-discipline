@@ -31,6 +31,9 @@ Progress on independent work while waiting. Use bounded waits when nothing else 
 
 ## Integration
 
-Run required checks and any independent tests on the integrated artifact. Close uncovered gaps with the smallest discriminating check or observation. Reopen independent work for new gaps that require it.
-When evidence conflicts, trace it to the expectation, implementation or design premise before correcting the responsible part. A valid counterexample blocks clearance even without a runnable reproduction. Have the owner fix material findings and rerun affected checks. Send the same judge the changes since review and new evidence for recheck. Escalate unresolved contract decisions to the user. Report unmet requirements and unverified outcomes rather than claiming completion.
+Run required checks and any independent tests on the integrated artifact. For material decisions, judge what the evidence rules out, not just whether checks pass. If a plausible mistake remains indistinguishable, close that gap with the smallest decisive observation. Reopen independent work only where needed.
+When evidence conflicts, trace it to the expectation, implementation or design premise. If an independent test and the implementation disagree, compare both predictions with the original contract before correcting the unsupported part.
+Carry material interpretation disputes into the assigned review even after the test passes. Give the judge the distinguishing input and original requirements without either side's conclusion. Have the judge derive the expected outcome before inspecting the competing answers.
+
+A valid counterexample blocks clearance even without a runnable reproduction. Have the owner fix material findings and rerun affected checks. Send the same judge the changes since review and new evidence for recheck. Escalate unresolved contract decisions to the user. Report unmet requirements and unverified outcomes rather than claiming completion.
 When project instructions name a test harness or missing or unusable test infrastructure blocks required verification, follow [project harness](../../references/workflow/verification.md#project-harness) and resume verification with the returned commands and evidence.
