@@ -602,6 +602,8 @@ function buildProjectIndex(project, options = {}) {
       risk: issue.risk,
       current_summary: issue.currentSummary,
       next_action: issue.nextAction,
+      blocker: issue.blocker,
+      unblock_condition: issue.unblockCondition,
       updated_at: issue.updatedAt,
       plan_ids: [...issueLinks.plan].sort(),
       spec_ids: [...issueLinks.spec].sort(),

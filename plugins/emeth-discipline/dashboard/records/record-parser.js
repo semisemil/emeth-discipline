@@ -396,6 +396,8 @@ function parseCurrentRecord(options) {
       risk: view.risk,
       currentSummary: view.currentSummary,
       nextAction: view.nextAction,
+      blocker: view.blocker,
+      unblockCondition: view.unblockCondition,
       context: Array.isArray(view.context) ? view.context : [],
       relatedIssues: [],
       source: {

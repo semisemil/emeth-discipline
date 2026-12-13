@@ -154,6 +154,10 @@ test('all seven flow rules use active open or doing separately from blocked', (t
   writeIssue(root, flowIssue('PL-0108', 'blocked', [{ kind: 'Spec', location: blockedCompletedSpec }]));
 
   const result = buildProjectIndex(project(root)).publicIndex;
+  const blocked = result.issues.find(item => item.id === 'PL-0108');
+  assert.equal(blocked.blocker, 'External condition');
+  assert.equal(blocked.unblock_condition, 'External condition resolved');
+  assert.equal(blocked.events, undefined);
   const signalFor = (issueId, signal) => result.flow_signals.some((item) => (
     item.target.kind === 'issue' && item.target.id === issueId && item.signal === signal
   ));

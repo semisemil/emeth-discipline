@@ -20,18 +20,18 @@
       : initialLocation.has('design') ? 'documents' : 'work',
     globalSearch: '',
     projectSearch: '',
-    issueQuick: 'active',
+    issueQuick: 'all',
     issueType: 'all',
     issueStatus: 'all',
     issueRisk: 'all',
-    issueSort: 'id-asc',
-    workScrollLeft: 0,
+    issueSort: 'date-desc',
     documentKind: 'all',
     documentStatus: 'all',
     documentSort: 'date-desc',
     workListCollapsed: false,
     documentListCollapsed: false,
-    expandedIssues: new Set(),
+    selectedIssue: null,
+    issueProgress: new Map(),
     selectedDocument: null,
     documents: new Map(),
     documentErrors: new Map(),
@@ -260,6 +260,7 @@
       }
       if (refresh || previousReadAt !== index.read_at) {
         documentRequestGate.invalidate();
+        state.issueProgress.clear();
         state.documents.clear();
         state.documentErrors.clear();
         documentsInvalidated = true;
@@ -277,6 +278,7 @@
     renderStatus();
     updateContext();
     renderProjects();
+    if (updateProjects && state.view === 'work' && previousReadAt && !documentsInvalidated && state.index) return;
     renderView();
     if (documentsInvalidated && state.view === 'documents' && state.selectedDocument) {
       await loadDocument(state.selectedDocument);
@@ -305,7 +307,8 @@
     indexRequestGate.invalidate();
     state.selectedProjectId = project.id;
     state.index = null;
-    state.expandedIssues.clear();
+    state.selectedIssue = null;
+    state.issueProgress.clear();
     state.selectedDocument = null;
     documentRequestGate.invalidate();
     state.documents.clear();
@@ -477,7 +480,7 @@
       item.setAttribute('aria-label', `${label} ${count}개 · 프로젝트 전체`);
       item.dataset.focusKey = `work:quick:${value}`;
       item.setAttribute('aria-pressed', String(state.issueQuick === value));
-      item.addEventListener('click', () => { state.issueQuick = value; renderView(); });
+      item.addEventListener('click', () => { state.issueQuick = value; state.issueStatus = 'all'; renderView(); });
       quick.append(item);
     }
     const category = controlGroup('유형', 'axis-filter');
@@ -489,7 +492,7 @@
     status.append(selectControl('상태', state.issueStatus, [
       ['all', '전체 상태'],
       ...['open', 'doing', 'blocked', 'resolved', 'cancelled', 'superseded'].map((value) => [value, core.STATUSES[value]]),
-    ], (value) => { state.issueStatus = value; renderView(); }, 'work:status'));
+    ], (value) => { state.issueStatus = value; state.issueQuick = 'all'; renderView(); }, 'work:status'));
     const risk = controlGroup('위험도', 'axis-filter');
     risk.append(selectControl('위험도', state.issueRisk, [
       ['all', '전체 위험도'],
@@ -525,10 +528,22 @@
     heading.append(headingText, listToggle);
     fragment.append(heading);
     const listContent = make('div', 'collapsible-list-content');
+    const position = issues.findIndex(issue => issue.id === state.selectedIssue);
+    if (position < 0) state.selectedIssue = null;
     listContent.id = 'work-list';
     listContent.hidden = state.workListCollapsed;
     if (issues.length === 0) {
-      listContent.append(emptyState(state.index.issues?.length ? '검색 결과 없음' : '등록된 작업 없음'));
+      const empty = emptyState(state.index.issues.length ? '조건에 맞는 이슈가 없습니다' : '등록된 작업 없음');
+      if (state.index.issues.length) {
+        const reset = button('검색과 필터 초기화', 'reset-filters');
+        reset.addEventListener('click', () => {
+          state.issueQuick = state.issueType = state.issueStatus = state.issueRisk = 'all';
+          state.globalSearch = elements.globalSearch.value = '';
+          renderView('work:quick:all');
+        });
+        empty.append(reset);
+      }
+      listContent.append(empty);
     } else {
       const wrap = make('div', 'issue-table-wrap');
       wrap.setAttribute('role', 'region');
@@ -562,79 +577,103 @@
       for (const issue of issues) body.append(renderIssue(issue));
       table.append(head, body);
       wrap.append(table);
-      listContent.append(wrap);
+      const layout = make('div', position >= 0 ? 'issue-layout is-reading' : 'issue-layout');
+      layout.append(wrap);
+      if (position >= 0) layout.append(renderIssueDetail(issues, position));
+      listContent.append(layout);
     }
     fragment.append(listContent);
     fragment.append(renderDiagnostics());
     return fragment;
   }
 
+  function selectIssue(id, returnId) {
+    state.selectedIssue = id;
+    renderView(id ? 'work:back' : `work:issue:${returnId}`);
+    const target = id ? byId('issue-reader') : byId(`issue-${returnId}`);
+    target?.scrollIntoView?.({ block: id ? 'start' : 'nearest' });
+    if (id) {
+      byId(`issue-${id}`)?.scrollIntoView?.({ block: 'nearest' });
+      animateEntrance(target);
+    }
+  }
+
   function renderIssue(issue) {
-    const expanded = state.expandedIssues.has(issue.id);
-    const fragment = document.createDocumentFragment();
-    const row = make('tr', expanded ? 'issue-row is-expanded' : 'issue-row');
+    const selected = state.selectedIssue === issue.id;
+    const row = make('tr', selected ? 'issue-row is-selected' : 'issue-row');
     row.dataset.issueId = issue.id;
+    row.id = `issue-${issue.id}`;
     const toggle = button('', 'issue-toggle');
     toggle.dataset.focusKey = `work:issue:${issue.id}`;
-    toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.setAttribute('aria-controls', `issue-detail-${issue.id}`);
-    const chevron = make('span', 'issue-chevron', '›');
-    chevron.setAttribute('aria-hidden', 'true');
-    toggle.append(chevron, make('span', 'issue-title', issue.title));
-    function toggleIssue() {
-      if (expanded) state.expandedIssues.delete(issue.id);
-      else state.expandedIssues.add(issue.id);
-      renderView(`work:issue:${issue.id}`);
-      if (!expanded) animateEntrance(byId(`issue-detail-${issue.id}`)?.firstElementChild);
+    toggle.setAttribute('aria-pressed', String(selected));
+    toggle.append(make('span', 'issue-title', issue.title));
+    const preview = issue.blocker || issue.current_summary;
+    if (preview && preview !== issue.title) {
+      const line = make('span', issue.blocker ? 'issue-preview status-blocked' : 'issue-preview');
+      const firstLine = String(preview).trim().split(/\r?\n/, 1)[0];
+      line.textContent = /[*_`[\]]|^#|^[-+] /.test(firstLine) ? issueText(firstLine).textContent : firstLine;
+      toggle.append(line);
     }
-    toggle.addEventListener('click', toggleIssue);
-    row.addEventListener('click', (event) => { if (!event.target.closest('button')) toggleIssue(); });
+    toggle.addEventListener('click', () => selectIssue(issue.id));
+    row.addEventListener('click', event => { if (!event.target.closest('button')) toggle.click(); });
     const title = make('td', 'issue-column-title');
     title.append(toggle);
-    row.append(make('td', 'issue-id', issue.id), title);
-    const fields = [
-      ['type', '유형', core.ISSUE_TYPES[issue.type] || issue.type, 'issue-type'],
-      ['status', '상태', core.STATUSES[issue.status] || issue.status, `issue-status status-${issue.status}`],
-      ['risk', '위험도', core.RISKS[issue.risk] || issue.risk, `issue-risk risk-${issue.risk}`],
-    ];
-    for (const [field, , value, className] of fields) {
-      const cell = make('td', `issue-cell-${field}`);
-      cell.append(make('span', className, value));
-      row.append(cell);
-    }
+    row.append(make('td', 'issue-id', issue.id), title,
+      make('td', 'issue-cell-type', core.ISSUE_TYPES[issue.type] || issue.type));
+    const status = make('td', 'issue-cell-status');
+    status.append(issueStatus(issue));
+    row.append(status, make('td', `issue-cell-risk risk-${issue.risk}`, core.RISKS[issue.risk] || issue.risk));
     const date = make('td', 'issue-date');
     const time = make('time', '', formatDate(issue.updated_at));
     if (issue.updated_at) time.dateTime = issue.updated_at;
     date.append(time);
     row.append(date);
-    const detailRow = make('tr', 'issue-detail-row');
-    detailRow.hidden = !expanded;
-    const detailCell = make('td');
-    detailCell.colSpan = 6;
-    detailCell.id = `issue-detail-${issue.id}`;
-    if (expanded) {
-      const detail = make('div', 'issue-detail');
-      const metadata = make('dl', 'issue-compact-metadata');
-      for (const [field, label, value, className] of fields) {
-        if (field === 'status') continue;
-        const pair = make('div');
-        const description = make('dd');
-        description.append(make('span', className, value));
-        pair.append(make('dt', '', label), description);
-        metadata.append(pair);
-      }
-      const updated = make('div');
-      const updatedValue = make('dd');
-      updatedValue.append(time.cloneNode(true));
-      updated.append(make('dt', '', '변경일'), updatedValue);
-      metadata.append(updated);
-      detail.append(metadata, detailField('현재 상태', issue.current_summary || '기록 없음'),
-        detailField('다음 행동', issue.next_action || '기록 없음'), renderIssueFlow(issue));
-      detailCell.append(detail);
+    return row;
+  }
+
+  function issueStatus(issue) {
+    return make('span', `issue-status status-${issue.status}`, core.STATUSES[issue.status] || issue.status);
+  }
+
+  function renderIssueDetail(issues, position) {
+    const issue = issues[position];
+    const detail = make('article', 'issue-detail');
+    detail.id = 'issue-reader';
+    detail.setAttribute('aria-labelledby', 'issue-reader-title');
+    const nav = make('nav', 'issue-navigation');
+    nav.setAttribute('aria-label', '이슈 탐색');
+    const back = button('← 목록', 'issue-back');
+    back.dataset.focusKey = 'work:back';
+    back.addEventListener('click', () => selectIssue(null, issue.id));
+    nav.append(back, make('span', '', `${position + 1} / ${issues.length}`));
+    for (const [offset, label, arrow] of [[-1, '이전 이슈', '↑'], [1, '다음 이슈', '↓']]) {
+      const next = button(arrow, 'icon-button');
+      next.setAttribute('aria-label', label);
+      next.title = label;
+      next.disabled = !issues[position + offset];
+      next.addEventListener('click', () => selectIssue(issues[position + offset].id));
+      nav.append(next);
     }
-    detailRow.append(detailCell);
-    fragment.append(row, detailRow);
-    return fragment;
+    const header = make('header', 'issue-header');
+    const title = make('h2', '', issue.title);
+    title.id = 'issue-reader-title';
+    const meta = make('div', 'issue-meta');
+    meta.append(make('span', 'issue-id', issue.id), issueStatus(issue),
+      make('span', '', core.ISSUE_TYPES[issue.type] || issue.type),
+      make('span', `risk-${issue.risk}`, '위험도 ' + (core.RISKS[issue.risk] || issue.risk)));
+    if (issue.updated_at) meta.append(make('span', '', formatDate(issue.updated_at, true) + ' 변경'));
+    header.append(meta, title);
+    detail.append(nav, header);
+    if (issue.current_summary) detail.append(issueText(issue.current_summary));
+    if (issue.blocker) detail.append(issueNote('막힌 이유', issue.blocker, 'status-blocked'));
+    if (issue.unblock_condition) detail.append(issueNote('재개 조건', issue.unblock_condition));
+    if (issue.next_action && !core.COMPLETE_STATUSES.has(issue.status)) {
+      detail.append(issueNote('다음 행동', issue.next_action, 'status-doing'));
+    }
+    const flow = renderIssueFlow(issue);
+    if (flow) detail.append(flow);
+    detail.append(renderIssueProgress(issue.id));
+    return detail;
   }
 
   function detailField(label, value) {
@@ -643,9 +682,130 @@
     return item;
   }
 
+  function issueText(value) {
+    const body = make('div', 'markdown-body issue-text');
+    body.innerHTML = core.renderMarkdown(value, { preserveBreaks: true });
+    return body;
+  }
+
+  function issueNote(label, value, tone = '') {
+    const note = make('section', 'issue-note');
+    note.append(make('h3', tone, label), issueText(value));
+    return note;
+  }
+
+  function progressEntries(body) {
+    const events = body.events.map(event => {
+      let label = '기록';
+      if (event.kind === 'transition') label = `${core.STATUSES[event.from]} → ${core.STATUSES[event.to]}`;
+      if (event.kind === 'decision') label = event.effective === false ? '이전 결정' : '결정';
+      return { id: event.id, label, at: event.at, text: event.summary };
+    });
+    const evidence = body.evidence.map(item => ({
+      label: item.active === false ? '효력 없는 근거' : '근거',
+      id: item.id, at: item.observedAt, text: item.observation, location: item.location,
+    }));
+    const timestamp = entry => {
+      const date = Date.parse(entry.at);
+      return Number.isNaN(date) ? -Infinity : date;
+    };
+    return [...events, ...evidence].sort((a, b) => timestamp(b) - timestamp(a));
+  }
+
+  function renderIssueProgress(id) {
+    // Preserve open disclosures on unchanged polls; refresh and project switch clear the cache.
+    if (state.issueProgress.has(id)) return state.issueProgress.get(id);
+    const section = make('section', 'issue-progress');
+    state.issueProgress.set(id, section);
+    section.textContent = '진행 기록을 불러오는 중…';
+    api(`/api/v1/projects/${state.selectedProjectId}/documents/issue/${id}`).then(({ body }) => {
+      if (state.issueProgress.get(id) !== section) return;
+      section.replaceChildren();
+      appendIssueContext(section, body);
+      appendHistory(section, progressEntries(body), id);
+    }).catch(() => {
+      if (state.issueProgress.get(id) !== section) return;
+      state.issueProgress.delete(id);
+      const retry = button('다시 시도', 'text-link');
+      retry.addEventListener('click', () => section.replaceWith(renderIssueProgress(id)));
+      section.replaceChildren('진행 기록을 읽지 못했습니다. ', retry);
+    });
+    return section;
+  }
+
+  function appendIssueContext(section, body) {
+    const { milestones, criteria } = body;
+    const goal = body.objective?.summary || body.impact;
+    if (milestones.length) {
+      const labels = { pending: '예정', doing: '진행 중', blocked: '보류', done: '완료' };
+      const done = milestones.filter(item => item.status === 'done').length;
+      const list = make('ul', 'issue-milestones');
+      for (const item of milestones) {
+        const row = make('li');
+        row.append(make('span', `milestone-${item.status}`, labels[item.status]),
+          make('span', '', item.summary + (item.required === false ? ' (선택)' : '')));
+        list.append(row);
+      }
+      section.append(make('h3', '', `마일스톤 · ${done}/${milestones.length} 완료`), list);
+    }
+    if (goal || criteria.length) {
+      const context = make('details', 'issue-criteria');
+      context.append(make('summary', '', `작업 배경과 완료 조건 · ${criteria.length}`));
+      context.firstChild.dataset.focusKey = 'work:criteria';
+      if (goal) context.append(issueText(goal));
+      const conditions = make('ul');
+      for (const item of criteria) conditions.append(make('li', '', item.text));
+      if (criteria.length) context.append(conditions);
+      section.append(context);
+    }
+  }
+
+  function appendHistory(section, entries, id) {
+    if (!entries.length) return;
+    const list = make('ol', 'issue-history');
+    section.append(make('h3', '', `진행 기록 · ${entries.length}`), list);
+    const toggle = button('', 'text-link history-toggle');
+    toggle.dataset.focusKey = `work:history:${id}`;
+    function showHistory(full) {
+      if (!full) while (list.childElementCount > 3) list.lastChild.remove();
+      for (const entry of entries.slice(list.childElementCount, full ? entries.length : 3)) {
+        const row = make('li');
+        const header = make('div', 'history-heading');
+        header.append(make('strong', '', entry.label));
+        if (entry.at) {
+          const time = make('time', '', formatDate(entry.at, true));
+          time.dateTime = entry.at;
+          header.append(time);
+        }
+        row.append(header);
+        if (entry.text.length > 200) {
+          const disclosure = make('details', 'history-entry');
+          const summary = make('summary');
+          summary.append(make('span', 'entry-excerpt', String(entry.text).slice(0, 120) + '…'),
+            make('span', 'entry-expand', ' 펼치기'), make('span', 'entry-collapse', '접기'));
+          summary.dataset.focusKey = `work:entry:${id}:${entry.id}`;
+          disclosure.append(summary, issueText(entry.text));
+          row.append(disclosure);
+        } else {
+          row.append(issueText(entry.text));
+        }
+        if (entry.location) row.append(make('div', 'history-source', entry.location));
+        list.append(row);
+      }
+      toggle.textContent = full ? '최근 기록만 보기' : `이전 기록 ${entries.length - 3}건 더 보기`;
+      toggle.setAttribute('aria-expanded', String(full));
+    }
+    showHistory(false);
+    if (entries.length > 3) {
+      toggle.addEventListener('click', () => {
+        showHistory(toggle.getAttribute('aria-expanded') !== 'true');
+      });
+      section.append(toggle);
+    }
+  }
+
   function renderIssueFlow(issue) {
     const section = make('section', 'issue-flow');
-    section.append(make('h3', '', '연결 문서'));
     const chain = make('dl', 'linked-documents');
     for (const [kind, ids] of [['design', issue.design_ids || []], ['plan', issue.plan_ids || []], ['spec', issue.spec_ids || []]]) {
       if (!ids.length) continue;
@@ -660,10 +820,10 @@
       }
       chain.append(group);
     }
-    section.append(chain.childElementCount ? chain : make('p', 'flow-state-text', '연결 없음'));
+    if (chain.childElementCount) section.append(make('h3', '', '연결 문서'), chain);
     const signals = core.signalLabels(issue.flow_signal_ids);
     if (signals.length) section.append(make('p', 'flow-state-text', `흐름 상태: ${signals.join(', ')}`));
-    return section;
+    return section.childElementCount ? section : null;
   }
 
   function renderDocuments() {
@@ -931,8 +1091,6 @@
 
   function commitView(content, focusKey, fallbackFocusKey) {
     elements.viewPanel.append(content);
-    const table = elements.viewPanel.querySelector('.issue-table-wrap');
-    if (table) table.scrollLeft = state.workScrollLeft;
     core.restoreFocusByKey(elements.viewPanel, focusKey, fallbackFocusKey);
     renderDiagrams();
   }
@@ -943,7 +1101,7 @@
   ) {
     updateContext();
     if (state.projectTransition && state.loading) return;
-    state.workScrollLeft = elements.viewPanel.querySelector('.issue-table-wrap')?.scrollLeft || 0;
+    const listScroll = elements.viewPanel.querySelector('.is-reading .issue-table-wrap')?.scrollTop;
     elements.viewPanel.replaceChildren();
     const project = selectedProject();
     if (!project) {
@@ -968,7 +1126,11 @@
     }
     if (state.view === 'documents') commitView(renderDocuments(), focusKey, fallbackFocusKey);
     else if (state.view === 'flow') commitView(renderFlow(), focusKey, fallbackFocusKey);
-    else commitView(renderWork(), focusKey, fallbackFocusKey);
+    else {
+      commitView(renderWork(), focusKey, fallbackFocusKey);
+      const list = elements.viewPanel.querySelector('.is-reading .issue-table-wrap');
+      if (list && listScroll) list.scrollTop = listScroll;
+    }
   }
 
   function updateTabs() {
@@ -1001,11 +1163,13 @@
     motion.enter(node);
   }
 
-  function formatDate(value) {
+  function formatDate(value, withTime = false) {
     if (!value) return '날짜 없음';
     const parsed = new Date(value);
     if (Number.isNaN(parsed.valueOf())) return String(value);
-    return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' }).format(parsed);
+    return new Intl.DateTimeFormat('ko-KR', {
+      dateStyle: 'medium', timeStyle: withTime && String(value).includes('T') ? 'short' : undefined,
+    }).format(parsed);
   }
 
   function isMobile() {
@@ -1263,6 +1427,9 @@
         return;
       }
       if (event.key === 'Escape' && state.drawerOpen && event.target.tagName !== 'OPTION') closeDrawer(true);
+      else if (event.key === 'Escape' && state.selectedIssue && event.target.closest?.('.issue-layout')) {
+        selectIssue(null, state.selectedIssue);
+      }
     });
     elements.theme.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
     elements.backgroundMode.addEventListener('change', () => {

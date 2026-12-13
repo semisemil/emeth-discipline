@@ -128,6 +128,8 @@
       issue.title,
       issue.current_summary,
       issue.next_action,
+      issue.blocker,
+      issue.unblock_condition,
       ...linked,
     ].join(' '));
   }
@@ -468,7 +470,10 @@
         paragraph.push(lines[index].trim());
         index += 1;
       }
-      output.push(`<p>${renderInlineEscaped(paragraph.join(' '), options)}</p>`);
+      const content = options.preserveBreaks
+        ? paragraph.map(line => renderInlineEscaped(line, options)).join('<br>')
+        : renderInlineEscaped(paragraph.join(' '), options);
+      output.push(`<p>${content}</p>`);
     }
     return output.join('\n');
   }

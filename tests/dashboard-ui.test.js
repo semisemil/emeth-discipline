@@ -271,7 +271,10 @@ test('safe Markdown escapes HTML and only creates hardened HTTP links', () => {
 test('dashboard controls keep keyboard focus, sort state and independent list visibility', async t => {
   const page = await dashboard(t, {
     projects, query: `?project=${UNAVAILABLE_ID}`,
-    routes: { ['/api/v1/projects/' + AVAILABLE_ID + '/index']: indexFixture },
+    routes: {
+      ['/api/v1/projects/' + AVAILABLE_ID + '/index']: indexFixture,
+      [documentRoute('issue', 'PL-0002')]: { body: { milestones: [], criteria: [], evidence: [], events: [] } },
+    },
   });
   assert.equal(page.get('[data-project-id][aria-selected="true"]').dataset.projectId, AVAILABLE_ID);
   page.change('#project-search', 'gone', 'input');
@@ -297,6 +300,7 @@ test('dashboard controls keep keyboard focus, sort state and independent list vi
   page.click('[data-focus-key="work:sort:title"]');
   assert.equal(page.get('[data-focus-key="work:sort:title"]').closest('th').getAttribute('aria-sort'), 'ascending');
   page.click('.issue-toggle');
+  await page.settle();
   assert.match(page.get('.issue-detail').textContent, /구현 가능/);
   page.change('#global-search', 'Pulse 화면 계약', 'input');
   assert.match(page.get('.issue-table').textContent, /PL-0002/);
@@ -336,6 +340,63 @@ test('dashboard controls keep keyboard focus, sort state and independent list vi
   assert.equal(page.window.localStorage.getItem('emeth.dashboard.sidebar'), 'collapsed');
   page.click('.appearance-settings summary');
   assert.equal(page.get('#app-shell').classList.contains('project-panel-collapsed'), false);
+});
+
+test('issue reader follows filtered order, shows only applicable fields and keeps history on unchanged polls', async t => {
+  const data = structuredClone(indexFixture);
+  data.read_at = 'unchanged';
+  Object.assign(data.issues[1], {
+    blocker: '테스트 서버 중단', unblock_condition: '서버 재가동',
+    current_summary: '**연결 확인**\n- API 대기\n- <img src=x>',
+  });
+  const route = documentRoute('issue', 'PL-0001');
+  const body = {
+    milestones: [{ status: 'done', summary: '분석' }, { status: 'blocked', summary: '통합' }],
+    criteria: [{ text: '연결 성공' }],
+    events: [
+      { id: 'D1', at: '2026-08-01', kind: 'decision', effective: false, summary: '기존 결정' },
+      { id: 'T1', at: '2026-08-03', kind: 'transition', from: 'doing', to: 'blocked', summary: '중단' },
+    ],
+    evidence: [
+      { id: 'E1', observedAt: '2026-08-02', observation: '서버 오류', active: false },
+      { id: 'E2', observedAt: '2026-08-04', observation: '로그 확인 '.repeat(50) },
+    ],
+  };
+  const page = await dashboard(t, { projects: [projects[1]], routes: {
+    [`/api/v1/projects/${AVAILABLE_ID}/index`]: data,
+    [`/api/v1/projects/${AVAILABLE_ID}/dashboard`]: { projects, index: data },
+    [route]: { body },
+    [documentRoute('issue', 'PL-0003')]: { body: { events: [], evidence: [], criteria: [], milestones: [] } },
+  } });
+  assert.equal(page.get('.issue-row').dataset.issueId, 'PL-0002');
+  assert.equal(page.get('#issue-PL-0001 .issue-preview').textContent, '테스트 서버 중단');
+  assert.equal(page.calls.some(call => call.url === route), false);
+  page.change('#global-search', '재가동', 'input');
+  assert.equal(page.document.querySelectorAll('.issue-row').length, 1);
+  page.click('.issue-toggle');
+  await page.settle();
+  assert.ok(page.get('[aria-label="다음 이슈"]').disabled);
+  assert.match(page.get('.issue-detail').textContent, /막힌 이유테스트 서버 중단재개 조건서버 재가동/);
+  assert.equal(page.get('.issue-text strong').textContent, '연결 확인');
+  assert.equal(page.get('.issue-text img'), null);
+  assert.match(page.get('.issue-progress').textContent, /1\/2 완료/);
+  assert.equal(page.document.querySelectorAll('.issue-history > li').length, 3);
+  page.click('.history-toggle');
+  page.click('.history-entry summary');
+  page.intervals.find(item => item.delay === 30000).callback();
+  await page.settle();
+  assert.equal(page.get('.history-entry').open, true);
+  assert.equal(page.calls.filter(call => call.url === route).length, 1);
+  assert.deepEqual([...page.document.querySelectorAll('.history-heading strong')].map(n => n.textContent),
+    ['근거', '작업 중 → 보류', '효력 없는 근거', '이전 결정']);
+  page.change('#global-search', '', 'input');
+  page.click('[aria-label="다음 이슈"]');
+  await page.settle();
+  assert.equal(page.get('.issue-header h2').textContent, '완료 문서');
+  assert.doesNotMatch(page.get('.issue-detail').textContent, /다음 행동|연결 문서|진행 기록|막힌 이유/);
+  page.key(page.get('.issue-back'), 'Escape');
+  assert.equal(page.get('.issue-detail'), null);
+  assert.equal(page.document.activeElement, page.get('#issue-PL-0003 .issue-toggle'));
 });
 
 test('mobile drawer traps Tab focus and Escape restores its opener', async t => {
