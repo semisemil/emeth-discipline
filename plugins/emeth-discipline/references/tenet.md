@@ -1,4 +1,4 @@
-# Requirements review
+# Tenet: requirements and counterexamples
 
 ## Anchor the outcomes
 
@@ -14,10 +14,10 @@ Trace each outcome back through necessary conditions, including missing ones. Id
 
 Trace an allowed case through each suspected gap to its observable effect. Distinguish defects from unsupported assumptions and say what would settle the latter.
 
-Before implementation, challenge the decision's premises and completeness; future code and test results are not missing evidence.
+For a decision, challenge its premises and completeness with a case where the agreed outcomes must hold together. Assess an unimplemented idea by its assumptions, not by the absence of code or tests.
 For integrated results, identify what the actual path assumes for a consequential decision to be valid. Look for an allowed case that breaks that assumption while existing checks still pass. Trace its effect to the public outcome, including paths the tests omit.
 Use a focused execution when it settles a material question the available evidence cannot. Distinguish inferred failures from observed ones.
 
 ## Return the findings
 
-Give the affected outcome, broken or unsupported condition, sources, counterexample and needed resolution. Keep the full trace internal. Close only when each outcome is supported or its limits are clear and no material investigation or decision remains.
+Return the affected outcome, broken or unsupported condition, sources, counterexample and needed resolution to the caller. Keep the full trace internal. Close only when each outcome is supported or its limits are clear and no material investigation or decision remains.

@@ -25,8 +25,9 @@ Report unmet requirements, unverified checks and their impact.
 <!-- main-only -->
 ## Next-step skills
 
-For a useful next step, suggest a fitting available skill and its expected result.
+Suggest relevant skills and outcomes from known needs without pausing independent work.
 Run the following only on explicit request; include `/emeth-discipline:<name>` when suggesting one.
+Clear acceptance counts unless the host requires a command.
 
 {{explicit-only-skills}}
 

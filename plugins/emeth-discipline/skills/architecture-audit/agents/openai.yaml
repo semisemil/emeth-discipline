@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Architecture Audit"
+  short_description: "Prioritize structural improvements and manage design preferences"
+  default_prompt: "Use $architecture-audit to find structural friction in this project and recommend what is worth changing."
+
+policy:
+  allow_implicit_invocation: false

@@ -8,7 +8,7 @@ when_to_use: "Requested assessment of requirements, designs, code, documents or 
 
 Read the contract first. For disputed outcomes, state the expected result and deciding clause, or what remains open.
 Before reading the implementation, challenge changed tests. Which expectation has the weakest basis in the contract? Try to satisfy overlapping clauses together. A rule defining an operation's effect does not waive a limit on where it applies. Check that limit for each subject it governs unless the contract grants an exception. Then review the implementation for shared mistakes. Even if the disputed expectation were corrected, what other failures could still pass the tests? Probe distinct risks together and account for unexpected results.
-Use [requirements and counterexamples](references/requirements.md) to assess requested outcomes and affected existing behavior independently.
+Use [Tenet](../../references/tenet.md) to assess requested outcomes and affected existing behavior independently.
 Use [quality guidance](references/quality/workflow.md) for requested quality assessments or when a specific code, document or UI risk calls for it.
 Ordinary feature implementation follows the shared rules without invoking review.
 

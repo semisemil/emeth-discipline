@@ -1,14 +1,14 @@
 ---
 name: clarify-request
-description: "Clarify underspecified requests or agree scope and completion criteria when they are not yet settled."
-when_to_use: "The requested outcome needs clarification or its scope or completion criteria need agreement."
+description: "Agree a work brief, scope and observable completion criteria with the user."
+when_to_use: "A work request is underspecified or needs agreement on scope or completion."
 ---
 
 # Clarify Request
 
-## Interview and establish the brief
+## Establish the brief
 
-For work requests, check assumptions, conflicts, missing conditions and unclear success criteria.
+If the user wants only to explore what they want, use [Intent](../intent/SKILL.md) directly. For work requests, check assumptions, conflicts, missing conditions and unclear success criteria.
 A single missing fact or local choice needs only a concise question under the shared rules; a direct explanation, review, design or status request uses its relevant skill without a separate general intake.
 Establish from the conversation and relevant sources:
 
@@ -16,7 +16,7 @@ Establish from the conversation and relevant sources:
 - **Scope:** required outcomes, boundaries, constraints, priorities, dependencies and deliverable format where material. Separate delegated choices from user decisions.
 - **Completion:** observable conditions and verification, grounded in agreed examples, references or supported targets. Distinguish delivery acceptance from impact measurable only after delivery.
 
-Resolve factual questions from available materials and ask the user about unresolved choices that change the scope or completion criteria.
+Resolve facts from available materials. If materially different user outcomes still fit, use Intent for that gap only. Resume here with the decisions, asking only about remaining choices that change scope or completion.
 Surface missing failure or boundary behavior and its consequences.
 Resolve decisions needed to define the work; represent remaining uncertainties as investigation work or explicit decisions to be made.
 

@@ -25,12 +25,25 @@ function readProjectSettings(file) {
 
 function policyFor(cwd, { globalEnabled } = {}) {
   const root = workingProjectRoot(cwd);
-  const local = readProjectSettings(path.join(root, '.emeth', 'work-records.json'));
+  const directory = path.join(root, '.emeth');
+  const local = readProjectSettings(path.join(directory, 'work-records.json'));
+  let records = fs.existsSync(directory);
+  if (records && !local && fs.existsSync(path.join(directory, 'architecture.md'))) {
+    // Only a plain preferences file can rule out a record store.
+    try {
+      if (fs.lstatSync(directory).isDirectory()) {
+        const entries = fs.readdirSync(directory, { withFileTypes: true });
+        records = entries.length !== 1 || entries[0].name !== 'architecture.md' || !entries[0].isFile();
+      }
+    } catch {
+      records = true;
+    }
+  }
   return {
     root,
     enabled: local?.enabled ?? globalEnabled ?? isEnabled('work-records'),
     override: local?.enabled ?? null,
-    records: fs.existsSync(path.join(root, '.emeth')),
+    records,
   };
 }
 

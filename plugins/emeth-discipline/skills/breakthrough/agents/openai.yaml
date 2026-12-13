@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Breakthrough"
+  short_description: "Reframe problems and agree on a promising direction"
+  default_prompt: "Use $breakthrough to challenge my assumptions and work with me toward a better direction."
+
+policy:
+  allow_implicit_invocation: false

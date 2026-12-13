@@ -155,8 +155,22 @@ test('Antigravity prompt composition selects only its host and audience rules an
   assert.doesNotMatch(main, /include `\/emeth-discipline:<name>` when suggesting one/);
   assert.match(worker, /Return missing material information/);
   assert.doesNotMatch(worker, /Ask one concise question and wait only for dependent work|Next-step skills/);
-  for (const host of ['codex', 'claude']) {
-    assert.match(composeEmethPrompt({ host }), /include `\/emeth-discipline:<name>` when suggesting one/);
+  for (const [host, model, file] of [
+    ['antigravity', undefined, 'antigravity.md'],
+    ['codex', undefined, 'codex.md'],
+    ['codex', 'gpt-6.2-sol', 'codex-gpt-6.2.md'],
+    ['codex', 'gpt-6.3-astra', 'codex-gpt-6.3-astra.md'],
+    ['claude', undefined, 'claude-code.md'],
+  ]) {
+    // Check delivery of the entire user-facing question policy, not its wording.
+    const source = fs.readFileSync(path.join(pluginRoot, 'skills/rules', file), 'utf8');
+    const continuation = source.split(/^## .*continuation\s*$/im)[1];
+    const questions = continuation.match(/<!-- main-only -->([\s\S]*?)<!-- \/main-only -->/)[1].trim();
+    const primary = composeEmethPrompt({ host, model, audience: 'main', records: false });
+    const delegated = composeEmethPrompt({ host, model, audience: 'subagent', records: false });
+    assert.ok(primary.includes(questions), file);
+    for (const line of questions.split(/\r?\n/).filter(Boolean)) assert.ok(!delegated.includes(line), file);
+    if (host !== 'antigravity') assert.match(primary, /include `\/emeth-discipline:<name>` when suggesting one/);
   }
   const claudeSubagent = composeEmethPrompt({ host: 'claude', audience: 'subagent', records: false });
   assert.match(claudeSubagent, /Aim for 1,000 generated tokens for your assignment/);
@@ -386,7 +400,7 @@ test('plugin root remains available without record rules', () => {
 test('main-only rules dynamically inject public explicit-only skills without leaking into subagents', (t) => {
   const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
   const listed = listExplicitOnlySkills(pluginRoot);
-  assert.deepEqual(listed.map(skill => skill.name), ['correct', 'get-it-done', 'make-skill', 'reflect', 'settings', 'sharpen']);
+  assert.deepEqual(listed.map(skill => skill.name), ['architecture-audit', 'breakthrough', 'correct', 'get-it-done', 'make-skill', 'reflect', 'settings', 'sharpen']);
 
   for (const options of [
     { host: 'codex', audience: 'main', records: false },
@@ -437,15 +451,27 @@ test('record rules reach only projects with record roots or automatic records', 
     '# Shared fixture rules\n<!-- records-only -->\nRecord rules\n<!-- /records-only -->\nApply the rules for the host running this conversation: fixture');
   const withRecords = '# Shared fixture rules\nRecord rules\nCodex fixture rules';
   const rules = () => output(f.run({ hook_event_name: 'SessionStart', source: 'startup' })).hookSpecificOutput.additionalContext;
+  const workerRules = () => output(f.run({ hook_event_name: 'SubagentStart', agent_id: 'worker' })).hookSpecificOutput.additionalContext;
   const setting = state => spawnSync(process.execPath, [path.join(f.plugin, 'skills/settings/scripts/settings.js'), 'work-records', state],
     { encoding: 'utf8', windowsHide: true, env: f.env });
-  assert.equal(rules(), codexRules);
+  assert.equal(rules(), codexRules, 'No record entries leave the shared rules unchanged');
   assert.equal(setting('on').status, 0);
   assert.equal(rules(), withRecords, 'Enabled automatic records keep the record rules before any record exists');
+  const enabledWorkerRules = workerRules();
+  assert.ok(enabledWorkerRules.startsWith(withRecords + '\n\nProject automatic work records: enabled\n'));
   assert.equal(setting('off').status, 0);
+  f.write('.emeth/architecture.md', '# Project architecture preferences\nPrefer explicit proposals before any implementation.\n');
+  assert.equal(rules(), codexRules, 'An ordinary architecture file does not activate record rules');
+  assert.equal(workerRules(), codexRules, 'A preferences-only file is not injected for a worker');
+  assert.equal(setting('on').status, 0);
+  assert.equal(rules(), withRecords, 'Preferences do not suppress enabled automatic records');
+  assert.equal(workerRules(), enabledWorkerRules, 'Preferences do not affect the automatic record notice');
+  assert.equal(setting('off').status, 0);
+  assert.equal(rules(), codexRules, 'A preferences-only entry remains outside the record rules after disabling automatic records');
+  assert.equal(workerRules(), codexRules, 'A preferences-only entry remains outside the worker record rules after disabling automatic records');
   f.write('.emeth/issues/PL-0001.json', '{}');
   assert.equal(rules(), withRecords);
-  assert.equal(output(f.run({ hook_event_name: 'SubagentStart', agent_id: 'worker' })).hookSpecificOutput.additionalContext, withRecords);
+  assert.equal(workerRules(), withRecords);
 });
 
 function claudeEnvironment(f) {

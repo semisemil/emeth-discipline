@@ -212,6 +212,24 @@ try {
   const runs = notifications.filter(message => message.method === 'hook/completed').map(message => message.params.run);
   assert.ok(runs.length >= 2, 'Codex executes SessionStart and UserPromptSubmit');
   console.log('Native Codex turn: shared rules, document numbering, and selected skill reach the provider boundary');
+
+  // A regular coding turn gets the reference from project instructions, not the hook.
+  const reference = 'When changing code, read .emeth/architecture.md and apply the relevant constraints.';
+  const preference = 'Keep the fixture export format independent of the storage backend.';
+  mkdirSync(join(projectRoot, '.emeth'), { recursive: true });
+  writeFileSync(join(projectRoot, '.emeth/architecture.md'), preference);
+  writeFileSync(join(projectRoot, 'AGENTS.md'), reference);
+  const coding = await rpc('thread/start', { cwd: projectRoot, ephemeral: true, approvalPolicy: 'never',
+    sandbox: 'workspace-write', modelProvider: 'emeth_fixture', model: 'gpt-6.1-sol' });
+  const change = await rpc('turn/start', { threadId: coding.thread.id, input: [{ type: 'text', text: 'Add a CSV export.' }] });
+  await until(() => notifications.some(message => message.method === 'turn/completed' && message.params.turn.id === change.turn.id), 'coding turn');
+  assert.equal(requests.length, 2);
+  const codingInput = JSON.stringify(requests[1]);
+  assert.ok(codingInput.includes(reference), 'Codex delivers the project reference to a fresh coding session');
+  assert.ok(!codingInput.includes(preference), 'the project preference is not injected');
+  assert.ok(codingInput.includes(JSON.stringify(sharedRules).slice(1, -1)), 'the same rules reach both sessions');
+  console.log('Native Codex coding turn: project reference delivered separately from unchanged rules');
+
   if (probeEntries) {
     const workflow = skills.find(candidate => candidate.name === 'emeth-discipline:get-it-done');
     const { parse } = createRequire(import.meta.url)('yaml');

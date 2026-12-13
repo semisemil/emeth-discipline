@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Intent"
+  short_description: "Uncover goals and test decisions through an interview"
+  default_prompt: "Use $intent to help me work out what I want and check how my choices fit together."
+
+policy:
+  allow_implicit_invocation: true

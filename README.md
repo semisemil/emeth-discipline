@@ -119,14 +119,35 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 /emeth-discipline:explore 파일 저장 기능의 호출과 이벤트 흐름을 관계도로 보여 줘
 ```
 
+### 원하는 결과와 개선 방향 찾기
+
+무엇을 원하는지 아직 분명하지 않다면 “어떤 일정 관리 방식이 나한테 맞을지 질문하면서 같이 정리해 줘”처럼 요청하세요.
+`intent`가 질문마다 추천과 이유를 제시하고, 앞서 내린 결정이 서로 맞는지 확인합니다.
+
+구조를 어디부터 개선할지 찾거나 기존 접근을 벗어나고 싶다면 아래 두 스킬을 직접 호출하거나 Emeth의 제안을 선택하세요.
+
+```text
+/emeth-discipline:architecture-audit 결제 수단 하나를 추가할 때마다 여러 기능을 고치는 이유와 개선 우선순위를 찾아줘
+/emeth-discipline:breakthrough 알림을 더 보내는 대신 마감 누락을 줄일 다른 방향을 함께 찾아보자
+```
+
+`architecture-audit`는 처음 사용할 때 프로젝트에 맞는 설계 방향을 제안합니다.
+저장에 동의하면 `.emeth/architecture.md`에 설계 원칙, 스타일, 우선순위와 제약을 기록하고 프로젝트 지침에서 참조합니다.
+일반 코드 작성에도 이 방향을 적용합니다.
+조회와 변경은 같은 스킬에 요청하세요.
+
 ## 🧩 포함된 스킬
 
 필요한 기능을 직접 호출하거나 자연어로 요청할 수 있습니다.
+`architecture-audit`와 `breakthrough`는 직접 호출하거나 제안을 수락한 경우에만 실행합니다.
 `get-it-done`, `sharpen`, `make-skill`, `correct`, `reflect`, `settings`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
 | `/emeth-discipline:clarify-request` | 범위나 완료 기준을 합의해야 하는 요청 | 범위와 완료 기준을 정리하고 맥락에 맞는 다음 작업 제안 |
+| `/emeth-discipline:intent` | 아이디어나 계획의 의도 탐색 | 인터뷰로 원하는 결과를 구체화하고 결정과 근거 정리 |
+| `/emeth-discipline:architecture-audit` | 구조적 불편 진단과 프로젝트 설계 방향 관리 | 문제의 심각성과 개선 가치를 구분해 후보와 우선순위 제시 |
+| `/emeth-discipline:breakthrough` | 기존 접근으로 풀리지 않는 문제 | 전제와 해결 수단을 다시 살펴 사용자와 최종 방향 합의 |
 | `/emeth-discipline:explore` | 코드 이해, 학습과 구조 파악 | 동작과 설계 이유 설명, 코드 및 아키텍처 관계도 |
 | `/emeth-discipline:design` | 구조 설계와 개발 설계 문서 작업 | 아키텍처 협의, Design 작성과 수정 및 상태 확인 |
 | `/emeth-discipline:review` | 요구사항, 설계, 구현, 문서와 UI 검토 또는 구조 리팩터링과 원본 동등 이식 | 검토만 요청하면 수정 없이 결과 보고. 변경을 요청하면 수행 후 구조와 동작 보존 또는 원본 동등성 검증 |
