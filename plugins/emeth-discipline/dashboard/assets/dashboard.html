@@ -18,11 +18,12 @@
 <body>
   <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
   <div class="app-shell" id="app-shell">
-    <aside class="project-panel" id="project-panel" aria-label="등록 프로젝트">
+    <aside class="project-panel" id="project-panel" aria-label="등록 프로젝트" role="dialog" aria-modal="true">
       <div class="project-panel-heading">
         <a class="product-brand" href="/" aria-label="Emeth Discipline 홈"><img src="/mark.svg" width="30" height="30" alt=""><span class="brand-name">Emeth <span class="brand-pulse">Discipline</span></span></a>
         <button class="icon-button drawer-close" id="drawer-close" type="button" aria-label="프로젝트 목록 닫기" data-tooltip="프로젝트 목록 닫기">×</button>
       </div>
+      <div id="current-project-path" class="workspace-path"></div>
       <div class="sidebar-section-heading"><span title="활성 작업 우선 · 최근 작업 등록순">프로젝트 <span class="project-order-hint">활성·최신순</span></span><span id="project-count" class="sidebar-count">0</span></div>
       <label class="project-search search-field"><span class="visually-hidden">프로젝트 찾기</span><input id="project-search" type="search" autocomplete="off" placeholder="프로젝트 찾기"></label>
       <div class="project-list" id="project-list" role="listbox" aria-label="등록 프로젝트 목록" aria-description="활성 작업이 있는 프로젝트 우선, 최근 작업 등록순"></div>
@@ -41,26 +42,26 @@
     <div class="workspace">
       <header class="context-bar">
         <div class="context-main">
-          <button class="icon-button menu-button" id="menu-button" type="button" aria-label="프로젝트 목록 접기" aria-expanded="true" aria-controls="project-panel" data-tooltip="프로젝트 목록 접기"><span class="nav-symbol icon-panel" aria-hidden="true"></span></button>
-          <div class="current-context"><span>프로젝트</span><span class="context-divider" aria-hidden="true">/</span><strong id="current-project">선택 안 됨</strong><span class="workspace-path" id="current-project-path"></span></div>
+          <a class="wordmark" href="/" aria-label="Emeth Discipline 홈"><img src="/mark.svg" width="26" height="26" alt=""><span>Emeth</span></a>
+          <button id="menu-button" type="button" aria-expanded="false" aria-controls="project-panel" aria-haspopup="dialog"><strong id="current-project">선택 안 됨</strong><span class="issue-arrow arrow-down"></span></button>
         </div>
+        <nav class="view-tabs" aria-label="프로젝트 보기">
+          <div role="tablist" aria-label="프로젝트 보기" id="view-tabs">
+            <button id="tab-work" role="tab" aria-selected="true" aria-controls="view-panel" tabindex="0" data-view="work"><span class="nav-symbol icon-work" aria-hidden="true"></span>이슈</button>
+            <button id="tab-documents" role="tab" aria-selected="false" aria-controls="view-panel" tabindex="-1" data-view="documents"><span class="nav-symbol icon-document" aria-hidden="true"></span>문서</button>
+            <button id="tab-flow" role="tab" aria-selected="false" aria-controls="view-panel" tabindex="-1" data-view="flow"><span class="nav-symbol icon-flow" aria-hidden="true"></span>흐름 점검</button>
+          </div>
+        </nav>
+        <label class="global-search search-field"><span class="visually-hidden">선택 프로젝트 통합 검색</span><input id="global-search" type="search" autocomplete="off" placeholder="검색" disabled></label>
         <div class="context-actions">
-          <button id="refresh-button" type="button" disabled><span class="nav-symbol icon-refresh" aria-hidden="true"></span>다시 읽기</button>
+          <button id="refresh-button" class="icon-button" aria-label="다시 읽기" data-tooltip="다시 읽기" type="button" disabled><span class="nav-symbol icon-refresh" aria-hidden="true"></span></button>
           <button class="icon-button" id="theme-button" type="button" aria-label="다크 테마로 전환" data-tooltip="다크 테마로 전환"><span class="nav-symbol icon-theme" aria-hidden="true"></span></button>
         </div>
       </header>
       <div class="workspace-content">
         <div class="status-stack" id="status-stack" aria-live="polite" aria-atomic="true"></div>
-        <div class="workspace-heading"><div><h1 id="view-title">작업 현황</h1></div><label class="global-search search-field"><span class="visually-hidden">선택 프로젝트 통합 검색</span><input id="global-search" type="search" autocomplete="off" placeholder="검색" disabled></label></div>
-
-        <nav class="view-tabs" aria-label="프로젝트 보기">
-          <div role="tablist" aria-label="프로젝트 보기" id="view-tabs">
-            <button id="tab-work" role="tab" aria-selected="true" aria-controls="view-panel" tabindex="0" data-view="work"><span class="nav-symbol icon-work" aria-hidden="true"></span>작업 현황</button>
-            <button id="tab-documents" role="tab" aria-selected="false" aria-controls="view-panel" tabindex="-1" data-view="documents"><span class="nav-symbol icon-document" aria-hidden="true"></span>문서</button>
-            <button id="tab-flow" role="tab" aria-selected="false" aria-controls="view-panel" tabindex="-1" data-view="flow"><span class="nav-symbol icon-flow" aria-hidden="true"></span>흐름 점검</button>
-          </div>
-
-        </nav>
+        <h1 id="view-title" class="visually-hidden">작업 현황</h1>
+        <div id="return-context" hidden></div>
         <div id="document-collections" class="collection-switch" role="group" aria-label="문서 모음" hidden>
           <button type="button" data-collection="architecture">아키텍처</button>
           <button type="button" data-collection="documents">개발 문서</button>

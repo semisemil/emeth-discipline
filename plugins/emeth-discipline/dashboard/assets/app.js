@@ -18,7 +18,12 @@
     index: null,
     view: globalThis.location.pathname === '/architecture' ? 'architecture'
       : initialLocation.has('design') ? 'documents' : 'work',
-    globalSearch: '',
+    searches: {work: '', documents: '', flow: ''},
+    get globalSearch() { return this.searches[this.view] || ''; },
+    set globalSearch(value) { this.searches[this.view] = value; },
+    workPosition: null,
+    returnTo: null,
+    flowFilter: 'all',
     projectSearch: '',
     issueQuick: 'all',
     issueType: 'all',
@@ -29,6 +34,7 @@
     documentStatus: 'all',
     documentSort: 'date-desc',
     workListCollapsed: false,
+    filtersOpen: false,
     documentListCollapsed: false,
     selectedIssue: null,
     issueProgress: new Map(),
@@ -44,7 +50,6 @@
     projectPanelCollapsed: document.documentElement.dataset.sidebar === 'collapsed',
     projectTransition: null,
     drawerOpen: false,
-    drawerReturnFocus: null,
     backgroundUrl: null,
   };
   const indexRequestGate = core.createLatestRequestGate();
@@ -278,7 +283,7 @@
     renderStatus();
     updateContext();
     renderProjects();
-    if (updateProjects && state.view === 'work' && previousReadAt && !documentsInvalidated && state.index) return;
+    if (updateProjects && previousReadAt && !documentsInvalidated && state.index) return;
     renderView();
     if (documentsInvalidated && state.view === 'documents' && state.selectedDocument) {
       await loadDocument(state.selectedDocument);
@@ -288,6 +293,10 @@
   async function selectProject(projectId, options = {}) {
     const project = state.projects.find((item) => item.id === projectId);
     if (!project) return;
+    if (state.selectedProjectId === projectId && state.index && !state.loading) {
+      if (state.drawerOpen) closeDrawer(options.focusReturn !== false);
+      return;
+    }
     if (options.save !== false && state.view !== 'work') {
       if (state.view === 'architecture') globalThis.EmethArchitecture.leave();
       state.view = 'work';
@@ -296,16 +305,15 @@
       renderProjects();
       renderView();
     }
-    if (state.selectedProjectId === projectId && state.index && !state.loading) {
-      if (isMobile()) closeDrawer(options.focusReturn !== false);
-      return;
-    }
     const transition = motion.begin(elements.viewPanel);
     state.projectTransition = transition;
-    const mobile = isMobile();
-    const focusKey = options.focusReturn === false ? null : core.projectSelectionFocusKey(project.id, globalThis.innerWidth);
     indexRequestGate.invalidate();
     state.selectedProjectId = project.id;
+    state.workPosition = state.returnTo = null;
+    state.searches = {work: '', documents: '', flow: ''};
+    state.flowFilter = state.issueQuick = state.issueType = state.issueStatus = state.issueRisk = 'all';
+    state.documentKind = state.documentStatus = 'all';
+    state.workListCollapsed = state.documentListCollapsed = false;
     state.index = null;
     state.selectedIssue = null;
     state.issueProgress.clear();
@@ -318,8 +326,8 @@
     }
     state.requestedProjectId = project.id;
     updateProjectLocation(project.id);
-    if (mobile) closeDrawer(options.focusReturn !== false);
-    renderProjects(focusKey);
+    if (state.drawerOpen) closeDrawer(options.focusReturn !== false);
+    renderProjects();
     updateContext();
     try {
       if (state.view === 'architecture' && project.availability === 'available') {
@@ -364,7 +372,7 @@
     const project = selectedProject();
     document.body.dataset.workspaceView = state.view;
     elements.currentProject.textContent = project?.name || '선택 안 됨';
-    elements.currentProject.title = project?.root || '';
+    elements.menu.title = project?.root || '프로젝트 선택';
     elements.currentProjectPath.textContent = project?.root || '';
     elements.currentProjectPath.title = project?.root || '';
     elements.projectCount.textContent = String(state.projects.length);
@@ -375,6 +383,15 @@
     document.title = `${elements.viewTitle.textContent} · Emeth Discipline`;
     const available = project?.availability === 'available';
     elements.globalSearch.disabled = !available;
+    if (elements.globalSearch.value !== state.globalSearch) elements.globalSearch.value = state.globalSearch;
+    const context = byId('return-context');
+    context.hidden = !state.returnTo || state.returnTo.view === state.view;
+    if (!context.hidden) {
+      const back = button('← ' + state.returnTo.label, 'context-back');
+      back.addEventListener('click', returnToSource);
+      context.replaceChildren(back);
+    }
+    elements.globalSearch.placeholder = state.view === 'work' ? '이슈 검색' : '검색';
     elements.refresh.disabled = !available || state.loading;
   }
 
@@ -462,7 +479,7 @@
 
   function renderWork() {
     const fragment = document.createDocumentFragment();
-    const controls = make('section', 'filters', '');
+    const controls = make('section', 'filters');
     controls.setAttribute('aria-label', '작업 필터');
     const quick = controlGroup('프로젝트 전체 작업 · 상태별 보기', 'quick-filter');
     const counts = { active: 0, blocked: 0, 'completed-group': 0, all: state.index.issues.length };
@@ -471,7 +488,7 @@
       else if (issue.status === 'blocked') counts.blocked += 1;
       else if (core.COMPLETE_STATUSES.has(issue.status)) counts['completed-group'] += 1;
     }
-    for (const [value, label] of [['active', '활성'], ['blocked', '보류'], ['completed-group', '완료'], ['all', '전체']]) {
+    for (const [value, label] of [['all', '전체'], ['active', '활성'], ['blocked', '보류'], ['completed-group', '완료']]) {
       const count = counts[value];
       const item = button('', 'segmented-button');
       item.dataset.quick = value;
@@ -499,9 +516,32 @@
       ...Object.entries(core.RISKS),
     ], (value) => { state.issueRisk = value; renderView(); }, 'work:risk'));
     controls.append(category, status, risk);
-    const toolbar = make('div', 'work-toolbar');
-    toolbar.append(quick, controls);
-    fragment.append(toolbar);
+    const toolbar = make('aside', 'work-toolbar');
+    const filterCount = [state.issueType, state.issueRisk, state.issueStatus].filter(value => value !== 'all').length;
+    const filters = button('', 'issue-filter-toggle');
+    const icon = make('span', 'nav-symbol icon-settings');
+    icon.setAttribute('aria-hidden', 'true');
+    filters.append(icon, make('span', 'filter-name', '필터'));
+    if (filterCount) filters.append(make('span', '', String(filterCount)));
+    filters.setAttribute('aria-label', filterCount ? `필터 ${filterCount}개 적용 중` : '필터');
+    filters.dataset.focusKey = 'work:filters';
+    filters.setAttribute('aria-controls', 'issue-filters');
+    filters.setAttribute('aria-expanded', String(state.filtersOpen));
+    controls.id = 'issue-filters';
+    controls.hidden = !state.filtersOpen;
+    filters.addEventListener('click', () => {
+      state.filtersOpen = !state.filtersOpen;
+      controls.hidden = !state.filtersOpen;
+      filters.setAttribute('aria-expanded', String(state.filtersOpen));
+    });
+    if (filterCount) {
+      const reset = button('초기화', 'clear-issue-filters');
+      reset.addEventListener('click', () => {
+        state.issueType = state.issueStatus = state.issueRisk = 'all';
+        renderView('work:filters');
+      });
+      controls.append(reset);
+    }
 
     const issues = core.selectIssues(state.index, {
       search: state.globalSearch,
@@ -511,10 +551,8 @@
       risk: state.issueRisk,
       sort: state.issueSort,
     });
-    const heading = make('div', 'section-heading');
-    const headingText = make('div', 'section-heading-text');
-    headingText.append(make('h2', '', '작업 목록'), make('p', '', `${issues.length}개 표시`));
-    const listToggle = button(state.workListCollapsed ? '›' : '‹', 'icon-button list-toggle');
+    const listToggle = button('', 'icon-button list-toggle');
+    listToggle.append(make('span', 'issue-fold'));
     const toggleLabel = state.workListCollapsed ? '작업 목록 펼치기' : '작업 목록 접기';
     listToggle.dataset.focusKey = 'work:list-toggle';
     listToggle.dataset.tooltip = toggleLabel;
@@ -525,13 +563,15 @@
       state.workListCollapsed = !state.workListCollapsed;
       renderView('work:list-toggle');
     });
-    heading.append(headingText, listToggle);
-    fragment.append(heading);
+    toolbar.append(make('h2', '', '이슈'), quick);
+    toolbar.append(filters, controls);
+    fragment.append(toolbar);
     const listContent = make('div', 'collapsible-list-content');
     const position = issues.findIndex(issue => issue.id === state.selectedIssue);
     if (position < 0) state.selectedIssue = null;
-    listContent.id = 'work-list';
-    listContent.hidden = state.workListCollapsed;
+    const feed = make('div', 'issue-feed');
+    feed.id = 'work-list';
+    feed.hidden = state.workListCollapsed;
     if (issues.length === 0) {
       const empty = emptyState(state.index.issues.length ? '조건에 맞는 이슈가 없습니다' : '등록된 작업 없음');
       if (state.index.issues.length) {
@@ -543,42 +583,35 @@
         });
         empty.append(reset);
       }
-      listContent.append(empty);
+      feed.append(empty);
+      listContent.append(listToggle, feed);
     } else {
       const wrap = make('div', 'issue-table-wrap');
+      wrap.dataset.project = state.selectedProjectId;
+      wrap.dataset.query = JSON.stringify([state.issueQuick, state.issueType, state.issueStatus, state.issueRisk, state.globalSearch, state.issueSort]);
       wrap.setAttribute('role', 'region');
-      wrap.setAttribute('aria-label', '작업 목록 표');
-      const table = make('table', 'issue-table');
-      table.append(make('caption', 'visually-hidden', '열 제목을 눌러 정렬할 수 있는 작업 목록'));
-      const head = make('thead');
-      const header = make('tr');
-      for (const [field, label] of [['id', 'ID'], ['title', '작업'], ['type', '유형'], ['status', '상태'], ['risk', '위험도'], ['date', '변경일']]) {
-        const cell = make('th', `issue-column-${field}`);
-        cell.scope = 'col';
-        const [currentField, direction] = state.issueSort.split('-');
-        const selected = currentField === field;
-        cell.setAttribute('aria-sort', selected ? (direction === 'asc' ? 'ascending' : 'descending') : 'none');
-        const sort = button('', 'column-sort');
-        sort.dataset.focusKey = `work:sort:${field}`;
-        const next = selected ? (direction === 'asc' ? 'desc' : 'asc') : (field === 'date' ? 'desc' : 'asc');
-        const orderLabel = field === 'risk' ? (next === 'asc' ? '높은순' : '낮은순')
-          : (next === 'asc' ? '오름차순' : '내림차순');
-        sort.setAttribute('aria-label', `${label}, ${orderLabel} 정렬`);
-        sort.title = sort.getAttribute('aria-label');
-        const arrow = make('span', 'sort-indicator', selected ? (direction === 'asc' ? '↑' : '↓') : '↕');
-        arrow.setAttribute('aria-hidden', 'true');
-        sort.append(make('span', '', label), arrow);
-        sort.addEventListener('click', () => { state.issueSort = `${field}-${next}`; renderView(); });
-        cell.append(sort);
-        header.append(cell);
-      }
-      head.append(header);
-      const body = make('tbody');
-      for (const issue of issues) body.append(renderIssue(issue));
-      table.append(head, body);
-      wrap.append(table);
+      wrap.setAttribute('aria-label', '이슈 목록');
+      const rows = make('ul', 'issue-table');
+      const fields = [['id', 'ID'], ['title', '이슈'], ['type', '유형'], ['status', '상태'], ['risk', '위험도'], ['date', '변경일']];
+      const ordering = make('div', 'issue-ordering');
+      const options = fields.flatMap(([field, label]) => [
+        [field + '-asc', label + ' 오름차순'], [field + '-desc', label + ' 내림차순'],
+      ]);
+      const labels = { 'date-desc': '최근 변경순', 'date-asc': '오래된 변경순', 'risk-asc': '위험도 높은순', 'risk-desc': '위험도 낮은순' };
+      const group = {all:'전체 이슈', active:'활성 이슈', blocked:'보류 이슈', 'completed-group':'완료 이슈'}[state.issueQuick];
+      const heading = make('h2', '', state.globalSearch ? '검색 결과' : group);
+      heading.append(make('span', '', String(issues.length)));
+      ordering.append(heading, selectControl('정렬 기준', state.issueSort,
+        options.map(([value, label]) => [value, labels[value] || label]),
+        value => { state.issueSort = value; renderView(); }, 'work:order'));
+      ordering.append(listToggle);
+      for (const issue of issues) rows.append(renderIssue(issue));
+      wrap.append(rows);
       const layout = make('div', position >= 0 ? 'issue-layout is-reading' : 'issue-layout');
-      layout.append(wrap);
+      feed.append(wrap);
+      const inbox = make('div', 'issue-inbox');
+      inbox.append(ordering, feed);
+      layout.append(inbox);
       if (position >= 0) layout.append(renderIssueDetail(issues, position));
       listContent.append(layout);
     }
@@ -589,18 +622,17 @@
 
   function selectIssue(id, returnId) {
     state.selectedIssue = id;
+    state.workListCollapsed = false;
     renderView(id ? 'work:back' : `work:issue:${returnId}`);
-    const target = id ? byId('issue-reader') : byId(`issue-${returnId}`);
-    target?.scrollIntoView?.({ block: id ? 'start' : 'nearest' });
     if (id) {
-      byId(`issue-${id}`)?.scrollIntoView?.({ block: 'nearest' });
+      const target = byId('issue-reader');
       animateEntrance(target);
-    }
+    } else byId(`issue-${returnId}`)?.scrollIntoView?.({ block: 'nearest' });
   }
 
   function renderIssue(issue) {
     const selected = state.selectedIssue === issue.id;
-    const row = make('tr', selected ? 'issue-row is-selected' : 'issue-row');
+    const row = make('li', selected ? 'issue-row is-selected' : 'issue-row');
     row.dataset.issueId = issue.id;
     row.id = `issue-${issue.id}`;
     const toggle = button('', 'issue-toggle');
@@ -615,19 +647,14 @@
       toggle.append(line);
     }
     toggle.addEventListener('click', () => selectIssue(issue.id));
-    row.addEventListener('click', event => { if (!event.target.closest('button')) toggle.click(); });
-    const title = make('td', 'issue-column-title');
-    title.append(toggle);
-    row.append(make('td', 'issue-id', issue.id), title,
-      make('td', 'issue-cell-type', core.ISSUE_TYPES[issue.type] || issue.type));
-    const status = make('td', 'issue-cell-status');
-    status.append(issueStatus(issue));
-    row.append(status, make('td', `issue-cell-risk risk-${issue.risk}`, core.RISKS[issue.risk] || issue.risk));
-    const date = make('td', 'issue-date');
-    const time = make('time', '', formatDate(issue.updated_at));
-    if (issue.updated_at) time.dateTime = issue.updated_at;
-    date.append(time);
-    row.append(date);
+    const metadata = make('span', 'row-meta');
+    const date = make('time', 'issue-date', formatDate(issue.updated_at));
+    if (issue.updated_at) date.dateTime = issue.updated_at;
+    metadata.append(make('span', 'issue-id', issue.id), make('span', 'issue-cell-type', core.ISSUE_TYPES[issue.type] || issue.type),
+      make('span', 'issue-cell-risk risk-' + issue.risk, '위험도 ' + (core.RISKS[issue.risk] || issue.risk)), date);
+    toggle.prepend(issueStatus(issue));
+    toggle.append(metadata);
+    row.append(toggle);
     return row;
   }
 
@@ -639,30 +666,40 @@
     const issue = issues[position];
     const detail = make('article', 'issue-detail');
     detail.id = 'issue-reader';
+    detail.dataset.issueId = issue.id;
     detail.setAttribute('aria-labelledby', 'issue-reader-title');
     const nav = make('nav', 'issue-navigation');
     nav.setAttribute('aria-label', '이슈 탐색');
-    const back = button('← 목록', 'issue-back');
+    const back = button('', 'issue-back');
+    back.append(make('span', 'issue-arrow arrow-back'), '목록');
     back.dataset.focusKey = 'work:back';
     back.addEventListener('click', () => selectIssue(null, issue.id));
-    nav.append(back, make('span', '', `${position + 1} / ${issues.length}`));
-    for (const [offset, label, arrow] of [[-1, '이전 이슈', '↑'], [1, '다음 이슈', '↓']]) {
-      const next = button(arrow, 'icon-button');
+    nav.append(back, make('span', 'issue-id', issue.id), make('span', '', `${position + 1} / ${issues.length}`));
+    for (const [offset, label, arrow] of [[-1, '이전 이슈', 'up'], [1, '다음 이슈', 'down']]) {
+      const next = button('', 'icon-button');
+      next.append(make('span', 'issue-arrow arrow-' + arrow));
       next.setAttribute('aria-label', label);
       next.title = label;
       next.disabled = !issues[position + offset];
       next.addEventListener('click', () => selectIssue(issues[position + offset].id));
       nav.append(next);
     }
+    nav.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      const target = issues[position + (event.key === 'ArrowUp' ? -1 : 1)];
+      if (target) selectIssue(target.id);
+    });
     const header = make('header', 'issue-header');
     const title = make('h2', '', issue.title);
     title.id = 'issue-reader-title';
     const meta = make('div', 'issue-meta');
-    meta.append(make('span', 'issue-id', issue.id), issueStatus(issue),
+    meta.append(issueStatus(issue),
       make('span', '', core.ISSUE_TYPES[issue.type] || issue.type),
       make('span', `risk-${issue.risk}`, '위험도 ' + (core.RISKS[issue.risk] || issue.risk)));
     if (issue.updated_at) meta.append(make('span', '', formatDate(issue.updated_at, true) + ' 변경'));
-    header.append(meta, title);
+    header.append(title, meta);
     detail.append(nav, header);
     if (issue.current_summary) detail.append(issueText(issue.current_summary));
     if (issue.blocker) detail.append(issueNote('막힌 이유', issue.blocker, 'status-blocked'));
@@ -750,7 +787,9 @@
     }
     if (goal || criteria.length) {
       const context = make('details', 'issue-criteria');
-      context.append(make('summary', '', `작업 배경과 완료 조건 · ${criteria.length}`));
+      const summary = make('summary', '', '배경과 완료 조건');
+      summary.append(make('span', '', String(criteria.length)));
+      context.append(summary);
       context.firstChild.dataset.focusKey = 'work:criteria';
       if (goal) context.append(issueText(goal));
       const conditions = make('ul');
@@ -815,12 +854,22 @@
         const record = state.index[({ design: 'designs', plan: 'plans', spec: 'specs' })[kind]]?.find((item) => item.id === id);
         const link = button('', 'text-link linked-document');
         link.append(make('span', 'linked-document-id', id), make('span', '', record?.title || '문서를 찾을 수 없음'));
-        link.addEventListener('click', () => openDocument(kind, id));
+        link.dataset.focusKey = 'work:link:' + id;
+        link.addEventListener('click', () => {
+          state.returnTo = { view: 'work', label: issue.id + ' 이슈로 돌아가기', focusKey: link.dataset.focusKey, parent: state.returnTo };
+          openDocument(kind, id);
+        });
         group.append(link);
       }
       chain.append(group);
     }
-    if (chain.childElementCount) section.append(make('h3', '', '연결 문서'), chain);
+    if (chain.childElementCount) {
+      const links = make('details', 'issue-links');
+      const summary = make('summary', '', '연결 문서');
+      summary.append(make('span', '', String(chain.querySelectorAll('button').length)));
+      links.append(summary, chain);
+      section.append(links);
+    }
     const signals = core.signalLabels(issue.flow_signal_ids);
     if (signals.length) section.append(make('p', 'flow-state-text', `흐름 상태: ${signals.join(', ')}`));
     return section.childElementCount ? section : null;
@@ -852,6 +901,7 @@
       sort: state.documentSort,
     });
     const layout = make('div', state.documentListCollapsed ? 'document-layout is-list-collapsed' : 'document-layout');
+    layout.classList.toggle('has-document', Boolean(state.selectedDocument));
     const listRegion = make('section', state.documentListCollapsed ? 'document-list-region is-collapsed' : 'document-list-region');
     const heading = make('div', 'section-heading');
     const headingText = make('div', 'section-heading-text');
@@ -918,6 +968,17 @@
       region.append(emptyState('문서를 선택하세요'));
       return region;
     }
+    const back = button('← 문서 목록', 'document-back');
+    back.dataset.focusKey = 'documents:back';
+    back.addEventListener('click', () => {
+      const [kind, id] = state.selectedDocument.split('?')[0].split(':');
+      state.selectedDocument = null;
+      state.documentListCollapsed = false;
+      updateProjectLocation(state.selectedProjectId);
+      renderView(core.documentOptionFocusKey(kind, id), 'documents:kind');
+      document.activeElement?.scrollIntoView?.({block: 'nearest'});
+    });
+    region.append(back);
     const documentError = state.documentErrors.get(state.selectedDocument);
     if (documentError) {
       region.append(emptyState('문서를 읽을 수 없음', documentError.message));
@@ -959,11 +1020,21 @@
         return detail.metadata?.documents?.includes(name) ? dashboardLocation(state.selectedProjectId, detail.id, name) : null;
       },
     });
+    const first = body.firstElementChild;
+    if (first?.tagName === 'H1' && first.textContent.trim() === detail.title?.trim()) first.remove();
     if (overviewPath && detail.relative_path !== overviewPath) {
       const link = make('a', 'linked-document', '설계 개요');
       link.href = dashboardLocation(state.selectedProjectId, detail.id);
       header.append(link);
     }
+    region.addEventListener('click', event => {
+      const link = event.target.closest('a');
+      if (!link || link.target || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || url.pathname !== '/dashboard' || !url.searchParams.has('design')) return;
+      event.preventDefault();
+      openDocument('design', url.searchParams.get('design'), {file: url.searchParams.get('file') ?? undefined});
+    });
     region.append(header, metadata, body);
     return region;
   }
@@ -985,12 +1056,17 @@
     const query = options.file === undefined ? '' : '?' + new URLSearchParams({ file: options.file });
     const requestKey = `${kind}:${id}${query}`;
     const focusKey = core.documentOptionFocusKey(kind, id);
+    if (state.view !== 'documents') {
+      state.searches.documents = '';
+      state.documentKind = state.documentStatus = 'all';
+      state.documentListCollapsed = false;
+    }
     state.view = 'documents';
     state.selectedDocument = requestKey;
     updateProjectLocation(project.id);
     state.documentErrors.delete(requestKey);
     updateTabs();
-    renderView(focusKey, 'documents:kind');
+    renderView(globalThis.matchMedia('(max-width: 760px)').matches ? 'documents:back' : focusKey, 'documents:kind');
     await loadDocument(requestKey);
   }
 
@@ -1027,29 +1103,70 @@
     renderView();
   }
 
+  function returnToSource() {
+    const source = state.returnTo;
+    if (!source) return;
+    state.returnTo = source.parent;
+    if (source.restore) Object.assign(state, source.restore);
+    activateTab(source.view);
+    if (source.restore) state.workPosition = source.workPosition;
+    core.restoreFocusByKey(elements.viewPanel, source.focusKey);
+    if (source.view === 'flow') {
+      const list = elements.viewPanel.querySelector('.signal-list');
+      if (list) list.scrollTop = source.scroll;
+    }
+  }
+
   function renderFlow() {
     const fragment = document.createDocumentFragment();
-    const signals = core.selectSignals(state.index, state.globalSearch);
-    const heading = make('div', 'section-heading');
-    heading.append(make('h2', '', '점검 항목'), make('p', '', `${signals.length}개`));
-    fragment.append(heading);
-    if (signals.length === 0) {
-      fragment.append(emptyState('확인할 항목 없음'));
-    } else {
-      const list = make('div', 'signal-list');
-      for (const signal of signals) {
-        const article = make('article', `signal-card signal-${signal.signal}`);
-        article.append(
-          make('p', 'signal-name', core.SIGNALS[signal.signal] || signal.signal),
-          make('h3', '', `${({ issue: '이슈', design: '설계', plan: '플랜', spec: '스펙' })[signal.target?.kind] || signal.target?.kind || '기록'} · ${signal.target?.id || '알 수 없음'}`),
-          detailField('관찰된 상태', signal.observed),
-          detailField('기본 다음 행동', signal.next_action),
-        );
-        list.append(article);
-      }
-      fragment.append(list);
+    const all = core.selectSignals(state.index, state.globalSearch);
+    const counts = new Map();
+    for (const item of all) counts.set(item.signal, (counts.get(item.signal) || 0) + 1);
+    if (!counts.has(state.flowFilter)) state.flowFilter = 'all';
+    const nav = make('aside', 'flow-nav');
+    nav.append(make('h2', '', '흐름 점검'));
+    for (const [key, count] of [['all', all.length], ...counts]) {
+      const choice = button(key === 'all' ? '전체' : core.SIGNALS[key] || key, 'flow-filter');
+      choice.dataset.focusKey = 'flow:' + key;
+      choice.append(make('span', '', count));
+      choice.setAttribute('aria-pressed', String(state.flowFilter === key));
+      choice.addEventListener('click', () => { state.flowFilter = key; renderView(); });
+      nav.append(choice);
     }
-    fragment.append(renderDiagnostics());
+    const list = make('section', 'signal-list');
+    list.append(make('h2', '', core.SIGNALS[state.flowFilter] || '전체 점검 항목'));
+    if (!all.length) list.append(emptyState('확인할 항목 없음'));
+    for (const signal of all) {
+      if (state.flowFilter !== 'all' && state.flowFilter !== signal.signal) continue;
+      const { kind, id } = signal.target;
+      const record = state.index[kind + 's']?.find(item => item.id === id);
+      const article = make('article', 'signal-card signal-' + signal.signal);
+      const target = button('', 'signal-target');
+      target.append(make('span', 'issue-id', id), make('span', '', record?.title || '원본 없음'));
+      target.disabled = !record;
+      target.dataset.focusKey = `flow:target:${kind}:${id}:${signal.signal}`;
+      target.addEventListener('click', () => {
+        state.returnTo = { view: 'flow', label: '흐름 점검', parent: null, scroll: list.scrollTop, focusKey: target.dataset.focusKey };
+        if (kind !== 'issue') {
+          openDocument(kind, id);
+          return;
+        }
+        const { issueQuick, issueType, issueRisk, issueStatus, selectedIssue, searches, workListCollapsed } = state;
+        state.returnTo.workPosition = state.workPosition;
+        state.returnTo.restore = { issueQuick, issueType, issueRisk, issueStatus, selectedIssue, searches, workListCollapsed };
+        state.searches = { ...searches, work: '' };
+        state.issueQuick = state.issueType = state.issueRisk = state.issueStatus = 'all';
+        state.selectedIssue = id;
+        state.workListCollapsed = false;
+        activateTab('work');
+        elements.viewPanel.querySelector('.issue-back')?.focus();
+      });
+      const header = make('header');
+      header.append(make('p', 'signal-name', core.SIGNALS[signal.signal] || signal.signal), target);
+      article.append(header, detailField('관찰된 상태', signal.observed), detailField('다음 행동', signal.next_action));
+      list.append(article);
+    }
+    fragment.append(nav, list, renderDiagnostics());
     return fragment;
   }
 
@@ -1099,9 +1216,20 @@
     focusKey = document.activeElement?.closest('[data-focus-key]')?.dataset?.focusKey || null,
     fallbackFocusKey = null,
   ) {
-    updateContext();
     if (state.projectTransition && state.loading) return;
-    const listScroll = elements.viewPanel.querySelector('.is-reading .issue-table-wrap')?.scrollTop;
+    // Changing the workspace grid first can reset the outgoing pane's scrollTop.
+    const previousReader = byId('issue-reader');
+    const previousList = elements.viewPanel.querySelector('.issue-table-wrap');
+    if (previousList && previousList.dataset.project === state.selectedProjectId) {
+      state.workPosition = {
+        list: previousList.scrollTop,
+        query: previousList.dataset.query,
+        issue: previousReader?.dataset.issueId,
+        reader: previousReader?.scrollTop,
+        links: previousReader?.querySelector('.issue-links')?.open,
+      };
+    }
+    updateContext();
     elements.viewPanel.replaceChildren();
     const project = selectedProject();
     if (!project) {
@@ -1124,12 +1252,24 @@
       commitView(emptyState('프로젝트를 표시할 수 없음', '오류 상태를 확인한 뒤 다시 읽어 주세요.'), focusKey, fallbackFocusKey);
       return;
     }
-    if (state.view === 'documents') commitView(renderDocuments(), focusKey, fallbackFocusKey);
+    if (state.view === 'documents') {
+      commitView(renderDocuments(), focusKey, fallbackFocusKey);
+      elements.viewPanel.querySelector('.document-option[aria-pressed="true"]')?.scrollIntoView?.({block:'nearest'});
+    }
     else if (state.view === 'flow') commitView(renderFlow(), focusKey, fallbackFocusKey);
     else {
       commitView(renderWork(), focusKey, fallbackFocusKey);
-      const list = elements.viewPanel.querySelector('.is-reading .issue-table-wrap');
-      if (list && listScroll) list.scrollTop = listScroll;
+      const list = elements.viewPanel.querySelector('.issue-table-wrap');
+      const saved = state.workPosition;
+      if (list && saved?.query === list.dataset.query) list.scrollTop = saved.list;
+      const reader = byId('issue-reader');
+      if (reader && saved?.issue === state.selectedIssue) {
+        const links = reader.querySelector('.issue-links');
+        if (links) links.open = Boolean(saved.links);
+        reader.scrollTop = saved.reader;
+      } else if (reader) {
+        byId(`issue-${state.selectedIssue}`)?.scrollIntoView?.({ block:'nearest' });
+      }
     }
   }
 
@@ -1170,10 +1310,6 @@
     return new Intl.DateTimeFormat('ko-KR', {
       dateStyle: 'medium', timeStyle: withTime && String(value).includes('T') ? 'short' : undefined,
     }).format(parsed);
-  }
-
-  function isMobile() {
-    return globalThis.matchMedia('(max-width: 680px)').matches;
   }
 
   function setWorkspaceInert(inert) {
@@ -1217,18 +1353,16 @@
     state.projectPanelCollapsed = Boolean(collapsed);
     motion.sidebar(state.projectPanelCollapsed);
     elements.shell.classList.toggle('project-panel-collapsed', state.projectPanelCollapsed);
-    elements.panel.inert = false;
-    elements.panel.removeAttribute('aria-hidden');
-    const label = state.projectPanelCollapsed ? '프로젝트 목록 펼치기' : '프로젝트 목록 접기';
+    const label = state.projectPanelCollapsed ? '프로젝트 자세히 보기' : '프로젝트 간략히 보기';
     elements.panelToggle.setAttribute('aria-expanded', String(!state.projectPanelCollapsed));
     elements.panelToggle.setAttribute('aria-label', label);
     elements.panelToggle.title = label;
-    elements.panelToggle.querySelector('.nav-label').textContent = state.projectPanelCollapsed ? '메뉴 펼치기' : '메뉴 접기';
+    elements.panelToggle.querySelector('.nav-label').textContent = label;
   }
 
   function openDrawer() {
-    if (!isMobile()) return;
-    state.drawerReturnFocus = document.activeElement;
+    state.projectSearch = elements.projectSearch.value = '';
+    renderProjects();
     state.drawerOpen = true;
     document.body.classList.add('drawer-open');
     elements.menu.setAttribute('aria-expanded', 'true');
@@ -1237,48 +1371,19 @@
     elements.panel.setAttribute('aria-hidden', 'false');
     elements.panel.inert = false;
     setWorkspaceInert(true);
-    globalThis.requestAnimationFrame(() => {
-      if (!state.drawerOpen || !isMobile()) return;
-    globalThis.requestAnimationFrame(() => {
-      if (!state.drawerOpen || !isMobile()) return;
-      const firstProject = elements.projectList.querySelector('.project-option');
-      (firstProject || elements.projectSearch).focus();
-    });
-    });
+    elements.projectSearch.focus();
   }
 
   function closeDrawer(returnFocus = true) {
     state.drawerOpen = false;
     document.body.classList.remove('drawer-open');
     elements.menu.setAttribute('aria-expanded', 'false');
-    elements.menu.setAttribute('aria-label', '프로젝트 목록 열기');
+    elements.menu.removeAttribute('aria-label');
     elements.menu.dataset.tooltip = '프로젝트 목록 열기';
     setWorkspaceInert(false);
-    if (isMobile()) {
-      elements.panel.setAttribute('aria-hidden', 'true');
-      elements.panel.inert = true;
-    }
-    const focusTarget = state.drawerReturnFocus?.isConnected ? state.drawerReturnFocus : elements.menu;
-    state.drawerReturnFocus = null;
-    if (returnFocus && isMobile()) focusTarget.focus();
-  }
-
-  function syncResponsiveState() {
-    if (isMobile()) {
-      elements.shell.classList.remove('project-panel-collapsed');
-      elements.panel.inert = !state.drawerOpen;
-      elements.panel.setAttribute('aria-hidden', String(!state.drawerOpen));
-      elements.menu.setAttribute('aria-expanded', String(state.drawerOpen));
-      const label = state.drawerOpen ? '프로젝트 목록 닫기' : '프로젝트 목록 열기';
-      elements.menu.setAttribute('aria-label', label);
-      elements.menu.dataset.tooltip = label;
-    } else {
-      state.drawerOpen = false;
-      document.body.classList.remove('drawer-open');
-      elements.panel.inert = false;
-      setWorkspaceInert(false);
-      setProjectPanelCollapsed(state.projectPanelCollapsed);
-    }
+    elements.panel.setAttribute('aria-hidden', 'true');
+    elements.panel.inert = true;
+    if (returnFocus) elements.menu.focus();
   }
 
   function applyTheme(theme) {
@@ -1370,19 +1475,40 @@
   }
 
   function bindEvents() {
+    elements.projectSearch.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      const matches = elements.projectList.querySelectorAll('.project-option');
+      if (event.key === 'Enter' && matches.length === 1) {
+        event.preventDefault();
+        matches[0].click();
+      }
+      if (event.key === 'ArrowDown' && matches.length) {
+        event.preventDefault();
+        matches[0].focus();
+      }
+    });
     elements.projectSearch.addEventListener('input', () => {
       state.projectSearch = elements.projectSearch.value;
       renderProjects();
     });
     elements.globalSearch.addEventListener('input', () => {
       state.globalSearch = elements.globalSearch.value;
+      if (state.view === 'documents' && globalThis.matchMedia('(max-width: 760px)').matches) {
+        state.selectedDocument = null;
+        state.documentListCollapsed = false;
+        updateProjectLocation(state.selectedProjectId);
+      }
+      if (state.view === 'work') {
+        if (state.globalSearch && globalThis.matchMedia('(max-width: 760px)').matches) state.selectedIssue = null;
+        state.workListCollapsed = false;
+      }
       renderView();
     });
     elements.refresh.addEventListener('click', () => state.view === 'architecture' ? globalThis.EmethArchitecture.refresh() : loadIndex(true));
     elements.menu.addEventListener('click', openDrawer);
     elements.panelToggle.addEventListener('click', () => setProjectPanelCollapsed(!state.projectPanelCollapsed));
     document.querySelector('.appearance-settings summary').addEventListener('click', () => {
-      if (!isMobile() && state.projectPanelCollapsed) setProjectPanelCollapsed(false);
+      if (state.projectPanelCollapsed) setProjectPanelCollapsed(false);
     });
     elements.close.addEventListener('click', () => closeDrawer(true));
     elements.scrim.addEventListener('click', () => closeDrawer(true));
@@ -1391,6 +1517,12 @@
       if (choice) activateTab(choice.dataset.collection);
     });
     function selectProjectTab(view, focus) {
+      if (view === 'work' && state.view === 'work' && state.selectedIssue) {
+        selectIssue(null, state.selectedIssue);
+        return;
+      }
+      if (state.returnTo?.view === view) { returnToSource(); return; }
+      state.returnTo = null;
       activateTab(view === 'documents' && state.view !== 'documents' ? 'architecture' : view, focus);
     }
     elements.tabs.addEventListener('click', (event) => {
@@ -1422,7 +1554,7 @@
       }
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Tab' && state.drawerOpen && isMobile()) {
+      if (event.key === 'Tab' && state.drawerOpen) {
         containDrawerFocus(event);
         return;
       }
@@ -1455,7 +1587,7 @@
       elements.backgroundFile.value = '';
     });
     elements.accent.addEventListener('input', () => applyAccent(elements.accent.value));
-    globalThis.addEventListener('resize', syncResponsiveState);
+
     document.addEventListener('visibilitychange', () => {
       if (state.view !== 'architecture' && document.visibilityState === 'visible' && selectedProject()?.availability === 'available') loadIndex(false, true);
     });
@@ -1464,7 +1596,8 @@
   async function boot() {
     updateTabs();
     bindEvents();
-    syncResponsiveState();
+    setProjectPanelCollapsed(state.projectPanelCollapsed);
+    closeDrawer(false);
     renderProjects();
     renderView();
     await loadPreferences();

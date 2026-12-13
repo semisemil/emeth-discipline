@@ -290,6 +290,9 @@ test('dashboard controls keep keyboard focus, sort state and independent list vi
   assert.equal(page.document.activeElement.dataset.view, 'work');
   assert.equal(page.document.activeElement.getAttribute('aria-selected'), 'true');
   assert.equal(page.get('#' + page.document.activeElement.getAttribute('aria-controls')), page.get('#view-panel'));
+  assert.equal(page.get('#issue-filters').hidden, true);
+  page.click('.issue-filter-toggle');
+  assert.equal(page.get('#issue-filters').hidden, false);
   for (const [key, value] of [['work:type', 'task'], ['work:status', 'doing'], ['work:risk', 'high']]) {
     const selector = `[data-focus-key="${key}"]`;
     page.get(selector).focus(); page.change(selector, value);
@@ -297,15 +300,18 @@ test('dashboard controls keep keyboard focus, sort state and independent list vi
     assert.match(page.get('.issue-table').textContent, /검색 가능한 구현/);
     assert.doesNotMatch(page.get('.issue-table').textContent, /중단 버그/);
   }
-  page.click('[data-focus-key="work:sort:title"]');
-  assert.equal(page.get('[data-focus-key="work:sort:title"]').closest('th').getAttribute('aria-sort'), 'ascending');
+  page.change('[data-focus-key="work:order"]', 'title-asc');
+  assert.equal(page.get('[data-focus-key="work:order"]').value, 'title-asc');
+  page.change('[data-focus-key="work:order"]', 'date-desc');
+  assert.equal(page.get('[data-focus-key="work:order"]').value, 'date-desc');
   page.click('.issue-toggle');
   await page.settle();
   assert.match(page.get('.issue-detail').textContent, /구현 가능/);
   page.change('#global-search', 'Pulse 화면 계약', 'input');
   assert.match(page.get('.issue-table').textContent, /PL-0002/);
   page.change('#global-search', '', 'input');
-  for (const key of ['type', 'status', 'risk']) page.change(`[data-focus-key="work:${key}"]`, 'all');
+  page.click('.clear-issue-filters');
+  for (const key of ['type', 'status', 'risk']) assert.equal(page.get(`[data-focus-key="work:${key}"]`).value, 'all');
   page.click('[data-quick="blocked"]');
   assert.match(page.get('.issue-table').textContent, /PL-0001/);
   assert.doesNotMatch(page.get('.issue-table').textContent, /PL-0002|PL-0003/);
@@ -394,9 +400,48 @@ test('issue reader follows filtered order, shows only applicable fields and keep
   await page.settle();
   assert.equal(page.get('.issue-header h2').textContent, '완료 문서');
   assert.doesNotMatch(page.get('.issue-detail').textContent, /다음 행동|연결 문서|진행 기록|막힌 이유/);
+  page.key(page.get('.issue-back'), 'ArrowUp');
+  assert.equal(page.get('.issue-header h2').textContent, '중단 버그');
+  page.key(page.get('.issue-back'), 'ArrowDown');
+  assert.equal(page.get('.issue-header h2').textContent, '완료 문서');
   page.key(page.get('.issue-back'), 'Escape');
   assert.equal(page.get('.issue-detail'), null);
   assert.equal(page.document.activeElement, page.get('#issue-PL-0003 .issue-toggle'));
+});
+
+test('linked documents and flow targets return to the filtered issue and its reading position', async t => {
+  const body = { milestones: [], criteria: [], evidence: [], events: [] };
+  const page = await dashboard(t, { projects:[projects[1]], routes:{
+    [`/api/v1/projects/${AVAILABLE_ID}/index`]: indexFixture,
+    [documentRoute('issue', 'PL-0002')]: { body },
+    [documentRoute('spec', 'SPEC-0005')]: detail('spec', 'SPEC-0005', '# SPEC-0005\n\n본문'),
+  } });
+  page.click('[data-quick="active"]');
+  page.change('#global-search', 'Glass', 'input');
+  page.click('.issue-toggle');
+  await page.settle();
+  page.click('.issue-links summary');
+  page.get('.issue-detail').scrollTop = 160;
+  const link = '[data-focus-key="work:link:SPEC-0005"]';
+  page.click(link);
+  await page.settle();
+  assert.equal(page.get('.document-detail .markdown-body h1'), null);
+  assert.equal(page.get('#global-search').value, '');
+  page.click('.context-back');
+  assert.equal(page.get('.issue-detail').scrollTop, 160);
+  assert.equal(page.document.activeElement, page.get(link));
+  assert.equal(page.get('#global-search').value, 'Glass');
+  assert.equal(page.get('.issue-links').open, true);
+  page.click('#tab-flow');
+  page.click('[data-focus-key="flow:implementation-ready"]');
+  page.click('.signal-target');
+  assert.equal(page.get('.issue-detail').dataset.issueId, 'PL-0002');
+  page.click('.context-back');
+  assert.equal(page.document.activeElement, page.get('.signal-target'));
+  page.click('#tab-work');
+  assert.equal(page.get('[data-quick="active"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(page.get('#global-search').value, 'Glass');
+  assert.equal(page.get('.issue-detail').scrollTop, 160);
 });
 
 test('mobile drawer traps Tab focus and Escape restores its opener', async t => {
@@ -410,6 +455,23 @@ test('mobile drawer traps Tab focus and Escape restores its opener', async t => 
   assert.equal(page.document.activeElement, menu);
   assert.equal(page.get('#project-panel').inert, true);
   assert.equal(page.get('.workspace').hasAttribute('aria-hidden'), false);
+});
+
+test('project search accepts one keyboard match and clears the old project filters', async t => {
+  const page = await dashboard(t);
+  page.change('#global-search', 'alpha', 'input');
+  page.click('[data-quick="blocked"]');
+  page.click('#menu-button');
+  assert.equal(page.document.activeElement, page.get('#project-search'));
+  page.change('#project-search', 'beta', 'input');
+  const enter = new page.window.KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true});
+  page.get('#project-search').dispatchEvent(enter);
+  await page.settle();
+  assert.ok(enter.defaultPrevented);
+  assert.equal(page.get('#menu-button').getAttribute('aria-expanded'), 'false');
+  assert.equal(page.get('#current-project').textContent, 'beta');
+  assert.equal(page.get('#global-search').value, '');
+  assert.equal(page.get('.issue-title').textContent, 'beta');
 });
 
 test('visible-page refresh, unavailable removal and Markdown rendering use real event handlers', async t => {
