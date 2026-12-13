@@ -79,7 +79,7 @@ function listExplicitOnlySkills(pluginRoot) {
 
 function formatExplicitOnlySkills(pluginRoot) {
   return listExplicitOnlySkills(pluginRoot)
-    .map(({ name, description }) => `- \`${name}\`: ${description}`)
+    .map(({ name, description }) => `- \`${name}\`: ${description.replace(/^Explicit request only:\s*/, '')}`)
     .join('\n');
 }
 

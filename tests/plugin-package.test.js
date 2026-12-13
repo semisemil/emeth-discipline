@@ -122,25 +122,44 @@ test('Codex skill metadata keeps invocation policies and the get-it-done entry',
 
 test('isolated package delivers host rules and numbering through its hook CLI', t => {
   const f = fixture(t);
-  const markers = { codex: 'Fixture Codex rules', claude: 'Fixture Claude rules' };
-  for (const [host, file] of [['codex', 'codex.md'], ['claude', 'claude-code.md']]) {
-    fs.appendFileSync(path.join(f.plugin, 'skills/rules', file), '\n\n' + markers[host]);
+  fs.mkdirSync(path.join(f.project, '.emeth'));
+  const memory = path.join(f.project, 'docs/architecture/.architecture-memory');
+  fs.mkdirSync(memory, { recursive: true });
+  fs.writeFileSync(path.join(memory, 'manifest.json'), JSON.stringify({
+    schema_version: 2, managed: true, language: 'en',
+    git_checkpoint: { revision: null, branch_at_check: null, checked_at: null }, documents: [],
+  }));
+  const variants = [
+    ['codex', undefined, 'codex.md'],
+    ['codex', 'gpt-6.2-sol', 'codex-gpt-6.2.md'],
+    ['codex', 'gpt-6.3-astra', 'codex-gpt-6.3-astra.md'],
+    ['claude', undefined, 'claude-code.md'],
+  ];
+  for (const [, , file] of variants) {
+    fs.appendFileSync(path.join(f.plugin, 'skills/rules', file), `\n\nFixture: ${file}`);
   }
-  for (const host of ['codex', 'claude']) {
+  for (const [host, model, file] of variants) {
     const overrides = host === 'claude' ? {
       PLUGIN_ROOT: undefined, PLUGIN_DATA: undefined,
       CLAUDE_PLUGIN_ROOT: f.plugin, CLAUDE_PLUGIN_DATA: path.join(f.root, 'claude-data'),
     } : {};
     const result = f.run('hooks/run.js', [], JSON.stringify({
-      hook_event_name: 'SessionStart', source: 'startup', cwd: f.project, session_id: host,
+      hook_event_name: 'SessionStart', source: 'startup', cwd: f.project, session_id: model || host, model,
     }), overrides);
     const context = result.hookSpecificOutput.additionalContext;
+    assert.match(context, /## Work records/);
+    assert.match(context, /architecture-memory\/references\/retrieval\.md/);
+    // Keep the startup budget independent of the machine's temporary directory.
+    const portable = context.replaceAll(f.root, '<root>').replaceAll(f.root.split(path.sep).join('/'), '<root>');
+    const bytes = Buffer.byteLength(portable);
+    assert.ok(bytes <= 8000, `${file}: ${bytes} startup bytes`);
+    const reports = host === 'claude' ? 'reports.md' : 'codex-reports.md';
+    assert.ok(context.includes(`<rules-refs>/${reports}`));
+    assert.equal(context.includes('<rules-refs>/codex-code-explanations.md'), host === 'codex');
     const uiRules = host === 'claude' ? 'ui-design.md' : 'ui-design-codex.md';
     assert.ok(context.includes(`\`<rules-refs>\` = \`${path.join(f.plugin, 'skills/rules/references')}\``));
     assert.ok(context.includes(`\`<rules-refs>/${uiRules}\``));
-    for (const [source, marker] of Object.entries(markers)) {
-      assert.equal(context.includes(marker), source === host, `${host}: ${source}`);
-    }
+    assert.deepEqual(context.match(/^Fixture: .+$/gm), [`Fixture: ${file}`]);
   }
   const number = f.run('hooks/run.js', [], JSON.stringify({
     hook_event_name: 'UserPromptSubmit', prompt: '/emeth-discipline:design',
@@ -148,7 +167,6 @@ test('isolated package delivers host rules and numbering through its hook CLI', 
   }));
   assert.deepEqual(number.hookSpecificOutput.additionalContext.match(/\b(?:DESIGN|PL)-\d{4,}\b/g), ['DESIGN-0001']);
 
-  fs.mkdirSync(path.join(f.project, '.emeth'), { recursive: true });
   fs.writeFileSync(path.join(f.project, '.emeth/work-records.json'), '{"schema_version":1,"enabled":true}');
   const notice = f.run('hooks/work-records.js', [], JSON.stringify({ hook_event_name:'SessionStart', source:'startup', cwd:f.project }));
   const entry = notice.hookSpecificOutput.additionalContext;

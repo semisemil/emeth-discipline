@@ -42,18 +42,27 @@ function notice(input, options = {}) {
   if (fingerprint === 'inactive' && !previous) return '';
   S.saveJson(cache, { fingerprint });
   if (fingerprint === 'inactive') return 'Project architecture document connection is unavailable or disabled.';
-  const connected = `Project architecture documents are connected at ${JSON.stringify(linked.root)} via its managed manifest.`;
+  const connected = `Architecture documents connected at ${JSON.stringify(linked.root)} via its managed manifest.`;
   const cli = JSON.stringify(path.join(path.dirname(skill), 'scripts', 'memory.js').split(path.sep).join('/'));
   const projectArg = JSON.stringify(project.split(path.sep).join('/'));
   const retrieval = JSON.stringify(path.join(path.dirname(skill), "references", "retrieval.md").split(path.sep).join("/"));
-  const guidance = `For read-only project context, start the lookup directly from this notice: node ${cli} lookup --project-root ${projectArg} --topic "<subject>". Repeat --topic for independent subjects in the same command. Use --history for past decisions or missing rationale. Reuse sufficient evidence. For an overview of project practices, use the retrieved evidence to cover standards for the work itself as well as the process used to produce it. Include applicable standards even when the project records them under a separate subject. Apply recorded withdrawals and accepted conditional decisions when their triggers are established. Verify implementation when the question depends on what is in use. Batch any independently needed exact source reads with the lookup. If a gap, conflict, or verification need remains, use the appropriate source. For incomplete or ambiguous retrieval, see ${retrieval}. For recording, use the Architecture Memory skill.`;
+  const guidance = `For read-only context start here: node ${cli} lookup --project-root ${projectArg} --topic "<subject>"
+Repeat --topic for independent subjects in one command.
+Use --history for past decisions or missing rationale.
+Batch independent source reads with lookup.
+Reuse sufficient evidence; resolve gaps and conflicts at the source.
+Verify current behavior against implementation.
+For project practices, cover work standards and process across topics.
+Honor withdrawals and apply accepted decisions when their conditions hold.
+Incomplete or ambiguous results: see ${retrieval}.
+Record via the Architecture Memory skill.`;
   const checkpoint = checkpointNotice(project, linked);
   return `${connected}${checkpoint}\n${guidance}`;
 }
 function checkpointNotice(project, linked) {
   try {
     const changes = sourceChanges(project, linked.revision, 'HEAD', linked.root, { timeout: 3000 });
-    return changes?.length ? ' There are project changes to review since its Git checkpoint. Suggest reconciling the documents through architecture-memory-manage when this affects the task.' : '';
+    return changes?.length ? ' Changes since Git checkpoint: suggest architecture-memory-manage to reconcile if relevant.' : '';
   } catch {
     return '';
   }

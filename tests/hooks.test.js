@@ -369,10 +369,12 @@ test('main-only rules dynamically inject public explicit-only skills without lea
   ]) {
     const mainPrompt = composeEmethPrompt({ pluginRoot, ...options });
     assert.match(mainPrompt, /## Next-step skills/);
-    assert.match(mainPrompt, /Explicit-only skills:/);
+    assert.match(mainPrompt, /Run the following only on explicit request/);
+    assert.doesNotMatch(mainPrompt, /Explicit request only:/);
     assert.doesNotMatch(mainPrompt, /\{\{explicit-only-skills\}\}/);
     for (const { name, description } of listed) {
-      assert.ok(mainPrompt.includes(`- \`${name}\`: ${description}`), `${options.host}:${name}`);
+      const summary = description.replace('Explicit request only: ', '');
+      assert.ok(mainPrompt.includes(`- \`${name}\`: ${summary}`), `${options.host}:${name}`);
     }
     for (const excluded of ['rules', 'adaptive-reasoning', 'clarify-request', 'design', 'explore', 'review']) {
       assert.ok(!mainPrompt.includes(`- \`${excluded}\`:`), `${options.host}:excluded:${excluded}`);
@@ -386,7 +388,7 @@ test('main-only rules dynamically inject public explicit-only skills without lea
     { host: 'claude', audience: 'subagent', records: false },
   ]) {
     const subPrompt = composeEmethPrompt({ pluginRoot, ...options });
-    assert.doesNotMatch(subPrompt, /## Next-step skills|Explicit-only skills:|\{\{explicit-only-skills\}\}/);
+    assert.doesNotMatch(subPrompt, /## Next-step skills|Run the following only on explicit request|\{\{explicit-only-skills\}\}/);
   }
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-explicit-skills-'));
