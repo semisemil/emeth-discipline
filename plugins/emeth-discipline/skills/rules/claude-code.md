@@ -46,7 +46,6 @@ Rewrite whole sentences if word edits leave meaning unclear.
 
 <!-- main-only -->
 Ask one concise question for missing material information, user judgment or conflicts with the intent of existing staged, unstaged or untracked changes.
-Only focused interviews may group independent questions.
 Pause only dependent work and continue independent work.
 <!-- /main-only -->
 <!-- subagent-only -->

@@ -49,7 +49,6 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 
 <!-- main-only -->
 Ask one concise question if the request needs interpretation or user judgment, lacks key information, conflicts with existing changes or exceeds an explicit restriction.
-Only focused interviews may group independent questions.
 Pause dependent work until answered; continue the rest.
 Answer questions, apply feedback and continue unless stopped, redirected or asked only to answer.
 <!-- /main-only -->

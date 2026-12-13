@@ -6,39 +6,23 @@ when_to_use: "A work request is underspecified or needs agreement on scope or co
 
 # Clarify Request
 
-## Establish the brief
+For a single missing fact or local choice, ask directly. Route direct explanation, review, design and status requests without general intake.
 
-If the user wants only to explore what they want, use [Intent](../intent/SKILL.md) directly. For work requests, check assumptions, conflicts, missing conditions and unclear success criteria.
-A single missing fact or local choice needs only a concise question under the shared rules; a direct explanation, review, design or status request uses its relevant skill without a separate general intake.
-Establish from the conversation and relevant sources:
+## Brief
 
-- **Purpose:** intended users, problem and desired change; preserve an explicitly chosen solution.
-- **Scope:** required outcomes, boundaries, constraints, priorities, dependencies and deliverable format where material. Separate delegated choices from user decisions.
-- **Completion:** observable conditions and verification, grounded in agreed examples, references or supported targets. Distinguish delivery acceptance from impact measurable only after delivery.
+Resolve facts from the conversation and relevant sources. If the user's goal remains ambiguous, follow [Intent](../intent/SKILL.md) for that gap **before asking the first question**. For an interview alone, stop with Intent. Otherwise ask only what still changes scope or completion.
 
-Resolve facts from available materials. If materially different user outcomes still fit, follow [Intent](../intent/SKILL.md) for that gap **before asking the first question**. Resume here with the decisions, asking only about remaining choices that change scope or completion.
-Surface missing failure or boundary behavior and its consequences.
-Resolve decisions needed to define the work; represent remaining uncertainties as investigation work or explicit decisions to be made.
+- **Purpose:** users, problem, desired change and any explicitly chosen solution.
+- **Scope:** outcomes, boundaries, constraints, priorities, dependencies and deliverable formats that matter. Separate user decisions from delegated choices.
+- **Completion:** observable checks grounded in agreed examples or targets. Separate delivery criteria from later impact.
 
-## Complete the checklist
+Surface conflicting assumptions, missing failure or boundary behavior and consequences. Settle decisions needed to define the work. Flag assumptions for user review and remaining investigations or decisions.
 
-Create a checklist in dependency order, grouping steps that serve one result while retaining all required content.
-Write every item on one line using this exact format, including the work, completion criterion and `/ pending`:
+## Checklist and handoff
 
-```text
-1. <work>: <done condition> / pending
-```
+Present the brief and checklist in conversation. Save only when requested or required by the caller. Group related steps by outcome in dependency order, covering all requirements. One line per item, exactly:
 
-Present the checklist in the conversation; use a project artifact only when requested or required by the calling workflow.
+`1. <work>: <done condition> / pending`
 
-Identify assumptions the user needs to assess.
-The checklist is complete when the user can assess the intended work, completion criteria and remaining uncertainties.
-
-## Present next-step choices
-
-Present the brief and completed checklist, then choose useful next steps from the task's purpose, readiness and remaining uncertainties.
-For each choice, explain its expected outcome and suggest a fitting available skill (including explicit-only skills from the shared rules, with their command name).
-
-If the user already chose the next step, return the brief and checklist to the calling conversation and continue without repeating the choice; otherwise wait for the user's selection.
-Explicit-only skills retain their invocation boundary: a general request to improve or implement something is not a request to use get-it-done.
-For authorized implementation without get-it-done, continue directly in the calling conversation under the shared rules, reusing the brief, checklist and valid evidence.
+If the next step is decided, return both to the caller and continue without asking again. Ordinary implementation proceeds directly, not via `get-it-done` unless selected.
+Otherwise offer next steps suited to the goal, readiness and unknowns, with expected outcomes and relevant skills under the shared rules. Wait for selection.

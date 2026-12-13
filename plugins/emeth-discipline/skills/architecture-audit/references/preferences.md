@@ -1,23 +1,17 @@
 # Project design preferences
 
-This skill manages `.emeth/architecture.md` at the target project root, independent of global settings and Architecture Memory. Use the explicit project or the nearest enclosing project marker (`.git`, `.emeth` or `docs/architecture/.architecture-memory/manifest.json`). Resolve any root ambiguity before writing. Read only the relevant instructions and exact preferences file, not the record store.
+Only Architecture Audit manages `.emeth/architecture.md`, separate from global settings and Memory. Use the specified project or nearest root (`.git`, `.emeth` or `docs/architecture/.architecture-memory/manifest.json`). Read relevant instructions and the exact file, not the record store.
 
-## First use and changes
+Distinguish missing, unreadable and conflicting guidance. Report reads and discrepancies without editing. For new preferences, recommend a direction in plain terms against current structure or goals, including the tradeoff versus keeping it. File absence alone does not imply first use. Respect refusals.
 
-Use existing guidance; treat missing, unreadable and conflicting guidance differently. With no known choice or prior refusal, recommend a direction based on actual structure or goals. Explain in ordinary terms what becomes easier and what costs more. Allow keeping the present approach or choosing another. Continue diagnosis without requiring setup. Declining writes nothing; do not infer a first visit from an absent file alone.
+## Authorized changes
 
-For a read request, report only. A mismatch with current code warrants explanation, not automatic revision. If saved preferences lack a working reference, offer to connect them without rewriting them. Establish the user's choice and which project files they authorize before saving. Preserve unrelated content and edits; stop the affected write on conflicts or paths redirected outside the project.
+Confirm the chosen direction, root and authorized files from the request or conversation. Preserve existing guidance and unrelated edits. Stop affected writes on conflicts or paths redirected outside the project.
 
-## Save and connect
+1. Save agreed principles, styles, priorities and constraints in UTF-8 Markdown. Preserve terminology and scope; distinguish preferences from requirements.
+2. Reference rather than copy preferences in effective project guidance for authorized hosts. Reuse equivalent or shared references; create only an authorized default if needed. Example: “When writing or changing code, read `.emeth/architecture.md` at the project root and apply relevant guidance. Report broken references rather than repairing them.”
+3. Verify saved choices and link targets separately. Preserve successful writes; retry only missing links. Report unverified host coverage. File checks cannot prove fresh-session loading.
 
-1. Save agreed principles, architectural styles, tradeoff priorities and constraints as applicable in UTF-8 Markdown. Keep the user's vocabulary and scope. Distinguish preferences from hard constraints.
-2. Once preferences are saved, add a plain instruction to the authorized project guidance actually loaded for each target host. For example: “When writing or changing code, read `.emeth/architecture.md` relative to the project root and apply its relevant principles and constraints to this change. Report a broken reference rather than repairing it.” Reuse equivalent references, including shared ones. If needed, create only the authorized host's default project file.
-3. Verify the saved choices and that each reference resolves to this file. Report saved and connected states separately. If linking fails, preserve the saved file and retry only missing links. A file check does not prove a new session loaded the instruction.
-
-| Host | Project guidance candidates |
-| --- | --- |
-| Codex | Effective `AGENTS.md`; account for a shadowing `AGENTS.override.md`. |
-| Claude Code | `CLAUDE.md` or `.claude/CLAUDE.md` and existing imports. |
-| Antigravity | `AGENTS.md`, `GEMINI.md` or an applicable always-on rule in `.agents/rules/`. |
-
-Do not duplicate the preferences in host files. If coverage is uncertain, say which host still needs verification.
+- Codex: `AGENTS.md` or shadowing `AGENTS.override.md`.
+- Claude Code: `CLAUDE.md`, `.claude/CLAUDE.md` or existing imports.
+- Antigravity: `AGENTS.md`, `GEMINI.md` or applicable always-on `.agents/rules/`.

@@ -1,10 +1,10 @@
 # Grilling
 
-Find the choices that could change the result within the caller's topic, including unstated ones. Track which answers unlock each branch and which choices affect several branches. Use conversation state, not a fixed questionnaire.
+Trace all choices that change the outcome in scope, including implicit ones. Track dependencies across branches.
 
-- Resolve facts from available evidence, carry forward settled decisions and make delegated choices. Ask only for user judgments that change an outcome.
-- Group independent questions whose prerequisites are settled. Size each round for the effort of answering it. Wait for answers before asking dependent questions.
+- Resolve facts from evidence. Honor decisions, make delegated choices and ask only for user judgments.
+- Group independent questions by answer burden. Wait for prerequisites before asking dependent questions.
 - Ask **each question** as a choice between concrete options. Recommend **one of those options** and briefly explain why.
-- After each reply, drop irrelevant branches and revisit only affected decisions. Keep a shared prerequisite while any active branch needs it. Silence does not accept a recommendation.
+- Silence is not agreement. After each reply, prune irrelevant branches, retain shared prerequisites and revisit only affected choices.
 
-Return the decisions and any remaining blockers to the caller. Finish when no consequential branch in scope is unresolved.
+Finish only when every consequential branch is resolved or explicitly blocked. Return decisions and blockers.

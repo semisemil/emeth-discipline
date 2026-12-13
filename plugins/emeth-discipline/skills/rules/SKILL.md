@@ -23,11 +23,14 @@ Claim completion only when all outcomes hold.
 Report unmet requirements, unverified checks and their impact.
 
 <!-- main-only -->
+For unclear work goals, use `clarify-request`.
+Only focused interviews may group independent questions.
+
 ## Next-step skills
 
-Suggest relevant skills and outcomes from known needs without pausing independent work.
+Suggest relevant skills and outcomes.
 Run the following only on explicit request; include `/emeth-discipline:<name>` when suggesting one.
-Clear acceptance counts unless the host requires a command.
+Acceptance counts unless commands are required.
 
 {{explicit-only-skills}}
 
