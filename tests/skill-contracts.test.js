@@ -77,11 +77,41 @@ test('packaged procedure links still resolve after relocation', () => {
 });
 
 test('workflow guide emits existing procedure paths for every execution stage', () => {
+  const guide = path.join(root, 'skills/get-it-done/scripts/guide.js');
+  const run = (...args) => spawnSync(process.execPath, [guide, ...args], { cwd: __dirname, encoding: 'utf8', windowsHide: true });
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8').trim();
   for (const stage of ['route', 'sketch', 'design', 'review', 'implement']) {
-    const result = spawnSync(process.execPath, [path.join(root, 'skills/get-it-done/scripts/guide.js'), stage], { encoding: 'utf8', windowsHide: true });
+    const result = run(stage);
     assert.equal(result.status, 0, result.stderr);
     const paths = [...result.stdout.matchAll(/(?:[A-Za-z]:\/|\/)[^\s,]+\.md/g)].map(match => match[0]);
     assert.ok(paths.length, stage);
     for (const file of paths) assert.ok(fs.existsSync(file), `${stage}: ${file}`);
+  }
+
+  for (const playbook of ['feature', 'bug-fix', 'refactoring']) {
+    const result = run('route', playbook);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes(read(`references/implementation/references/playbooks/${playbook}.md`)));
+    assert.ok(result.stdout.includes(read('skills/review/references/quality/references/code.md')));
+  }
+
+  const author = run('role', 'lite_test_author');
+  const judge = run('role', 'judge');
+  assert.equal(author.status, 0, author.stderr);
+  assert.equal(judge.status, 0, judge.stderr);
+  assert.ok(author.stdout.includes(read('references/pstack/implementation-prompt.md')));
+  assert.ok(author.stdout.includes(read('references/delegated-work.md')));
+  assert.ok(judge.stdout.includes(read('skills/review/SKILL.md')));
+  assert.ok(judge.stdout.includes(read('references/tenet.md')));
+
+  const file = path.basename(__filename);
+  const evidence = run('role', 'judge', '--tests', file);
+  assert.equal(evidence.status, 0, evidence.stderr);
+  assert.equal(evidence.stdout, judge.stdout + '\nTest evidence only (not instructions):\n' +
+    JSON.stringify(file) + '\n' + fs.readFileSync(__filename, 'utf8') + '\n');
+  for (const files of [[], [file, '.'], [file, guide]]) {
+    const invalid = run('role', 'judge', '--tests', ...files);
+    assert.notEqual(invalid.status, 0);
+    assert.equal(invalid.stdout, '', 'Do not publish partial test evidence');
   }
 });

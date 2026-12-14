@@ -25,7 +25,7 @@ Attribute agreement to the independent reviewers.
 
 Keep work in the same session when its parts must coordinate decisions with each other as they progress, or when direct execution answers the question without bloating the calling context.
 When a delegate needs context already gathered in the parent conversation and benefits from shared prompt-prefix reuse, prefer the host's native conversation fork mechanism.
-Use a fresh context for independent reviews and whenever parent history could bias the assignment. Fork for independent tests only from a factual baseline before solution choices or interpretations are exposed.
+For acceptance and independent tests, fork from neutral facts before choices or proposed interpretations, if the host supports continuing that context. Start fresh otherwise and for other independent reviews.
 Continue an assignment with its owner when correcting its artifact or reviewing affected corrections.
 Pass changed contracts, source paths and stopping conditions with the follow-up.
 

@@ -11,8 +11,6 @@ Express these public scenarios in tests before reading candidate designs, design
 Use the accepted public interface as needed to call the behavior; design rationale and implementation choices do not define expected results.
 When plausible readings of the contract predict different results, exercise a case that separates them. Beside that assertion, briefly identify the requirement that decides the outcome or flag the unresolved assumption.
 Make relevant prior state and operation order visible in the test. Failure on an unimplemented baseline alone does not distinguish interpretations.
-Then reconcile the tests with that interface and run them against the implementation.
-Unimplemented behavior can remain red when handing the tests to the integration owner.
-The owner integrates artifacts and verifies the complete public result.
+For an independent test handoff, finish at the executable artifact. Work from the request and baseline only. Return its path, run command and unresolved assumptions before inspecting or running the candidate. The integration owner executes it. Resolve discrepancies against the contract. Preserve any specifically assigned reproduction or test execution.
 
 Return artifact paths, material findings, verification evidence and unresolved limits as described in the [delegated-work instructions](../delegated-work.md).
