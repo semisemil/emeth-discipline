@@ -144,10 +144,11 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 기존 자료만으로 목적이 분명하지 않으면 `intent`가 질문마다 추천안과 그 이유, 다른 선택지를 함께 제시합니다.
 앞서 내린 결정이 서로 맞는지도 확인합니다.
 
-구조를 어디부터 개선할지 찾거나 기존 접근을 벗어나고 싶다면 아래 두 스킬을 직접 호출하거나 Emeth의 제안을 선택하세요.
+구조를 어디부터 개선할지 물으면 Emeth가 `architecture-audit`를 자동으로 선택할 수 있습니다.
+기존 접근을 벗어나 다른 해법을 찾고 싶다면 `breakthrough`를 사용하세요.
 
 ```text
-/emeth-discipline:architecture-audit 결제 수단 하나를 추가할 때마다 여러 기능을 고치는 이유와 개선 우선순위를 찾아줘
+결제 수단 하나를 추가할 때마다 여러 기능을 고치는 이유와 개선 우선순위를 찾아줘
 /emeth-discipline:breakthrough 알림을 더 보내는 대신 마감 누락을 줄일 다른 방향을 함께 찾아보자
 ```
 
@@ -159,7 +160,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ## 🧩 포함된 스킬
 
 필요한 기능을 직접 호출하거나 자연어로 요청할 수 있습니다.
-`architecture-audit`와 `breakthrough`는 직접 호출하거나 제안을 수락한 경우에만 실행합니다.
+`breakthrough`는 직접 호출하거나 제안을 수락한 경우에만 실행합니다.
 `get-it-done`, `sharpen`, `make-skill`, `correct`, `reflect`, `settings`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
 
 | 스킬 | 사용처 | 작업 |

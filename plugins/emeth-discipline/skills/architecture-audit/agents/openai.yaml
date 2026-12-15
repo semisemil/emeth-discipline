@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $architecture-audit to find structural friction in this project and recommend what is worth changing."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

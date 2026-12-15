@@ -90,7 +90,7 @@ test('copied Antigravity hook runs under an ESM workspace', t => {
 test('Codex skill metadata keeps invocation policies and the get-it-done entry', () => {
   for (const [name, implicit] of [
     ['explore', true], ['design', true], ['review', true], ['architecture-memory', true],
-    ['architecture-memory-manage', true], ['intent', true], ['architecture-audit', false], ['breakthrough', false],
+    ['architecture-memory-manage', true], ['intent', true], ['architecture-audit', true], ['breakthrough', false],
     ['get-it-done', false], ['clarify-request', true],
     ['issue-ledger', true], ['settings', false], ['test-harness-builder', true],
     ['correct', false], ['reflect', false],
@@ -100,7 +100,7 @@ test('Codex skill metadata keeps invocation policies and the get-it-done entry',
     assert.equal(metadata.policy.allow_implicit_invocation, implicit, name);
     assert.ok(metadata.interface.default_prompt.includes('$' + path.basename(name)), name);
   }
-  for (const name of ['architecture-audit', 'breakthrough', 'correct', 'get-it-done', 'make-skill', 'reflect', 'settings']) {
+  for (const name of ['breakthrough', 'correct', 'get-it-done', 'make-skill', 'reflect', 'settings']) {
     const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
     const metadata = parse(skill.split('---', 2)[1]);
     assert.equal(metadata.name, name);

@@ -1,8 +1,7 @@
 ---
 name: architecture-audit
-description: "Explicit request only: prioritize structural fixes or manage design preferences."
-when_to_use: "The user selects an architecture audit or its project settings."
-disable-model-invocation: true
+description: "Diagnose why code is hard to change, prioritize structural improvements or manage project design preferences."
+when_to_use: "The user wants to identify structural problems, decide what to improve first or manage project design preferences."
 ---
 
 # Architecture Audit
