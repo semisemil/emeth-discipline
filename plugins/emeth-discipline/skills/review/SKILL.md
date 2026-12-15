@@ -1,15 +1,15 @@
 ---
 name: review
-description: "Review requirements, designs, implementations, documents and UI, or perform structural refactors with proof of preserved behavior (refactor-proof) and source-equivalent ports (exact-port)."
-when_to_use: "Requested assessment of requirements, designs, code, documents or UI, or authorized behavior-preserving refactors and source-equivalent ports."
+description: "Review requirements, designs, implementations, documents and UI; simplify code, perform structural refactors with proof of preserved behavior (refactor-proof) or make source-equivalent ports (exact-port)."
+when_to_use: "Requested assessment of requirements, designs, code, documents or UI, or authorized code cleanup, behavior-preserving refactors and source-equivalent ports."
 ---
 
 # Review
 
-Read the contract first. For disputed outcomes, state the expected result and deciding clause, or what remains open.
+Read the contract first. For simplification alone, limit correctness checks to preserving affected behavior. For disputed outcomes, state the expected result and deciding clause, or what remains open.
 Before reading the implementation, challenge changed tests. Which expectation has the weakest basis in the contract? Try to satisfy overlapping clauses together. A rule defining an operation's effect does not waive a limit on where it applies. Check that limit for each subject it governs unless the contract grants an exception. Then review the implementation for shared mistakes. Even if the disputed expectation were corrected, what other failures could still pass the tests? Probe distinct risks together and account for unexpected results.
 Use [Tenet](../../references/tenet.md) to assess requested outcomes and affected existing behavior independently. If the caller supplies integrated results, probe what those results could miss. Run complementary checks together. Reuse valid observations rather than repeating the same execution.
-Use [quality guidance](references/quality/workflow.md) for requested quality assessments or when a specific code, document or UI risk calls for it.
+Use [quality guidance](references/quality/workflow.md) for quality assessments, code simplification or specific code, document or UI risks.
 Ordinary feature implementation follows the shared rules without invoking review.
 
 When authorized to change the structure, perform the refactor and apply [structural proof](../../references/refactor-proof/workflow.md).

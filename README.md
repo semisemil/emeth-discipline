@@ -171,7 +171,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 | `/emeth-discipline:breakthrough` | 기존 접근으로 풀리지 않는 문제 | 전제와 해결 수단을 다시 살펴 사용자와 최종 방향 합의 |
 | `/emeth-discipline:explore` | 코드 이해, 학습과 구조 파악 | 동작과 설계 이유 설명, 코드 및 아키텍처 관계도 |
 | `/emeth-discipline:design` | 구조 설계와 개발 설계 문서 작업 | 아키텍처 협의, Design 작성과 수정 및 상태 확인 |
-| `/emeth-discipline:review` | 요구사항, 설계, 구현, 문서와 UI 검토 또는 구조 리팩터링과 원본 동등 이식 | 검토만 요청하면 수정 없이 결과 보고. 변경을 요청하면 수행 후 구조와 동작 보존 또는 원본 동등성 검증 |
+| `/emeth-discipline:review` | 요구사항, 설계, 구현, 문서와 UI 검토, 코드 단순화, 구조 리팩터링, 원본 동등 이식 | 검토만 요청하면 수정 없이 보고합니다. 단순화나 리팩터링은 직접 수정 후 기존 동작을, 이식은 원본과의 동등성을 검증합니다. |
 | `/emeth-discipline:get-it-done` | 작업 전체를 맡길 때 | 요청에 맞는 절차 선택과 완료 조율 |
 | `/emeth-discipline:architecture-memory` | 프로젝트 맥락 조회와 대화 중 기록 | 관련 문서 검색과 결정 기록 |
 | `/emeth-discipline:architecture-memory-manage` | 아키텍처 문서 초기화, 갱신과 정리 | 기존 프로젝트 문서화, 커밋 반영, 검색하기 쉬운 문서 구성 |
