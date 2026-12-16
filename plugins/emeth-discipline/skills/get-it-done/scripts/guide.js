@@ -6,19 +6,16 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../../..').replaceAll('\\', '/');
 const implementation = root + '/references/implementation';
 const procedures = implementation + '/references';
+const playbooks = new Map(['feature', 'bug-fix', 'refactoring'].map(name =>
+  [name, procedures + '/playbooks/' + name + '.md']));
+const scale = procedures + '/large-change.md';
+const routes = new Map([...playbooks, ['tailored', null], ['--large', scale], ['--coupled', scale]]);
 const stages = {
-  route: [implementation + '/workflow.md#implementation-workflow'],
   sketch: [procedures + '/blueprint.md#phase-b-sketch', root + '/references/ensemble/workflow.md#phase-a-frame'],
   design: [root + '/skills/design/references/documents.md', root + '/skills/design/references/document-status.md'],
   review: ['Caller: ' + root + '/references/ensemble/workflow.md#independent-review', 'Judge: ' + root + '/skills/review/SKILL.md'],
-  implement: [
-    procedures + '/playbooks/bug-fix.md',
-    procedures + '/playbooks/feature.md',
-    procedures + '/playbooks/refactoring.md',
-    procedures + '/large-change.md',
-  ],
+  implement: [...playbooks.values(), scale],
 };
-
 
 const review = root + '/skills/review';
 const roles = {
@@ -47,8 +44,8 @@ function expectations(files) {
   return parts.join('\n');
 }
 
-const [, , stage, selection, ...rest] = process.argv;
-const playbook = stages.implement.find(file => file.endsWith('/playbooks/' + selection + '.md'));
+const [, , stage, ...args] = process.argv;
+const [selection, ...rest] = args;
 if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.length > 1) {
   try {
     const tests = expectations(rest.slice(1));
@@ -60,19 +57,19 @@ if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.l
   }
 } else if (stage === 'role' && Object.hasOwn(roles, selection) && !rest.length) {
   for (const file of roles[selection]) emit(file);
-} else if (Object.hasOwn(stages, stage) && !rest.length &&
-    (selection === undefined || (stage === 'route' && playbook))) {
-  if (stage === 'route') {
-    const workflow = fs.readFileSync(implementation + '/workflow.md', 'utf8');
-    const criteria = workflow.split('## Implementation workflow')[1].split('### Applying the decisions')[0];
-    process.stdout.write(criteria.trim() + '\n');
+} else if (stage === 'route' && args.every(item => routes.has(item))) {
+  const file = implementation + '/workflow.md';
+  // Deliver the entire decision source; links must work outside the plugin directory.
+  const workflow = fs.readFileSync(file, 'utf8').trim().replace(/\]\(([^)]+\.md)(#[^)]+)?\)/g,
+    (_, target, anchor = '') => '](' + path.resolve(implementation, target).replaceAll('\\', '/') + anchor + ')');
+  process.stdout.write(file + '\n' + workflow + '\n');
+  for (const procedure of new Set(args.map(item => routes.get(item)))) {
+    if (procedure) emit(procedure);
   }
+  if (args.some(item => playbooks.has(item))) emit(review + '/references/quality/references/code.md');
+} else if (Object.hasOwn(stages, stage) && !args.length) {
   process.stdout.write(stages[stage].join('\n') + '\n');
-  if (playbook) {
-    emit(playbook);
-    emit(review + '/references/quality/references/code.md');
-  }
 } else {
-  process.stderr.write('Usage: node guide.js route [feature|bug-fix|refactoring] | role lite_test_author | role judge [--tests <files...>] | sketch | design | review | implement\n');
+  process.stderr.write('Usage: node guide.js route [feature|bug-fix|refactoring|tailored]... [--large|--coupled] | role lite_test_author | role judge [--tests <files...>] | sketch | design | review | implement\n');
   process.exitCode = 1;
 }

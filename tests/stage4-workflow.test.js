@@ -1,0 +1,241 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const test = require('node:test');
+const { stage4Fixture } = require('./helpers/stage4-fixture');
+const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
+
+const root = path.resolve(__dirname, '../plugins/emeth-discipline');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8').trim();
+const workflow = read('references/implementation/workflow.md');
+const skill = read('skills/get-it-done/SKILL.md');
+const procedures = 'references/implementation/references/';
+const playbooks = ['feature', 'bug-fix', 'refactoring'];
+const guide = path.join(root, 'skills/get-it-done/scripts/guide.js');
+
+function run(file, args, options = {}) {
+  return spawnSync(process.execPath, [file, ...args], { encoding: 'utf8', windowsHide: true, ...options });
+}
+
+function output(file, args, options) {
+  const result = run(file, args, options);
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+
+function occurrences(body, fragment) {
+  return body.split(fragment).length - 1;
+}
+
+test('installed main routes ordinary work without invoking coordination, even with records and architecture connected', t => {
+  const f = stage4Fixture(t);
+  const pluginRoot = path.join(f.root, 'installed');
+  fs.cpSync(root, pluginRoot, { recursive: true });
+  const cwd = path.join(f.root, 'project');
+  fs.mkdirSync(path.join(cwd, '.emeth'), { recursive: true });
+  const memory = path.join(cwd, 'docs/architecture/.architecture-memory');
+  fs.mkdirSync(memory, { recursive: true });
+  fs.writeFileSync(path.join(memory, 'manifest.json'), JSON.stringify({
+    schema_version: 2, managed: true, language: 'en', documents: [],
+    git_checkpoint: { revision: null, branch_at_check: null, checked_at: null },
+  }));
+  const listed = listExplicitOnlySkills(pluginRoot);
+  assert.ok(listed.some(s => s.name === 'get-it-done'));
+  const codex = { PLUGIN_ROOT: pluginRoot, PLUGIN_DATA: path.join(f.root, 'data') };
+  for (const [host, model, overrides] of [
+    ['codex', undefined, codex], ['codex', 'gpt-6.2-sol', codex], ['codex', 'gpt-6.3-astra', codex],
+    ['claude', undefined, { CLAUDE_PLUGIN_ROOT: pluginRoot, CLAUDE_PLUGIN_DATA: path.join(f.root, 'claude-data') }],
+    ['antigravity', undefined, { ANTIGRAVITY_APP_DATA_DIR: f.antigravityAppDataDir }],
+  ]) {
+    const agy = host === 'antigravity';
+    const event = agy ? { hookEventName: 'SessionStart', conversationId: host, cwd }
+      : { hook_event_name: 'SessionStart', source: 'startup', session_id: model || host, model, cwd };
+    const result = JSON.parse(output(path.join(pluginRoot, agy ? 'hooks/antigravity.js' : 'hooks/run.js'), [], {
+      cwd, env: { ...f.env, ...overrides }, input: JSON.stringify(event),
+    }));
+    const prompt = agy ? result.injectSteps[0].systemMessage.systemMessage : result.hookSpecificOutput.additionalContext;
+    const portable = prompt.replaceAll(f.root, '<root>').replaceAll(f.root.split(path.sep).join('/'), '<root>');
+    t.diagnostic(`${model || host}: ${Buffer.byteLength(portable)} portable startup bytes`);
+    assert.ok(Buffer.byteLength(portable) <= 8000);
+    assert.match(prompt, /## Work records/);
+    assert.match(prompt, /architecture-memory\/references\/retrieval\.md/);
+    assert.match(prompt, /<plugin-root>\/references\/implementation\/workflow\.md/);
+    assert.match(prompt, /playbook/i);
+    assert.match(prompt, /deliverable/i);
+    assert.match(prompt, /independent/i);
+    assert.match(prompt, /integrated/i);
+    assert.match(prompt, /only on explicit request/i);
+    for (const { name } of listed) assert.equal(occurrences(prompt, '- `' + name + '`:'), 1, name);
+    assert.equal(occurrences(prompt, 'get-it-done'), 1);
+    assert.doesNotMatch(prompt, /guide\.js|\/emeth-discipline:setup|run setup|try setup/i);
+    const worker = composeEmethPrompt({ pluginRoot, host, model, audience: 'subagent' });
+    assert.doesNotMatch(worker, /Next-step skills|get-it-done/);
+    for (const text of [prompt, skill, workflow]) {
+      assert.doesNotMatch(text, /binary.search|verbatim repro|reader load|migrate (all|every) caller/i);
+    }
+  }
+});
+
+for (const [scenario, selections, extra] of [
+  ['undecided', [], []],
+  ...playbooks.map(type => [type, [type], []]),
+  ['small unmatched', ['tailored'], []],
+  ['mixed', ['feature', 'bug-fix', 'feature', 'tailored'], []],
+  ['large refactor', ['refactoring'], ['--large']],
+  ['coupled mixed', ['bug-fix', 'refactoring'], ['--coupled']],
+  ['large unmatched', ['tailored'], ['--large']],
+  ['large and coupled', ['feature'], ['--large', '--coupled']],
+  ['scale known before type', [], ['--coupled']],
+]) {
+  test('route delivers all shared decisions and only selected bodies once: ' + scenario, () => {
+    const result = output(guide, ['route', ...selections, ...extra]);
+    const prose = text => text.replace(/\]\([^)]+\)/g, ']').replace(/\s+/g, ' ').trim();
+    assert.equal(occurrences(prose(result), prose(workflow)), 1, 'complete decision source');
+    for (const link of ['independent-work', 'large-change', ...playbooks]) {
+      assert.ok(result.includes('/' + link + '.md'), 'available procedure: ' + link);
+    }
+    for (const type of playbooks) {
+      const body = read(procedures + 'playbooks/' + type + '.md');
+      assert.equal(occurrences(result, body), Number(selections.includes(type)), type);
+    }
+    const scale = read(procedures + 'large-change.md');
+    assert.equal(occurrences(result, scale), Number(extra.length > 0), 'scale overlay');
+    const code = read('skills/review/references/quality/references/code.md');
+    assert.equal(occurrences(result, code), Number(selections.some(type => playbooks.includes(type))), 'shared quality guidance');
+  });
+}
+
+test('moving decision headings in an installed copy cannot hide later guidance', t => {
+  const f = stage4Fixture(t);
+  const installed = path.join(f.root, 'renamed plugin');
+  const script = path.join(installed, path.relative(root, guide));
+  const source = path.join(installed, 'references/implementation/workflow.md');
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.mkdirSync(path.dirname(source), { recursive: true });
+  fs.copyFileSync(guide, script);
+  const changed = workflow.replace(/^#+ .+$/gm, '## New title');
+  fs.writeFileSync(source, changed + '\n\n## Added boundary\n\nFixture decision at end of source.\n');
+  const result = output(script, ['route'], { cwd: f.home, env: f.env });
+  assert.equal(occurrences(result, 'Fixture decision at end of source.'), 1);
+  assert.ok(result.includes(installed.split(path.sep).join('/') + '/references/workflow/independent-work.md'));
+});
+
+test('unknown route input fails before emitting a partial plan', () => {
+  for (const arg of ['../large-change', '--typo', 'constructor']) {
+    const result = run(guide, ['route', 'feature', arg]);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('scope, matching, scale and integration stay independent of role selection', () => {
+  assert.match(skill, /explicit/i);
+  assert.match(skill, /guide\.js.*route.*tailored.*--large.*--coupled/);
+  assert.match(workflow, /agreed scope.*completion criteria/i);
+  assert.match(workflow, /investigation.*explanation.*findings/i);
+  assert.match(workflow, /mixed.*deliverable.*evidence/i);
+  for (const type of playbooks) assert.ok(workflow.includes('playbooks/' + type + '.md'));
+  assert.match(workflow, /no match.*tailor.*observation/i);
+  assert.doesNotMatch(workflow, /(?:no match|no .*playbook fits).*large-change\.md/i);
+  assert.match(workflow, /intermediate verification.*large-change\.md.*large.*coupled/i);
+  assert.match(workflow, /checkpoint.*mandatory checks/i);
+  assert.match(workflow, /resum.*evidence.*unresolved dependencies/i);
+  assert.match(workflow, /observed.*artifact.*original.*not.*reports/i);
+  const scale = read(procedures + 'large-change.md');
+  assert.match(scale, /task plan.*dependencies.*evidence/i);
+  assert.match(scale, /real artifact.*dependent units/i);
+  assert.doesNotMatch(scale, /no playbook|no match/i);
+});
+
+test('specialists own acceptance, causal discrimination, matching output and structural proof', () => {
+  const [feature, bug, refactor] = playbooks.map(type => read(procedures + 'playbooks/' + type + '.md'));
+  assert.match(feature, /acceptance.*observable result/i);
+  assert.match(feature, /interactions.*built artifact/i);
+  assert.match(bug, /hypotheses[\s\S]*split.*most.*runtime evidence/i);
+  assert.match(bug, /same (?:surface|conditions).*original repro/i);
+  assert.match(bug, /failing.*passing.*output.*verbatim/i);
+  assert.match(bug, /failing-test-first.*explicitly requested.*clear.*cheap/i);
+  assert.match(refactor, /layers.*trace.*state.*remember/i);
+  assert.match(refactor, /revert.*discretionary.*reader load.*retain.*requested.*report/i);
+  assert.match(refactor, /subtract.*complexity.*before.*structure/i);
+  assert.match(refactor, /migrate.*caller.*before.*remov.*API/i);
+  assert.match(refactor, /equivalence.*real artifact.*pin/i);
+  assert.doesNotMatch(refactor, /large-change\.md|focused-to-medium/i);
+});
+
+test('independent checks remain separate and neither a passing test nor a worker verdict waives review', () => {
+  assert.match(workflow, /independent designs.*different framing/i);
+  assert.match(workflow, /design review.*mistaken premise.*costly/i);
+  assert.match(workflow, /independent tests.*repeat the implementer/i);
+  assert.match(workflow, /review.*integrated.*misunderstanding.*omission.*survive/i);
+  assert.match(workflow, /Separate.*independent.*review.*before.*independent.*tests/);
+  assert.match(workflow, /Combined.*independent.*review.*single component.*unchanged.*contracts.*verified.*unless required/);
+  assert.match(workflow, /independent-work\.md/);
+  const roles = read('references/workflow/independent-work.md');
+  assert.match(roles, /distinct agent.*original request.*baseline/i);
+  assert.match(roles, /neutral facts.*before.*solution/i);
+  assert.match(roles, /role lite_test_author.*without seeing or running/i);
+  assert.match(roles, /role judge --tests.*before.*implementation or results/i);
+  assert.match(roles, /unchanged.*regression.*mechanical.*rechecks.*same judge/i);
+  assert.match(roles, /counterexample.*blocks.*without.*reproduction/i);
+  const author = output(guide, ['role', 'lite_test_author']);
+  assert.match(author, /expected results independently/i);
+  assert.match(author, /before inspecting or running.*candidate/i);
+  const judge = output(guide, ['role', 'judge']);
+  assert.match(judge, /before reading.*implementation.*challenge.*tests/i);
+  assert.doesNotMatch(judge, /implementation delegate/i);
+  for (const hooks of ['hooks/codex-hooks.json', 'hooks/claude-hooks.json', 'hooks.json']) {
+    assert.doesNotMatch(read(hooks), /"(Stop|SessionEnd)"/);
+  }
+});
+
+test('both invocation spellings preserve source bytes; only coordination inherits Rules and charges the test author', t => {
+  const f = stage4Fixture(t);
+  const env = { ...f.env, PLUGIN_ROOT: root, PLUGIN_DATA: path.join(f.root, 'data') };
+  const cwd = f.home;
+  const sessions = path.join(env.CODEX_HOME, 'sessions');
+  fs.mkdirSync(sessions, { recursive: true });
+  function hook(script, input) {
+    const raw = output(path.join(root, 'hooks', script + '.js'), [], {
+      cwd, env, input: JSON.stringify({ cwd, session_id: 'main', ...input }),
+    });
+    return JSON.parse(raw || '{}').hookSpecificOutput?.additionalContext || '';
+  }
+  const rules = hook('run', { hook_event_name: 'SessionStart', source: 'startup' });
+  for (const prefix of ['$', '/']) {
+    for (const command of ['get-it-done', 'design']) {
+      const coord = command === 'get-it-done';
+      const turn = command + (prefix === '$' ? '-dollar' : '-slash');
+      const prompt = `${prefix}emeth-discipline:${command}\n\n원래 요청  \r\n`;
+      const result = hook('run', { hook_event_name: 'UserPromptSubmit', turn_id: turn, prompt });
+      const source = path.join(env.PLUGIN_DATA, 'request-sources', 'main', turn, 'input.md');
+      assert.ok(result.includes(source));
+      assert.equal(fs.readFileSync(source, 'utf8'), prompt);
+      const id = 'author-' + turn;
+      const transcript = path.join(sessions, 'rollout-' + id + '.jsonl');
+      const frames = [
+        { type: 'session_meta', payload: { id, parent_thread_id: 'main', forked_from_id: 'main', agent_path: '/root/lite_test_author' } },
+        { type: 'response_item', payload: { role: 'developer', content: [{ text: rules }] } },
+        { type: 'turn_context', payload: { turn_id: turn } },
+        { type: 'turn_context', payload: { turn_id: 'child' } },
+      ];
+      fs.writeFileSync(transcript, frames.map(row => JSON.stringify(row)).join('\n') + '\n');
+      const child = { agent_id: id, turn_id: 'child', transcript_path: transcript };
+      const inherited = hook('run', { ...child, hook_event_name: 'SubagentStart' });
+      assert.equal(/inherited shared Emeth rules/i.test(inherited), coord);
+      function charge(tokens) {
+        fs.appendFileSync(transcript, JSON.stringify({ type: 'token_usage_record', payload: {
+          thread_id: id, turn_id: 'child', session_id: 'main', root_turn_id: turn,
+          thread_token_usage: { output_tokens: tokens },
+        } }) + '\n');
+        return hook('lite-budget', { ...child, hook_event_name: 'PostToolUse' });
+      }
+      assert.equal(charge(999), '');
+      assert.equal(/test assignment.*1000 tokens/i.test(charge(1000)), coord);
+      assert.equal(charge(1001), '');
+    }
+  }
+});

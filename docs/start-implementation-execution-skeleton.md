@@ -22,33 +22,28 @@ pstack 0.15.25, 커밋 `6f131f137de64fdaf928278c0fd9ecec520ccbee`에서 가져�
 
 ## 진입과 작업별 절차
 
-범위나 완료 기준을 합의해야 하는 요청은 [clarify-request](../plugins/emeth-discipline/skills/clarify-request/SKILL.md)에서 요청을 구체화한다.
-요구사항이 분명한 일반 기능 구현은 상시 규칙으로 직접 수행하며 `review`나 `get-it-done`을 호출하지 않는다.
-설명, 설계, 검토와 구조 리팩터링 및 원본 동등 이식은 해당 전문 스킬로 바로 진행한다.
-이미 허용한 후속 작업은 이어서 수행하고, 사용자 판단이 필요한 선택이 남았을 때 선택을 요청한다.
-합의된 구현을 전체 `get-it-done` 없이 이어갈 때는 합의한 브리프와 체크리스트, 유효한 근거를 재사용해 호출 대화에서 상시 규칙으로 직접 구현하고 검증한다.
+일반 작업과 명시 조율은 같은 [구현 판단 기준](../plugins/emeth-discipline/references/implementation/workflow.md)을 쓴다. 이미 합의한 범위와 완료 조건은 그대로 이어받고 추가 합의가 필요할 때만 [clarify-request](../plugins/emeth-discipline/skills/clarify-request/SKILL.md)로 보완한다. 조사나 설명만 요청받았다면 근거와 미확인 사항을 전달하는 데서 끝낸다.
 
-[get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 명시적으로 호출했을 때 범위나 완료 기준 합의가 필요하면 `clarify-request`를 먼저 거친 뒤, 요청한 산출물에 맞춰 조사, 아키텍처 협의, Design 작성, 검토, 테스트 인프라 구축, 테스트, 측정과 구현 흐름 및 적합한 가용 스킬을 선택하고 조합한다.
-각 흐름은 요청한 결과와 범위에서 완료한다.
-테스트와 측정은 기존 프로젝트 도구를 활용하는 [작업별 절차](../plugins/emeth-discipline/references/workflow/outcome-routing.md)를 따른다.
-구현 요청에서는 실행 흐름 선택, Design 준비, [review](../plugins/emeth-discipline/skills/review/SKILL.md) 검토와 [구현 절차](../plugins/emeth-discipline/references/implementation/workflow.md)를 조율한다.
-이미 검토한 Design과 유효한 산출물은 이어서 사용한다.
-구현은 사용자 요청과 이후 합의에서 허용한 범위에서 시작하며, 선택한 흐름의 필수 설계 검토를 먼저 마친다.
-사용자가 설계 확인 단계를 요청했다면 선택한 설계와 주요 영향 및 장단점을 제시하고 명시적인 구현 승인을 기다린다.
+- 일반 요청은 [Rules](../plugins/emeth-discipline/skills/rules/SKILL.md)에서 판단 기준으로 바로 연결한다. 단순한 일은 호출한 대화에서 직접 수행하고, 구현을 이유로 전체 조율을 시작하지 않는다.
+- 명시적으로 선택한 [get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 요청한 역할과 진행 방식에 따라 산출물 간 의존성과 최종 검증을 조율한다. 구현 외 결과에는 [작업별 절차](../plugins/emeth-discipline/references/workflow/outcome-routing.md)를 조합한다. 요청한 설계 확인 단계에서는 검토한 결정과 영향 및 장단점을 제시하고 명시적인 구현 승인을 기다린다.
 
-| 작업 | 절차가 보존하는 검증 |
+구현 가이드의 `route`는 공통 판단 기준을 모두 전달하고 선택한 전문 절차와 해당 코드 지침을 한 번씩 제공한다. 맞춤 작업은 코드 변경이 필요한 경우에만 연결된 코드 지침을 사용한다. 유형을 아직 모르면 인자 없이 판단 기준부터 받고 빠진 절차만 연결한다.
+
+| 산출물 | 선택과 확인 근거 |
 | --- | --- |
-| 기능 개발 | 요구 결과와 기존 공개 계약을 실제 빌드 산출물에서 확인 |
-| 버그 수정 | 실행 증거로 원인을 확인하고 같은 재현 조건에서 수정 결과 확인 |
-| 리팩터링 | 변경 전 동작을 고정하고 실제 산출물의 동등성 확인 |
-| 큰 변경 | 작업별 단계를 구성하고 각 단계와 전체 결과를 검증 |
+| 기능 개발 | [feature](../plugins/emeth-discipline/references/implementation/references/playbooks/feature.md): 요청한 상호작용의 실제 인수 결과 |
+| 버그 수정 | [bug-fix](../plugins/emeth-discipline/references/implementation/references/playbooks/bug-fix.md): 원인을 판별한 실행 근거와 동일 조건의 실패 및 성공 출력 |
+| 구조 변경 | [refactoring](../plugins/emeth-discipline/references/implementation/references/playbooks/refactoring.md): 동작 동등성과 구조 및 독자 부담의 변화 |
+| 맞는 유형 없음 | `tailored`: 목표와 제약을 판별할 수 있는 간결한 맞춤 절차 |
 
-작업별 절차는 선택한 흐름의 구현 소유권과 독립 역할을 유지한다.
+유형과 규모를 따로 판단한다. 작은 맞춤 작업에는 단계 추적을 붙이지 않는다. 크거나 긴밀히 결합된 변경은 유형과 무관하게 [추적과 중간 검증](../plugins/emeth-discipline/references/implementation/references/large-change.md)을 **추가**한다. 예를 들어 `route refactoring --large`는 동등성 검증과 단계 추적을 함께 제공한다. `route feature bug-fix --coupled`는 두 절차와 결합 경계 검증을 조합한다.
+
+재개 시 산출물 버전과 조건이 같은 완료 근거를 재사용하고 미해결 의존성부터 이어 간다. 담당자의 성공 보고로 완료를 판정하지 않는다. 총괄은 통합 결과가 원래 요구사항과 필수 검증을 충족하는지 실제 사용 경로에서 확인한다.
 설계가 계속 대립할 때는 [challenge](../plugins/emeth-discipline/references/implementation/references/challenge.md)로 검토한다.
 
 ## 역할과 인계
 
-독립 테스트 작성자와 구현 검토자는 요청 원문과 기준 시점의 사실을 공유한다. 제안이나 해석을 정하기 전에 대화를 나누거나, 이력이 판단에 영향을 줄 수 있다면 새 대화에서 시작한다. 설계 검토는 새 대화에 맡긴다.
+[독립 역할](../plugins/emeth-discipline/references/workflow/independent-work.md)의 테스트 작성자와 구현 검토자는 요청 원문과 기준 시점의 사실을 공유한다. 제안이나 해석을 정하기 전에 대화를 나누거나, 이력이 판단에 영향을 줄 수 있다면 새 대화에서 시작한다. 설계 검토는 새 대화에 맡긴다.
 
 1. **테스트 작성자**는 구현 후보를 보지 않고 기존 동작과 요구사항에서 사례와 기대값을 정한다. 실행할 테스트와 명령, 남은 가정을 전달한다. 별도로 요청한 재현이나 실행은 그대로 수행한다.
 2. **총괄**은 원래 사례를 유지한 채 테스트를 실행하고 실제 산출물까지 검증한다. 검토하는 동안 대상을 고정하고, 진단을 덧붙이지 않은 채 요구사항과 테스트 경로, 구현 및 실행 근거를 전달한다.
@@ -90,7 +85,7 @@ Codex 서브에이전트는 호스트의 완료 기능으로 결과를 반환한
 다음 명령은 스킬 호출 메타데이터, 링크와 앵커 계약, 설치 패키지의 훅 및 문서 명령을 검증한다.
 
 ```text
-node --test --test-concurrency=1 tests/skill-contracts.test.js tests/plugin-package.test.js
+node --test --test-concurrency=1 tests/skill-contracts.test.js tests/plugin-package.test.js tests/stage4-workflow.test.js
 ```
 
 실제 모델의 작업 선택, 품질, 시간과 비용은 별도 실행으로 측정한다.

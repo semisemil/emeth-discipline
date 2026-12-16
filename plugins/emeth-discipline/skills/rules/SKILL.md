@@ -26,9 +26,13 @@ Report unmet requirements, unverified checks and their impact.
 For unclear work goals, use `clarify-request`.
 Only focused interviews may group independent questions.
 
+Handle simple work directly. Investigation alone ends with findings.
+For implementation select playbooks, independent checks and scale controls per deliverable via `<plugin-root>/references/implementation/workflow.md`.
+Verify integrated results against agreed criteria.
+
 ## Next-step skills
 
-Suggest relevant skills and outcomes.
+Suggest skills only for requested outcomes.
 Run the following only on explicit request; include `/emeth-discipline:<name>` when suggesting one.
 Acceptance counts unless commands are required.
 

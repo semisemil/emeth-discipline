@@ -1,18 +1,9 @@
 ### Feature
 
-The calling conversation owns the feature's design, code, integration and final verification.
-Carry its source evidence and accepted decisions through the selected [implementation workflow](../../workflow.md#implementation-workflow).
+Identify the requested change at its public entry point. For each acceptance condition, establish the input or prior state, operation and observable result from the request and existing public contracts. Distinguish the changed behavior from what callers must still be able to rely on.
 
-1. Reuse valid decisions. Use [Blueprint](../blueprint.md) only for unresolved structural choices.
-2. Settle blocking contracts and assign distinct paths for artifacts that can progress independently.
-   Keep coupled code and integration with the current owner.
-3. Implement the selected contract and run the selected workflow's independent work.
-   Derive expected test results from the original requirements and affected existing behavior.
-4. Integrate the artifacts and resolve material findings against those contracts.
-   Trace required interactions through the public interface and verify the real built artifact, including the task's required checks.
-   Reuse unaffected verification and rerun checks affected by corrections.
-5. Complete the requested repository delivery and any required Design.
-   Other automatic Issue/Design recording follows the project's opt-in setting.
-   Use [Challenge](../challenge.md) before shipping when the design remains contested.
+Trace the affected data from its producer through the consuming path. Settle shared data shapes and failure behavior before dependent edits. Implement the smallest complete path through those boundaries.
 
-Report the delivered change, material decisions, verification evidence and unresolved limits.
+Exercise the requested interactions on the actual built artifact, including cases where the new behavior could break existing callers. If an internal check passes without reaching the affected consumer, verify the missing effect there. Resolve contested design with [Challenge](../challenge.md) before delivery.
+
+Report the delivered behavior, acceptance evidence and unresolved limits.

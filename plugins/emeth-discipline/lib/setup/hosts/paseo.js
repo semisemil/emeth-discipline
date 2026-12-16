@@ -1,0 +1,77 @@
+'use strict';
+
+const { isDeepStrictEqual } = require('node:util');
+const { hostRoot, normalizePath } = require('../contracts');
+const { ownership, current, executable, normalizeHostOptions } = require('./index');
+
+const provider = {
+  extends: 'acp', label: 'Antigravity · Emeth (실험)', command: ['agy', 'acp', '--agent', 'emeth'],
+};
+
+function inspect(ctx) {
+  let state;
+  try { state = ownership(ctx, ctx.targets.provider[0]); }
+  catch { state = 'invalid-config'; }
+  return {
+    id: 'antigravity.paseo', source: 'Paseo config.json → agents.providers.emeth-agy',
+    supported: state !== 'invalid-config', current: state,
+    evidence: ['absent', 'invalid-config'].includes(state) ? 'unconfirmed' : 'listed',
+    impact: 'Requires antigravity.agent. Adds only the experimental provider. Select it for a new conversation; never switch on resume.',
+    reason: state === 'invalid-config' ? 'Check Paseo config.json before registering a provider.'
+      : state === 'user-owned' || state === 'user-edit' ? 'Conflict: do not overwrite this provider.'
+      : 'Keep the default provider for command-sensitive tasks. Check agy and global agent discovery in the Paseo launch environment.',
+  };
+}
+
+function propose(ctx) {
+  // An additive provider-only selection must not point at an agent the
+  // user has since modified or removed.
+  const supported = ctx.ids.includes('antigravity.agent') || ownership(ctx, ctx.targets.definition[0]) === 'managed';
+  return { id: 'antigravity.paseo', supported, value: structuredClone(provider), compatibility: provider };
+}
+
+const result = value => value === true ? 'verified' : value === false ? 'failed' : 'unconfirmed';
+
+function conversation(evidence = {}) {
+  return {
+    newConversation: result(evidence.newConversation), resume: result(evidence.resume),
+    cancellation: result(evidence.cancellation), permissions: result(evidence.permissions),
+    palette: result(evidence.palette),
+    // A reply to "/skill" isn't an attachment. Check actual USER_INPUT metadata.
+    skillAttachment: result(evidence.skillMetadata?.type === 'SKILL' &&
+      typeof evidence.skillMetadata.path === 'string' && /(?:^|[\\/])SKILL\.md$/.test(evidence.skillMetadata.path)
+      ? true : evidence.skillMetadata === null ? false : undefined),
+  };
+}
+
+function verify(ctx) {
+  const target = ctx.targets.provider[0];
+  let actual;
+  try { actual = current(target); }
+  catch { return { registration: 'failed', reason: 'check-paseo-config' }; }
+  const registered = isDeepStrictEqual(actual.value, provider);
+  const env = ctx.paseoEnv;
+  const launch = env && normalizeHostOptions('antigravity', { env });
+  const sameRoot = launch && normalizePath(hostRoot('antigravity', launch)) === normalizePath(ctx.root);
+  const agy = launch && executable(env, 'agy');
+  const agentFile = ctx.targets.definition[0].file;
+  const visible = sameRoot && current(ctx.targets.definition[0]).exists;
+  // Never assume the current shell's PATH/home belong to the Paseo daemon.
+  const selected = ctx.entry?.selectedIds.includes('antigravity.paseo');
+  let discovered;
+  if (selected && registered && visible && agy && ctx.paseoProbe && ownership(ctx, ctx.targets.definition[0]) === 'managed') {
+    try { discovered = ctx.paseoProbe({ env, agentFile, command: [...provider.command] })?.agentDiscovered; }
+    catch { discovered = false; } // A launch failure does not erase static registration evidence.
+  }
+  const runtime = ctx.runtime.paseo || {};
+  return {
+    registration: !actual.exists && !selected ? 'absent' : result(registered),
+    executable: result(agy),
+    globalAgent: result(visible === false ? false : discovered),
+    restart: result(runtime.restart), defaultProvider: conversation(runtime.defaultProvider),
+    experimentalProvider: conversation(runtime.experimentalProvider),
+    restoration: result(!actual.exists && runtime.restored === true ? true : runtime.restored === true ? false : undefined),
+  };
+}
+
+module.exports = { inspect, propose, verify };

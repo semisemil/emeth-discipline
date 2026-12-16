@@ -1,50 +1,15 @@
-# Large change
+# Large or tightly coupled change
 
-When the task matches no playbook, design one. The deliverable before any code is the workflow itself: a sequence of phases that scales rigor to the task, runs the scientific method, and leaves a decision trail a human can audit after stepping away.
+Add these controls to the selected procedures. Use the host task plan to track units, dependencies, acceptance evidence and open risks. For an auditable handoff retain the [decision trail](../../pstack/show-me-your-work.md).
 
-Retain the ownership and independent verification roles of the selected [implementation workflow](../workflow.md#implementation-workflow) when composing its task-specific phases.
+## Boundaries
 
-## Start
+Define independently verifiable units around shared contracts and the riskiest unknowns. Identify what must be observed before dependent work can start and capture any needed baseline before changing it. Resolve structural choices with [Blueprint](blueprint.md). Preserve selected independent roles and approval checkpoints.
 
-Track the phases below in the task plan.
+Keep a coupled migration in one unit when splitting it would require temporary compatibility paths. Mark what can break inside that unit and where it must recover. Parallel work needs distinct ownership and isolated write paths.
 
-## Phase A: Frame
+## Intermediate verification
 
-Ground first, then commit. Don't start the run until you can state:
+At each boundary, check the unit's contract on the real artifact before advancing dependent units. Record the revision, observed result, evidence location and unresolved dependencies as each unit lands. A failed or inconclusive check leaves that dependency open. If the check cannot distinguish success, repair the observation and rerun it.
 
-- The definition of done as a falsifiable predicate (the guidance in [Prove It Works](../../pstack/guidance/prove-it-works.md)).
-- Scope, quantified: rough units and effort, plus the blockers grounding surfaced.
-- The rigor level, biased high. One-way doors and high blast radius get more. Reversible low-stakes steps get less. Rigor is gates and artifacts, not "try harder".
-
-Present the framing and tradeoffs before committing to a long run. Reversible internal decisions within approved scope proceed (the guidance in [Reversible implementation decisions](../../pstack/guidance/never-block-on-the-human.md)), but a multi-hour run waits at one checkpoint for the user's go-ahead.
-
-## Phase B: Design the workflow
-
-Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the guidance in [Foundational Thinking](../../pstack/guidance/foundational-thinking.md)).
-
-For planned migrations, group coupled changes into one unit when keeping each edit green would require throwaway compatibility shims. State what may break inside the unit and where it must recover. Pass the unit's contract checks before landing it or starting the next unit.
-
-- Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
-- Use [Blueprint](blueprint.md) for unresolved structural choices. Reuse settled decisions across units.
-- Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (the guidance in [Separate Before Serializing Shared State](../../pstack/guidance/separate-before-serializing-shared-state.md)). Don't over-fan. Pick each subagent's model and reasoning level per [subagent selection guidance](subagents.md#subagents).
-- Write the designed phase list down. That list is what the human reviews.
-
-Then execute the design. Add its steps to the todolist as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
-
-## Phase C: Run the loop
-
-Each unit is an experiment. State the hypothesis, make the smallest change, measure against the predicate on the real artifact, keep it if it advanced, revert it if it didn't. Apply the guidance in [Sequence work into verifiable units](../../pstack/guidance/sequence-verifiable-units.md), verifying each unit before starting the next instead of batching checks at the end.
-
-- Verify by inspecting the artifact, never a self-report. When something passes too easily, suspect the observation method before the system.
-- Assign independent review at the boundaries selected for each unit. If a worker games the gate, reset and harden the contract. If the gate itself is wrong, fix the gate in its own change rather than routing around it.
-- A verdict is VERIFIED, NOT VERIFIED, or INCONCLUSIVE. Inconclusive is not a pass. Don't hide a negative.
-
-## Phase D: Keep the audit trail
-
-Log the run via the workflow in [audit trail guide](../../pstack/show-me-your-work.md). This work is usually ambitious enough to commit the trail so the reviewer can read it with the implementation. The trail plus the diff is what lets the human come back and trust the work.
-
-## Phase E: Verify and hand back
-
-Check the whole against the Phase A predicate on the real product, not just the harness. Encode any recurring correction as a gate, a lint rule, a check, or a script (the guidance in [Encode Lessons in Structure](../../pstack/guidance/encode-lessons-in-structure.md)).
-
-**Reply:** the playbook you designed, the rigor level and why, the decision-trail path, what's verified against the predicate, and what's still open.
+On interruption use [work context](work-context.md) to recover the last supported boundary. Recheck affected downstream assumptions after repairs. Preserve whole-result checks across units; intermediate evidence alone cannot establish integration.

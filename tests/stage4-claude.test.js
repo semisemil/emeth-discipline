@@ -1,0 +1,183 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const { parse } = require('yaml');
+const { stage4Fixture } = require('./helpers/stage4-fixture');
+const { sha256, hostKey, hostRoot } = require('../plugins/emeth-discipline/lib/setup/contracts');
+const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
+const { readState, applyPlan, restoreSelections } = require('../plugins/emeth-discipline/lib/setup/state');
+const { getHostAdapter, inspectHost, createHostPlanAdapter } = require('../plugins/emeth-discipline/lib/setup/hosts');
+
+const plugin = path.resolve(__dirname, '../plugins/emeth-discipline');
+const host = 'claude';
+const agent = 'claude.agent';
+const glob = 'claude.no-glob';
+const grep = 'claude.no-grep';
+const base = 'emeth-discipline:emeth';
+const hash = 'e9e13c31e689fcb9b7bb0529371440a9ea8459557c627be90278f385426c46d1';
+const pluginId = 'emeth-discipline@emeth-discipline';
+const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
+
+function fixture(t, settings = {}) {
+  const f = stage4Fixture(t);
+  f.env.PATH = f.home;
+  f.env.CLAUDE_CONFIG_DIR = path.join(f.home, 'custom-claude');
+  const install = command => fs.writeFileSync(path.join(f.home, command + (process.platform === 'win32' ? '.exe' : '')), '', { mode: 0o755 });
+  install('claude');
+  const root = f.env.CLAUDE_CONFIG_DIR;
+  const dir = path.join(root, 'plugins/cache/emeth-discipline/emeth-discipline/fixture');
+  for (const file of ['.claude-plugin/plugin.json', 'agents', 'hooks/claude-hooks.json', 'hooks/run.js',
+    'lib/rules-prompt.js', 'skills/rules/SKILL.md', 'skills/rules/claude-code.md']) fs.cpSync(path.join(plugin, file), path.join(dir, file), { recursive: true });
+  const registry = path.join(root, 'plugins/installed_plugins.json');
+  write(registry, { version: 2, plugins: { [pluginId]: [{ scope: 'user', installPath: dir }] } });
+  const file = path.join(root, 'settings.json');
+  write(file, { enabledPlugins: { [pluginId]: true }, ...settings });
+  const options = { ...f.options, adapter: createHostPlanAdapter(host, f.options) };
+  function apply(select, replace = []) {
+    const request = { host, select, replace };
+    const approved = createPlan(request, options);
+    assert.ok(approved.planDigest, JSON.stringify(approved));
+    return applyPlan({ ...request, expect: approved.planDigest }, options);
+  }
+  return { ...f, dir, registry, options, root, install, apply, file,
+    restore: select => restoreSelections({ host, select }, options),
+    read: () => JSON.parse(fs.readFileSync(file)),
+    inspect: evidence => inspectHost(host, { ...options, evidence: { claude: evidence } }),
+    verify: runtime => getHostAdapter(host).verify({ ...options, runtime: { claude: runtime } }),
+    entry: () => readState(options).hosts[hostKey(host, hostRoot(host, options))] };
+}
+
+test('Claude built-ins are four closed profiles with the exact approved body and inherited tools', t => {
+  const f = fixture(t);
+  const profiles = { emeth: [], 'emeth-no-glob': ['Glob'], 'emeth-no-grep': ['Grep'], 'emeth-no-glob-grep': ['Glob', 'Grep'] };
+  assert.deepEqual(fs.readdirSync(path.join(f.dir, 'agents')).filter(n => /^emeth.*\.md$/.test(n)).sort(),
+    Object.keys(profiles).map(name => name + '.md').sort());
+  for (const [name, tools] of Object.entries(profiles)) {
+    const text = fs.readFileSync(path.join(f.dir, 'agents', name + '.md'), 'utf8');
+    const [, frontmatter, body] = text.split('---');
+    const meta = parse(frontmatter);
+    assert.ok(meta.description);
+    assert.deepEqual(meta, { name, mainAgent: false, subagent: false, description: meta.description, ...(tools.length && { disallowedTools: tools }) });
+    assert.equal(body.trim().length, 716);
+    assert.equal(sha256(body.trim()), hash);
+  }
+  assert.ok(f.inspect().staticProfiles.every(profile => profile.valid));
+  fs.appendFileSync(path.join(f.dir, 'agents/emeth-no-glob.md'), 'modified');
+  assert.equal(createPlan({ host, select: [agent, glob] }, f.options).status, 'unsupported');
+  assert.ok(createPlan({ host, select: [agent] }, f.options).planDigest);
+  fs.unlinkSync(f.registry);
+  assert.equal(f.inspect().supported, false);
+});
+
+test('all search profile transitions share one key and one original; removing exclusions falls back before full restore', t => {
+  const f = fixture(t, { agent: 'personal', model: 'unchanged', env: { TOKEN: 'NEVER_ECHO' } });
+  const before = f.read();
+  assert.equal(f.inspect().conflict, true);
+  assert.doesNotMatch(JSON.stringify(f.inspect()), /NEVER_ECHO/);
+  assert.equal(createPlan({ host, select: [glob] }, f.options).reason, 'missing-dependency');
+  assert.equal(createPlan({ host, select: [agent] }, f.options).reason, 'replacement-required');
+  f.apply([agent], [agent]);
+  assert.equal(f.read().agent, base);
+  f.apply([glob]);
+  assert.equal(f.read().agent, base + '-no-glob');
+  f.apply([grep]);
+  assert.equal(f.read().agent, base + '-no-glob-grep');
+  const targets = Object.values(f.entry().targets);
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0].originalValue, 'personal');
+  assert.deepEqual(targets[0].ids, [agent, glob, grep]);
+  assert.equal(f.restore([agent]).reason, 'missing-dependency');
+  f.restore([glob]);
+  assert.equal(f.read().agent, base + '-no-grep');
+  f.restore([grep]);
+  assert.equal(f.read().agent, base);
+  f.restore([agent]);
+  assert.deepEqual(f.read(), before);
+  assert.equal(f.entry(), undefined);
+  assert.equal(fs.existsSync(path.join(f.root, 'agents')), false);
+});
+
+test('replacement evidence is per tool and requires executable, shell, permissions, paths and measured startup cost', t => {
+  const f = fixture(t);
+  const checks = { replacement: true, shell: true, permissions: true, hiddenPaths: true, excludedPaths: true,
+    pathHandling: true, startupTokens: 22 };
+  assert.equal(f.inspect({ Glob: checks }).search.Glob.eligible, false);
+  f.install('rg');
+  f.install('bash');
+  assert.equal(f.inspect().search.Glob.eligible, false);
+  for (const key of Object.keys(checks)) {
+    assert.equal(f.inspect({ Glob: { ...checks, [key]: undefined } }).search.Glob.eligible, false, key);
+  }
+  const facts = f.inspect({ Glob: checks, Grep: { listed: true } });
+  assert.equal(facts.search.Glob.eligible, true);
+  assert.equal(facts.search.Grep.eligible, false);
+  assert.equal(facts.items.find(item => item.id === glob).evidence, 'measured');
+  assert.equal(facts.items.find(item => item.id === grep).evidence, 'listed');
+  assert.equal(f.read().agent, undefined);
+});
+
+test('only explicit per-skill name-only overrides are applied; distinguish manual invocation and dataviz specialization', t => {
+  const f = fixture(t, { skillOverrides: { unrelated: 'on', dataviz: 'user-invocable-only' } });
+  const original = f.read();
+  const simplify = 'claude.skill.simplify', dataviz = 'claude.skill.dataviz';
+  const facts = f.inspect();
+  assert.match(facts.items.find(item => item.id === simplify).reason, /user-invocable-only/);
+  assert.match(facts.items.find(item => item.id === dataviz).reason, /specialization/);
+  f.apply([agent]);
+  assert.deepEqual(f.read().skillOverrides, original.skillOverrides);
+  f.apply([simplify]);
+  assert.deepEqual(f.read().skillOverrides, { ...original.skillOverrides, simplify: 'name-only' });
+  assert.equal(createPlan({ host, select: [dataviz] }, f.options).reason, 'replacement-required');
+  f.apply([dataviz], [dataviz]);
+  assert.deepEqual(f.read().skillOverrides, { simplify: 'name-only', dataviz: 'name-only', unrelated: 'on' });
+  assert.equal(createPlan({ host, select: ['claude.skill.unrelated'] }, f.options).status, 'unsupported');
+  f.restore([simplify]);
+  assert.deepEqual(f.read().skillOverrides, { dataviz: 'name-only', unrelated: 'on' });
+  f.restore();
+  assert.deepEqual(f.read(), original);
+});
+
+test('static agent validation is not an account run, a Paseo SDK precedence check or an unselected-session measurement', t => {
+  const f = fixture(t);
+  assert.match(f.inspect().unselectedSession, /overhead/);
+  f.apply([agent]);
+  const pending = f.verify();
+  assert.equal(pending.profileValid, true);
+  assert.equal(pending.status, 'applied-pending-session');
+  assert.equal(pending.account, 'unconfirmed');
+  assert.equal(pending.unselectedSessionOverhead, null);
+  const live = { session: 'new', account: true, agent: base, bodyHash: hash };
+  assert.equal(f.verify(live).status, 'verified');
+  assert.equal(f.verify(live).paseoSdkPrecedence, 'unconfirmed');
+  assert.equal(f.verify({ ...live, client: 'paseo' }).status, 'applied-pending-session');
+  assert.equal(f.verify({ ...live, client: 'paseo', paseoPresetChecked: true }).status, 'verified');
+  f.restore();
+  assert.equal(Object.hasOwn(f.read(), 'agent'), false);
+});
+
+// Optional account-free native packaging check using only a local marketplace.
+if (process.env.EMETH_STAGE4_CLAUDE_BINARY) test('native Claude Code: validate and register all four profiles', t => {
+  const { execFileSync } = require('node:child_process');
+  const binary = process.env.EMETH_STAGE4_CLAUDE_BINARY;
+  assert.ok(path.isAbsolute(binary));
+  const f = stage4Fixture(t);
+  const env = { ...f.env, TMP: f.home, TEMP: f.home, TMPDIR: f.home,
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', DISABLE_TELEMETRY: '1' };
+  const cli = (...args) => execFileSync(binary, args, { env, cwd: f.home, encoding: 'utf8', timeout: 30000, windowsHide: true });
+  const output = cli('plugin', 'validate', plugin);
+  for (const suffix of ['', '-no-glob', '-no-grep', '-no-glob-grep']) {
+    assert.ok(output.split(/\r?\n/).some(line => line.trim().endsWith('agents: ' + base + suffix)));
+  }
+  const market = path.join(f.home, 'market');
+  for (const file of ['.claude-plugin/marketplace.json', 'plugins/emeth-discipline']) {
+    fs.cpSync(path.resolve(__dirname, '..', file), path.join(market, file), { recursive: true });
+  }
+  cli('plugin', 'marketplace', 'add', market);
+  cli('plugin', 'install', pluginId, '--scope', 'user');
+  const facts = inspectHost(host, { env, evidence: { claude: { executable: true } } });
+  assert.equal(facts.supported, true);
+  assert.ok(facts.staticProfiles.every(profile => profile.valid));
+});
