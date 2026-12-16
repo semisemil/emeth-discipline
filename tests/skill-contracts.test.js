@@ -19,7 +19,7 @@ test('installed skill inventory has integrated entries and preserves explicit in
     const frontmatter = parse(body.split('---', 2)[1]);
     const metadata = parse(fs.readFileSync(path.join(directory, 'agents/openai.yaml'), 'utf8'));
     assert.equal(frontmatter.name, path.basename(name));
-    const explicit = ['breakthrough', 'correct', 'reflect', 'get-it-done', 'sharpen', 'make-skill', 'settings', 'rules', '../codex-skills/adaptive-reasoning'].includes(name);
+    const explicit = ['breakthrough', 'reflect', 'get-it-done', 'sharpen', 'settings', 'rules', '../codex-skills/adaptive-reasoning'].includes(name);
     if (explicit) {
       assert.equal(frontmatter['disable-model-invocation'], true, name);
       assert.equal(metadata.policy?.allow_implicit_invocation, false, name);

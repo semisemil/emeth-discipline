@@ -1,7 +1,6 @@
 ---
 name: correct
-description: "Explicit request only: investigate recurring project mistakes or prevent a specified incident from happening again."
-disable-model-invocation: true
+description: "Investigate recurring project mistakes or prevent a specified incident from recurring. Not for an isolated bug fix or a simple correction."
 ---
 
 # Correct
@@ -18,7 +17,7 @@ Reuse working tests; invoke `test-harness-builder` only if the required verifica
 
 For each class, present incident and cause evidence, recurrence status, the proposed prevention mechanism, exact edit target and verification plan.
 For judgment-only criteria, include a matching case and an allowed exception in the proposal.
-An investigation ends with the proposal. Even for one requested fix, wait for explicit approval before editing any file.
+An investigation ends with the proposal. Even for a requested fix, wait for explicit approval of the cause, prevention mechanism and edit targets before editing any file.
 Apply only approved changes. For executable prevention, verify on the actual development or CI path that the past mistake fails and valid cases pass.
 Report written criteria as guidance, not automated blocking.
 Report observed results and why any effect remains unverified.

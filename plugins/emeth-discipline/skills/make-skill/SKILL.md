@@ -1,7 +1,6 @@
 ---
 name: make-skill
-description: "Explicit request only: design, create, diagnose and revise, or migrate a skill from a model-independent spec."
-disable-model-invocation: true
+description: "Design, create, diagnose, revise or migrate a reusable skill from a model-independent spec. Not for using an existing skill."
 ---
 
 # Make Skill

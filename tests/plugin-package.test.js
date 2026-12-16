@@ -93,14 +93,14 @@ test('Codex skill metadata keeps invocation policies and the get-it-done entry',
     ['architecture-memory-manage', true], ['intent', true], ['architecture-audit', true], ['breakthrough', false],
     ['get-it-done', false], ['clarify-request', true],
     ['issue-ledger', true], ['settings', false], ['test-harness-builder', true],
-    ['correct', false], ['reflect', false],
-    ['sharpen', false], ['make-skill', false], ['../codex-skills/adaptive-reasoning', false],
+    ['correct', true], ['reflect', false],
+    ['sharpen', false], ['make-skill', true], ['../codex-skills/adaptive-reasoning', false],
   ]) {
     const metadata = parse(fs.readFileSync(path.join(packageRoot, 'skills', name, 'agents/openai.yaml'), 'utf8'));
     assert.equal(metadata.policy.allow_implicit_invocation, implicit, name);
     assert.ok(metadata.interface.default_prompt.includes('$' + path.basename(name)), name);
   }
-  for (const name of ['breakthrough', 'correct', 'get-it-done', 'make-skill', 'reflect', 'settings']) {
+  for (const name of ['breakthrough', 'get-it-done', 'reflect', 'settings']) {
     const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
     const metadata = parse(skill.split('---', 2)[1]);
     assert.equal(metadata.name, name);
