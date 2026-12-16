@@ -1,0 +1,182 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const { installedSetup } = require('./helpers/stage4-fixture');
+const { discover, status } = require('../plugins/emeth-discipline/lib/setup/inspect');
+
+const read = file => fs.readFileSync(file, 'utf8');
+const simplify = 'claude.skill.simplify';
+const prompt = ['--host', 'codex', '--select', 'codex.prompt'];
+
+test('discovery is read-only, target inspection is local and neither starts a model', t => {
+  const f = installedSetup(t);
+  const guard = path.join(f.root, 'guard.cjs');
+  fs.writeFileSync(guard, `
+    const fs = require('node:fs');
+    const stop = () => process.exit(90);
+    for (const api of ['node:child_process', 'node:http', 'node:https', 'node:net']) {
+      const mod = require(api);
+      for (const key of ['exec','execFile','spawn','spawnSync','execSync','execFileSync','fork','request','connect']) {
+        if (mod[key]) mod[key] = stop;
+      }
+    }
+    global.fetch = stop;
+    const read = fs.readFileSync;
+    fs.readFileSync = (file, ...args) => {
+      if (process.env.BLOCK_CLAUDE && String(file).startsWith(process.env.CLAUDE_CONFIG_DIR)) stop();
+      return read(file, ...args);
+    };
+  `);
+  f.env.NODE_OPTIONS = '--require "' + guard.split(path.sep).join('/') + '"';
+  const hosts = f.cli('inspect', '--host', 'all', '--discover').hosts;
+  assert.deepEqual(hosts.map(x => x.host), ['codex', 'claude', 'antigravity']);
+  assert.ok(hosts.every(x => x.supported && !x.items));
+  assert.deepEqual(discover({ env: f.env, hosts: ['codex'] }), hosts.slice(0, 1));
+  f.env.BLOCK_CLAUDE = '1';
+  const report = f.cli('inspect', '--host', 'codex');
+  assert.equal(report.items.length, 1);
+  assert.equal(report.items[0].id, 'codex.prompt');
+  assert.equal(report.hooksTrusted, 'unconfirmed');
+  assert.doesNotMatch(JSON.stringify(report), /claude|antigravity/i);
+  fs.unlinkSync(path.join(f.plugin, 'hooks/run.js'));
+  const missing = f.cli('inspect', '--host', 'codex');
+  assert.equal(missing.detected, true);
+  assert.equal(missing.installed, true);
+  assert.equal(missing.status, 'unsupported');
+  assert.equal(missing.items[0].supported, false);
+  assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('identical Claude facts support different purposes without scripted ranking or forced changes', t => {
+  const f = installedSetup(t);
+  const first = f.cli('inspect', '--host', 'claude');
+  const item = first.items.find(x => x.id === simplify);
+  assert.match(item.reason, /manual.*when Emeth covers simplification/);
+  assert.equal(item.evidence, 'unconfirmed');
+  assert.match(first.items.find(x => x.id === 'claude.skill.dataviz').reason, /Preserve dataviz/);
+  const skill = read(path.join(f.plugin, 'skills/setup/SKILL.md'));
+  assert.match(skill, /manual-only simplify if Emeth handles simplification; retain it for automatic native use/);
+  assert.match(skill, /recommended, optional and observation-only/);
+  assert.match(skill, /only if the answer would change the recommendation/);
+  assert.match(skill, /Confirmed selection is approval.*Do not ask twice/);
+  assert.match(skill, /deferred schemas, denied permissions and file counts/);
+  assert.deepEqual(f.cli('inspect', '--host', 'claude'), first);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('cancellation, empty choice, paths, commands, foreign IDs and changed plans never acquire ownership', t => {
+  const f = installedSetup(t);
+  fs.rmdirSync(f.paths.dir);
+  const before = read(f.config);
+  const approved = f.cli('plan', ...prompt);
+  assert.ok(approved.planDigest);
+  assert.equal(f.cli('plan', '--host', 'codex').status, 'unchanged');
+  for (const args of [
+    ['plan', ...prompt, '--path', f.settings], ['apply', ...prompt, '--expect', approved.planDigest, '--command', 'PRIVATE_TOKEN'],
+    ['restore', '--host', 'codex', '--select', '../file'], ['restore', '--host', 'codex', '--select'],
+    ['apply', ...prompt, '--expect', approved.planDigest, '--host', 'claude'],
+    ['plan', '--host', 'codex', '--select', 'claude.agent'], ['measure', '--host', 'codex', '--select', 'codex.mcp'],
+    ['apply', '--host', 'codex', '--select', 'codex.prompt; PRIVATE_TOKEN'],
+  ]) {
+    const result = f.cli(...args);
+    assert.equal(result.status, 'unsupported');
+    assert.ok(result.action);
+  }
+  assert.equal(read(f.config), before);
+  fs.appendFileSync(f.config, '# changed\n');
+  assert.equal(f.cli('apply', ...prompt, '--expect', approved.planDigest).reason, 'replan');
+  assert.equal(read(f.config), before + '# changed\n');
+  assert.equal(fs.existsSync(f.paths.dir), false);
+});
+
+test('restore releases requested edits while preserving unselected and unrelated values', t => {
+  const f = installedSetup(t);
+  f.apply('claude', '--select', simplify, 'claude.agent');
+  const changed = { ...JSON.parse(read(f.settings)), agent: 'personal' };
+  fs.writeFileSync(f.settings, JSON.stringify(changed));
+  const conflict = f.cli('restore', '--host', 'claude');
+  assert.equal(conflict.status, 'conflict');
+  assert.deepEqual(conflict.ids, ['claude.agent']);
+  assert.equal(f.cli('restore', '--host', 'claude', '--release').status, 'applied-pending-session');
+  delete changed.skillOverrides;
+  assert.deepEqual(JSON.parse(read(f.settings)), changed);
+  assert.deepEqual(f.cli('status', '--host', 'claude').selectedIds, []);
+});
+
+test('an interrupted host blocks unrelated restoration without disclosing journal contents', t => {
+  const f = installedSetup(t);
+  f.apply('codex', '--select', 'codex.prompt');
+  const state = JSON.parse(read(f.paths.state));
+  const entry = Object.values(state.hosts)[0];
+  const journal = JSON.stringify({ schemaVersion: 1, transactionId: state.transactionId, host: 'codex',
+    root: entry.root, entries: [], private: 'PRIVATE_TOKEN' });
+  fs.writeFileSync(f.paths.journal, journal);
+  const result = f.cli('restore', '--host', 'claude');
+  assert.equal(result.status, 'recovery-needed');
+  assert.equal(result.interruptedHost, 'codex');
+  assert.equal(read(f.paths.journal), journal);
+  assert.equal(f.cli('status', '--host', 'codex').interruptedHost, 'codex');
+  assert.equal(f.cli('restore', '--host', 'codex').status, 'unchanged');
+  assert.equal(fs.existsSync(f.paths.journal), false);
+});
+
+test('measurement failure, missing renderer and unsupported comparison do not report zero savings', t => {
+  const f = installedSetup(t);
+  const before = read(f.config);
+  const unsupported = f.cli('measure', '--host', 'claude', '--select', simplify);
+  const failed = f.cli('measure', ...prompt);
+  f.env.PATH = '';
+  const unknown = f.cli('measure', ...prompt);
+  assert.deepEqual([unsupported.status, failed.status, unknown.status], ['unsupported', 'failed', 'unknown']);
+  for (const value of [unsupported, failed, unknown]) assert.equal(value.savedCharacters, undefined);
+  assert.equal(read(f.config), before);
+  fs.writeFileSync(f.config, 'model_instructions_file = "private.md"\n' + before);
+  const custom = f.cli('measure', ...prompt);
+  assert.equal(custom.reason, 'custom-baseline-not-copied');
+  assert.equal(custom.savedCharacters, undefined);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+if (process.env.EMETH_STAGE4_CODEX_BINARY) test('native Codex measurement renders matching isolated inputs without changing host config', t => {
+  const f = installedSetup(t);
+  f.env.PATH = path.dirname(process.env.EMETH_STAGE4_CODEX_BINARY);
+  const original = read(f.config);
+  const report = f.cli('measure', ...prompt);
+  assert.equal(report.status, 'measured', JSON.stringify(report));
+  assert.equal(report.model, 'gpt-6.3-astra');
+  assert.equal(report.after.characters, 1770);
+  assert.equal(report.after.hash, '6ecfd03ea1a54f260255f928f2c0038206dbdfc815da297f230a6eb56e08dda6');
+  assert.equal(report.savedCharacters, report.before.characters - 1770);
+  assert.equal(read(f.config), original);
+  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), ['config.toml']);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+  t.diagnostic(JSON.stringify(report));
+});
+
+test('selection adds, deselection restores only one item and status separates hook trust from static support', t => {
+  const f = installedSetup(t);
+  const original = read(f.settings);
+  f.apply('claude', '--select', simplify);
+  f.apply('claude', '--select', 'claude.agent');
+  assert.equal(JSON.parse(read(f.settings)).skillOverrides.simplify, 'user-invocable-only');
+  const first = f.cli('status', '--host', 'claude');
+  assert.equal(first.status, 'applied-pending-session');
+  assert.equal(first.maintenance, 'unconfirmed');
+  assert.equal(first.account, 'unconfirmed');
+  assert.equal(status({ host: 'claude', env: f.env, evidence: { claude: { hooksTrusted: true } } }).maintenance, 'verified');
+  f.apply('claude', '--deselect', simplify);
+  f.apply('claude', '--select', 'claude.no-glob');
+  assert.equal(JSON.parse(read(f.settings)).skillOverrides, undefined);
+  const all = f.cli('status').hosts;
+  assert.deepEqual(all.find(x => x.host === 'claude').selectedIds, ['claude.agent', 'claude.no-glob']);
+  fs.unlinkSync(path.join(f.plugin, 'hooks/claude-hooks.json'));
+  const without = f.cli('status', '--host', 'claude');
+  assert.equal(without.status, 'unsupported');
+  assert.equal(without.maintenance, 'unconfirmed');
+  assert.equal(f.cli('restore', '--host', 'claude').status, 'applied-pending-session');
+  assert.equal(read(f.settings), original);
+});

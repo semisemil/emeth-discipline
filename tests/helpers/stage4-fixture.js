@@ -36,4 +36,51 @@ function stage4Fixture(t) {
   return { root, home, env, options, paths, targets, antigravityAppDataDir, cleanup };
 }
 
-module.exports = { stage4Fixture };
+// One disposable package, registered separately for each host. No host
+// executable is launched by static probes.
+function installedSetup(t) {
+  const { spawnSync } = require('node:child_process');
+  const assert = require('node:assert/strict');
+  const f = stage4Fixture(t);
+  const { env } = f;
+  const plugin = path.join(env.GEMINI_CONFIG_DIR, 'plugins/emeth-discipline');
+  fs.cpSync(path.resolve(__dirname, '../../plugins/emeth-discipline'), plugin, { recursive: true });
+  const id = 'emeth-discipline@emeth-discipline';
+  const registry = path.join(env.CLAUDE_CONFIG_DIR, 'plugins/installed_plugins.json');
+  fs.mkdirSync(path.dirname(registry));
+  fs.writeFileSync(registry, JSON.stringify({ plugins: { [id]: [{ scope: 'user', installPath: plugin }] } }));
+  const settings = f.targets('claude').agent[0].file;
+  fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { [id]: true }, env: { TOKEN: 'PRIVATE_TOKEN' } }));
+  const config = f.targets('codex').prompt[1].file;
+  fs.writeFileSync(config, '# preserve\n[plugins."' + id + '"]\nenabled = true\n');
+  delete env.Path;
+  env.PATH = path.join(f.home, 'bin');
+  fs.mkdirSync(env.PATH);
+  env.PLUGIN_ROOT = plugin;
+  env.PLUGIN_DATA = path.join(f.home, 'data');
+  for (const name of ['codex', 'claude', 'agy']) {
+    fs.writeFileSync(path.join(env.PATH, name + (process.platform === 'win32' ? '.exe' : '')), '', { mode: 0o755 });
+  }
+  const cli = (...args) => {
+    const run = spawnSync(process.execPath, [path.join(plugin, 'skills/setup/scripts/setup.js'), ...args], {
+      cwd: f.home, env, windowsHide: true, encoding: 'utf8', timeout: 40000,
+    });
+    assert.ifError(run.error);
+    assert.equal(run.stderr, '');
+    assert.doesNotMatch(run.stdout, /PRIVATE_TOKEN/);
+    const result = JSON.parse(run.stdout);
+    assert.equal(run.status, result.action ? 1 : 0, run.stdout);
+    return result;
+  };
+  const apply = (host, ...args) => {
+    const selection = ['--host', host, ...args];
+    const preview = cli('plan', ...selection);
+    assert.match(preview.planDigest || '', /^[0-9a-f]{64}$/, JSON.stringify(preview));
+    const result = cli('apply', ...selection, '--expect', preview.planDigest);
+    assert.ok(['applied-pending-session', 'unchanged'].includes(result.status), JSON.stringify(result));
+    return result;
+  };
+  return { ...f, plugin, config, settings, cli, apply };
+}
+
+module.exports = { stage4Fixture, installedSetup };

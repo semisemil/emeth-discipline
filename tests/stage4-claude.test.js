@@ -119,7 +119,7 @@ test('replacement evidence is per tool and requires executable, shell, permissio
   assert.equal(f.read().agent, undefined);
 });
 
-test('only explicit per-skill name-only overrides are applied; distinguish manual invocation and dataviz specialization', t => {
+test('only explicit per-skill overrides are applied; distinguish manual invocation and dataviz specialization', t => {
   const f = fixture(t, { skillOverrides: { unrelated: 'on', dataviz: 'user-invocable-only' } });
   const original = f.read();
   const simplify = 'claude.skill.simplify', dataviz = 'claude.skill.dataviz';
@@ -129,15 +129,33 @@ test('only explicit per-skill name-only overrides are applied; distinguish manua
   f.apply([agent]);
   assert.deepEqual(f.read().skillOverrides, original.skillOverrides);
   f.apply([simplify]);
-  assert.deepEqual(f.read().skillOverrides, { ...original.skillOverrides, simplify: 'name-only' });
+  assert.deepEqual(f.read().skillOverrides, { ...original.skillOverrides, simplify: 'user-invocable-only' });
+  assert.equal(f.verify({ session: 'new', account: true, agent: base, bodyHash: hash,
+    skillOverrides: { simplify: 'user-invocable-only' } }).status, 'verified');
   assert.equal(createPlan({ host, select: [dataviz] }, f.options).reason, 'replacement-required');
   f.apply([dataviz], [dataviz]);
-  assert.deepEqual(f.read().skillOverrides, { simplify: 'name-only', dataviz: 'name-only', unrelated: 'on' });
+  assert.deepEqual(f.read().skillOverrides, { simplify: 'user-invocable-only', dataviz: 'name-only', unrelated: 'on' });
   assert.equal(createPlan({ host, select: ['claude.skill.unrelated'] }, f.options).status, 'unsupported');
   f.restore([simplify]);
   assert.deepEqual(f.read().skillOverrides, { dataviz: 'name-only', unrelated: 'on' });
   f.restore();
   assert.deepEqual(f.read(), original);
+});
+
+test('a same-named user skill or command never becomes a built-in optimization', t => {
+  const f = fixture(t);
+  for (const [skill, relative] of [['simplify', 'skills/simplify/SKILL.md'], ['dataviz', 'commands/dataviz.md']]) {
+    const file = path.join(f.root, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'private instructions');
+    const id = 'claude.skill.' + skill;
+    const fact = f.inspect().items.find(item => item.id === id);
+    assert.equal(fact.supported, false);
+    assert.match(fact.reason, /user/i);
+    assert.equal(createPlan({ host, select: [id], replace: [id] }, f.options).status, 'unsupported');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'private instructions');
+  }
+  assert.equal(f.read().skillOverrides, undefined);
 });
 
 test('static agent validation is not an account run, a Paseo SDK precedence check or an unselected-session measurement', t => {

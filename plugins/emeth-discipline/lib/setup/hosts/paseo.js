@@ -1,12 +1,8 @@
 'use strict';
 
 const { isDeepStrictEqual } = require('node:util');
-const { hostRoot, normalizePath } = require('../contracts');
+const { hostRoot, normalizePath, PASEO_PROVIDER } = require('../contracts');
 const { ownership, current, executable, normalizeHostOptions } = require('./index');
-
-const provider = {
-  extends: 'acp', label: 'Antigravity · Emeth (실험)', command: ['agy', 'acp', '--agent', 'emeth'],
-};
 
 function inspect(ctx) {
   let state;
@@ -27,7 +23,7 @@ function propose(ctx) {
   // An additive provider-only selection must not point at an agent the
   // user has since modified or removed.
   const supported = ctx.ids.includes('antigravity.agent') || ownership(ctx, ctx.targets.definition[0]) === 'managed';
-  return { id: 'antigravity.paseo', supported, value: structuredClone(provider), compatibility: provider };
+  return { id: 'antigravity.paseo', supported, value: structuredClone(PASEO_PROVIDER), compatibility: PASEO_PROVIDER };
 }
 
 const result = value => value === true ? 'verified' : value === false ? 'failed' : 'unconfirmed';
@@ -49,7 +45,7 @@ function verify(ctx) {
   let actual;
   try { actual = current(target); }
   catch { return { registration: 'failed', reason: 'check-paseo-config' }; }
-  const registered = isDeepStrictEqual(actual.value, provider);
+  const registered = isDeepStrictEqual(actual.value, PASEO_PROVIDER);
   const env = ctx.paseoEnv;
   const launch = env && normalizeHostOptions('antigravity', { env });
   const sameRoot = launch && normalizePath(hostRoot('antigravity', launch)) === normalizePath(ctx.root);
@@ -60,7 +56,7 @@ function verify(ctx) {
   const selected = ctx.entry?.selectedIds.includes('antigravity.paseo');
   let discovered;
   if (selected && registered && visible && agy && ctx.paseoProbe && ownership(ctx, ctx.targets.definition[0]) === 'managed') {
-    try { discovered = ctx.paseoProbe({ env, agentFile, command: [...provider.command] })?.agentDiscovered; }
+    try { discovered = ctx.paseoProbe({ env, agentFile, command: [...PASEO_PROVIDER.command] })?.agentDiscovered; }
     catch { discovered = false; } // A launch failure does not erase static registration evidence.
   }
   const runtime = ctx.runtime.paseo || {};

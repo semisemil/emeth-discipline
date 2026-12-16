@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const {
-  SCHEMA_VERSION, HOSTS, targetsFor, targetKey, hostRoot, normalizePath, setupPaths, redact,
+  SCHEMA_VERSION, HOSTS, PASEO_PROVIDER, targetsFor, targetKey, hostRoot, normalizePath, setupPaths, redact,
 } = require('./contracts');
 const { readText, readKey, patchKey, fileHash, atomicWrite, assertHash } = require('./patch');
 const { readState, withSetupLock } = require('./storage');
@@ -15,17 +15,20 @@ function writeRecoveryGuide(host, state, options) {
   const file = path.join(setupPaths(options).recovery, host + '.md');
   const targets = Object.values(state.hosts).filter(h => h.host === host).flatMap(h => Object.values(h.targets));
   const lines = [
-    '# Emeth · ' + host + ' manual recovery', '',
+    '# Emeth - ' + host + ' manual recovery', '',
     'While installed, use setup restore. After removal, close the host and edit only the listed keys.',
     'Keep later user edits: if the current value differs from the installed value, do not overwrite it.',
-    'Remove configuration references first. Keep unrelated settings and credentials intact.', '',
+    'Remove configuration references first. Keep unrelated settings and credentials intact.',
+    'Values below use JSON quoting.',
+    ...(host === 'codex' ? ['For TOML, edit only the top-level key, not a profile or table.'] : []),
+    ...(host === 'antigravity' ? ['For a provider, check the complete object, not just its command. Keep the default provider.'] : []), '',
   ];
   for (const target of targets.filter(t => t.kind !== 'managed')) {
     const previous = target.originallyExisted
       ? 'Restore the previous value ' + JSON.stringify(redact(target.originalValue))
       : 'Delete this newly added key';
-    const installed = typeof target.lastAppliedValue === 'object'
-      ? 'Emeth provider with command ["agy", "acp", "--agent", "emeth"] (SHA-256 of sorted JSON: ' + target.lastAppliedHash + ')'
+    const installed = isDeepStrictEqual(target.lastAppliedValue, PASEO_PROVIDER)
+      ? 'Emeth provider. Expected object: ' + JSON.stringify(PASEO_PROVIDER)
       : JSON.stringify(redact(target.lastAppliedValue));
     lines.push('- ' + redact(target.file) + ' → ' + target.key.join('.') + ': ' + previous + '. Installed: ' + installed + '.');
   }

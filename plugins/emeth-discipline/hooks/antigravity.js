@@ -33,7 +33,7 @@ async function dispatch(input) {
     if (subagent) {
       Object.assign(translated, { hook_event_name: 'SubagentStart', session_id: input.rootConversationId, agent_id: input.conversationId });
     } else {
-      Object.assign(translated, { hook_event_name: 'SessionStart', source: 'startup' });
+      Object.assign(translated, { hook_event_name: 'SessionStart', source: 'startup', session_source: input.source });
     }
     return run(translated);
   }

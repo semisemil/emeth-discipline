@@ -23,6 +23,10 @@ const ITEMS = Object.freeze({
   'antigravity.paseo': { host: 'antigravity', group: 'provider', requires: 'antigravity.agent' },
 });
 
+const PASEO_PROVIDER = Object.freeze({
+  extends: 'acp', label: 'Antigravity \u00b7 Emeth (실험)', command: Object.freeze(['agy', 'acp', '--agent', 'emeth']),
+});
+
 const pluginVersion = require('../../.codex-plugin/plugin.json').version;
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const normalizePath = file => process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file);
@@ -73,7 +77,7 @@ function hostRoot(host, options = {}) {
   switch (host) {
     case 'codex': return stablePath(env.CODEX_HOME || path.join(home, '.codex'));
     case 'claude': return stablePath(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'));
-    case 'antigravity': return stablePath(env.GEMINI_CONFIG_DIR || path.join(env.GEMINI_CLI_HOME || home, '.gemini', 'config'));
+    case 'antigravity': return stablePath(env.ANTIGRAVITY_CONFIG_DIR || env.GEMINI_CONFIG_DIR || path.join(env.GEMINI_CLI_HOME || home, '.gemini', 'config'));
     default: throw new Error('Unsupported Setup host');
   }
 }
@@ -101,7 +105,7 @@ function targetsFor(host, options = {}) {
     };
   }
   const home = homeDir(options, env);
-  const paseo = stablePath(env.PASEO_DIR || path.join(home, '.paseo'));
+  const paseo = stablePath(env.PASEO_CONFIG_DIR || env.PASEO_DIR || path.join(home, '.paseo'));
   return {
     definition: [managed(path.join(root, 'agents', 'emeth.md'))],
     provider: [json(path.join(paseo, 'config.json'), 'agents', 'providers', 'emeth-agy')],
@@ -153,6 +157,6 @@ function observation({ id, host, source, current, supported, evidence, impact, r
 }
 
 module.exports = {
-  SCHEMA_VERSION, RESULT_STATES, HOSTS, ITEMS, pluginVersion, sha256, normalizePath,
+  SCHEMA_VERSION, RESULT_STATES, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, sha256, normalizePath,
   hostKey, targetKey, conflictKey, setupPaths, hostRoot, targetsFor, compareVersions, redact, observation,
 };

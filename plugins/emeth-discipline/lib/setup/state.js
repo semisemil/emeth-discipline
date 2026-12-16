@@ -3,11 +3,11 @@
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const {
-  SCHEMA_VERSION, HOSTS, ITEMS, setupPaths, hostRoot, hostKey, conflictKey, normalizePath, pluginVersion, compareVersions,
+  SCHEMA_VERSION, HOSTS, ITEMS, targetsFor, setupPaths, hostRoot, hostKey, conflictKey, normalizePath, pluginVersion, compareVersions,
 } = require('./contracts');
 const { buildPlan } = require('./plan');
 const { readText, fileHash } = require('./patch');
-const { readState, writeJson, withSetupLock } = require('./storage');
+const { readState, pendingJournal, writeJson, withSetupLock } = require('./storage');
 const { recoverLocked, writeRecoveryGuide, journalEntries, applyEntry } = require('./recovery');
 
 function commit(paths, state, stateHash, prepared, options) {
@@ -65,9 +65,9 @@ function transact(request, options, restoring) {
       const stateHash = fileHash(readText(paths.state));
       const state = readState(options);
       if (state.schemaVersion !== SCHEMA_VERSION) return { status: 'unsupported', host, reason: 'state-schema' };
-      if (readText(paths.journal) !== null) {
-        // A startup refresh must never mutate another host to finish a transaction.
-        if (options.refresh) return { status: 'recovery-needed', host, reason: 'pending-journal' };
+      const pending = pendingJournal(paths);
+      if (pending) {
+        if (options.refresh || pending.interruptedHost !== host) return { host, ...pending };
         return recoverLocked(paths, options);
       }
       if (restoring) {
@@ -117,6 +117,15 @@ function updateConflict({ host, id, active }, options = {}) {
     if (!entry?.selectedIds.includes(id) || Boolean(state.conflicts[key]) === active
         || compareVersions(options.pluginVersion || pluginVersion, entry.lastPluginVersion) < 0) {
       return { status: 'unchanged', notify: false };
+    }
+    if (options.refresh) {
+      // An explicit restore or a concurrent startup may have resolved the
+      // edit between the initial read and the notification claim.
+      const { ownership } = require('./hosts');
+      const targets = targetsFor(host, options)[ITEMS[id].group];
+      if (targets.some(target => ownership({ entry }, target) === 'user-edit') !== active) {
+        return { status: 'unchanged', notify: false };
+      }
     }
     if (active) state.conflicts[key] = { host, root, id };
     else delete state.conflicts[key];

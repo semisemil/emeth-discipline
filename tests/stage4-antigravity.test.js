@@ -109,7 +109,11 @@ test('Paseo registration is additive, preserves the default and existing provide
   const existing = read(f.config);
   assert.equal(f.config, path.join(f.env.PASEO_CONFIG_DIR, 'config.json'));
   const raw = { ...f.options, env: f.env };
-  assert.equal(createPlan({ host, select: [agent, paseo] }, raw).status, 'unsupported');
+  assert.deepEqual(targetsFor(host, raw), targetsFor(host, f.options));
+  assert.ok(createPlan({ host, select: [agent, paseo] }, raw).planDigest);
+  const custom = path.join(f.home, 'agy-custom');
+  const env = { ...f.env, ANTIGRAVITY_CONFIG_DIR: custom };
+  assert.equal(targetsFor(host, { env }).definition[0].file, path.join(custom, 'agents/emeth.md'));
   f.apply([agent]);
   assert.equal(read(f.config), existing);
   assert.equal(f.apply([paseo]).status, 'applied-pending-session');

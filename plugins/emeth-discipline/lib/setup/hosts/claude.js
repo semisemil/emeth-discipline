@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../contracts');
 const { readText, readKey } = require('../patch');
@@ -8,7 +9,8 @@ const { defineHost, readJson, current, ownership, executable } = require('./inde
 const bodyHash = 'e9e13c31e689fcb9b7bb0529371440a9ea8459557c627be90278f385426c46d1';
 const pluginId = 'emeth-discipline@emeth-discipline';
 const searches = { 'claude.no-glob': 'Glob', 'claude.no-grep': 'Grep' };
-const skills = ['simplify', 'dataviz'];
+const overrides = { simplify: 'user-invocable-only', dataviz: 'name-only' };
+const skills = Object.keys(overrides);
 
 function discover({ root, active, env }) {
   const settings = readText(path.join(root, 'settings.json'));
@@ -48,6 +50,11 @@ function searchChecks(ctx, tool) {
   return { ...checks, eligible: ctx.discovery.supported && Object.values(checks).every(Boolean) };
 }
 
+function userSkill(root, skill) {
+  return fs.existsSync(path.join(root, 'skills', skill, 'SKILL.md')) ||
+    fs.existsSync(path.join(root, 'commands', skill + '.md'));
+}
+
 function inspect(ctx) {
   const agent = ownership(ctx, ctx.targets.agent[0]);
   const conflict = agent === 'user-owned' || agent === 'user-edit';
@@ -74,12 +81,15 @@ function inspect(ctx) {
   for (const skill of skills) {
     const target = ctx.targets[skill][0];
     const value = current(target).value;
+    const shadowed = userSkill(ctx.root, skill);
     items.push({
+      supported: !shadowed,
       id: 'claude.skill.' + skill, source: 'settings.json → skillOverrides.' + skill,
       current: ['name-only', 'user-invocable-only', 'off', 'on'].includes(value) ? value : ownership(ctx, target),
       evidence: ctx.evidence[skill]?.listed === true ? 'listed' : 'unconfirmed',
-      impact: 'Keep by default. Explicit selection sets name-only, not manual-only.',
-      reason: skill === 'simplify' ? 'Consider manual invocation (user-invocable-only) when Emeth covers simplification.'
+      impact: 'Keep by default. Explicit selection sets ' + overrides[skill] + '.',
+      reason: shadowed ? 'Keep the same-named user skill or command untouched.'
+        : skill === 'simplify' ? 'Consider manual invocation (user-invocable-only) when Emeth covers simplification.'
         : 'Preserve dataviz specialization; general UI guidance is not equivalent.',
     });
   }
@@ -97,7 +107,10 @@ function inspect(ctx) {
 function propose(ctx) {
   const agent = profile(ctx, ctx.selectedIds);
   return ctx.ids.map(id => {
-    if (id.startsWith('claude.skill.')) return { id, supported: true, value: 'name-only' };
+    if (id.startsWith('claude.skill.')) {
+      const skill = id.slice('claude.skill.'.length);
+      return { id, supported: !userSkill(ctx.root, skill), value: overrides[skill] };
+    }
     if (id === 'claude.agent') return {
       id, supported: agent.valid, value: agent.value, content: agent.text, compatibility: agent.tools,
     };
@@ -110,12 +123,13 @@ function verify(ctx) {
   const agent = profile(ctx, ids);
   const selected = ids.includes('claude.agent');
   const configured = ids.length > 0 && (!selected || (agent.valid && current(ctx.targets.agent[0]).value === agent.value)) &&
-    skills.every(skill => !ids.includes('claude.skill.' + skill) || current(ctx.targets[skill][0]).value === 'name-only');
+    skills.every(skill => !ids.includes('claude.skill.' + skill) ||
+      (!userSkill(ctx.root, skill) && current(ctx.targets[skill][0]).value === overrides[skill]));
   const live = ctx.runtime;
   const account = configured && live.session === 'new' && live.account === true &&
     (!selected || (live.agent === agent.value && live.bodyHash === bodyHash &&
       agent.tools.every(tool => live.excludedTools?.includes(tool)))) &&
-    skills.every(skill => !ids.includes('claude.skill.' + skill) || live.skillOverrides?.[skill] === 'name-only');
+    skills.every(skill => !ids.includes('claude.skill.' + skill) || live.skillOverrides?.[skill] === overrides[skill]);
   const paseo = account && live.paseoPresetChecked === true;
   return {
     status: !ids.length ? 'unchanged' : !configured ? 'conflict'

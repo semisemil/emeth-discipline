@@ -30,6 +30,14 @@ function readState(options = {}) {
   return state;
 }
 
+function pendingJournal(paths) {
+  const text = readText(paths.journal);
+  if (text === null) return null;
+  let host;
+  try { host = JSON.parse(text).host; } catch { /* do not expose malformed recovery data */ }
+  return { status: 'recovery-needed', reason: 'pending-journal', interruptedHost: HOSTS.includes(host) ? host : null };
+}
+
 function writeJson(file, value, expected = fileHash(readText(file))) {
   atomicWrite(file, JSON.stringify(value, null, 2) + '\n', JSON.parse, expected);
 }
@@ -48,4 +56,4 @@ function withSetupLock(action, options = {}) {
   }
 }
 
-module.exports = { readState, writeJson, withSetupLock };
+module.exports = { readState, pendingJournal, writeJson, withSetupLock };

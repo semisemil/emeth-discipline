@@ -25,6 +25,14 @@ async function run(input) {
     failure = error;
   }
 
+  if (event === 'SessionStart') {
+    try {
+      const { notice } = require('../lib/setup/refresh').refresh(input);
+      if (notice) contexts.push(notice);
+    } catch {
+      // Setup state is optional. Rules delivery must remain independent.
+    }
+  }
   if (event === 'UserPromptSubmit') {
     try {
       const dashboard = require('../dashboard/inbox').notice(input);

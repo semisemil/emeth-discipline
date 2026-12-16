@@ -400,13 +400,14 @@ test('plugin root remains available without record rules', () => {
 test('main-only rules dynamically inject public explicit-only skills without leaking into subagents', (t) => {
   const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
   const listed = listExplicitOnlySkills(pluginRoot);
-  assert.deepEqual(listed.map(skill => skill.name), ['breakthrough', 'get-it-done', 'reflect', 'settings', 'sharpen']);
+  assert.deepEqual(listed.map(skill => skill.name), ['breakthrough', 'get-it-done', 'reflect', 'settings', 'setup', 'sharpen']);
 
   for (const options of [
     { host: 'codex', audience: 'main', records: false },
     { host: 'codex', model: 'gpt-6.2-sol', audience: 'main', records: false },
     { host: 'codex', model: 'gpt-6.3-astra', audience: 'main', records: false },
     { host: 'claude', audience: 'main', records: false },
+    { host: 'antigravity', audience: 'main', records: false },
   ]) {
     const mainPrompt = composeEmethPrompt({ pluginRoot, ...options });
     assert.match(mainPrompt, /## Next-step skills/);

@@ -11,8 +11,6 @@ const { name } = require('../../host');
 const plugin = path.resolve(__dirname, '../../..');
 const pluginName = 'emeth-discipline';
 
-// Wave 1's catalog is the sole path authority. Pass these normalized options to
-// the transaction as well as to the adapter when using alternate launch roots.
 function normalizeHostOptions(host, options = {}) {
   const env = options.env || process.env;
   if (host !== 'antigravity') return { ...options, env };
@@ -150,12 +148,7 @@ function defineHost(host, implementation) {
     if (options.host !== host || options.ids.some(id => !ids.includes(id))) return { items: [] };
     const ctx = context(options);
     if (!ctx.discovery.supported || ctx.root !== options.root) return { items: [] };
-    if (options.ids.includes('antigravity.paseo')) {
-      // Reject a raw Wave 1 request if its physical provider target would
-      // differ from the one disclosed by inspect.
-      if (ctx.env.PASEO_DIR !== options.env.PASEO_DIR) return { items: [] };
-      if (!options.ids.includes('antigravity.agent')) withOwnership(ctx);
-    }
+    if (options.ids.includes('antigravity.paseo') && !options.ids.includes('antigravity.agent')) withOwnership(ctx);
     return { hostVersion: ctx.discovery.hostVersion, items: implementation.propose(ctx) };
   }
   return { host, discover, inspect: options => report('inspect', options), propose, verify: options => report('verify', options) };

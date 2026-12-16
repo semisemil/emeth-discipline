@@ -2,15 +2,11 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const {
-  SCHEMA_VERSION, HOSTS, ITEMS, pluginVersion, normalizePath, hostKey, targetKey,
+  SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, normalizePath, hostKey, targetKey,
   setupPaths, hostRoot, targetsFor, compareVersions, sha256, redact,
 } = require('./contracts');
-const { readState } = require('./storage');
+const { readState, pendingJournal } = require('./storage');
 const { readText, fileHash, readKey, patchKey } = require('./patch');
-
-const provider = {
-  extends: 'acp', label: 'Antigravity · Emeth (실험)', command: ['agy', 'acp', '--agent', 'emeth'],
-};
 
 function canonical(value) {
   return JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
@@ -42,11 +38,11 @@ function proposedValue(target, group, item, targets) {
     return item.content;
   }
   if (group === 'prompt') return targets.prompt[0].file;
-  if (group === 'provider') return provider;
+  if (group === 'provider') return PASEO_PROVIDER;
   if (group === 'agent' && typeof item.value === 'string' && /^emeth-discipline:emeth(?:-[a-z0-9-]+)?$/.test(item.value)) {
     return item.value;
   }
-  if (target.key[0] === 'skillOverrides' && ['name-only', 'off', 'on'].includes(item.value)) return item.value;
+  if (target.key[0] === 'skillOverrides' && ['name-only', 'user-invocable-only', 'off', 'on'].includes(item.value)) return item.value;
   throw new Error('Invalid Setup proposal');
 }
 
@@ -66,7 +62,8 @@ function plan(request, options, state) {
   if (!HOSTS.includes(host)) return reject('unsupported', 'unknown-host');
   if (state.schemaVersion !== SCHEMA_VERSION) return reject('unsupported', 'state-schema');
   const paths = setupPaths(options);
-  if (readText(paths.journal) !== null) return reject('recovery-needed', 'pending-journal');
+  const pending = pendingJournal(paths);
+  if (pending) return { result: pending };
   const root = hostRoot(host, options);
   const key = hostKey(host, root);
   const prior = state.hosts[key];
@@ -155,7 +152,7 @@ function plan(request, options, state) {
           missingAt: old ? old.missingAt : siblings.length ? 0 : before.missingAt,
           lastAppliedValue: managed ? undefined : value,
           lastAppliedHash: managed ? after.value : sha256(canonical(value)),
-          pluginVersion: version,
+          pluginVersion: version, hostVersion: entry.lastHostVersion,
         };
       } else delete entry.targets[physical];
       observations.push({ ...target, before, after, hash: fileHash(text), compatibility });
@@ -167,8 +164,8 @@ function plan(request, options, state) {
       if (!managed) patchKey(text, target.kind, target.key, value, old?.missingAt);
       operations.push({ ...target, before, after, value, originalHash: fileHash(text), pruneFrom: old?.missingAt });
       changes.push({ ...target, ids: groupIds,
-        before: group === 'provider' && before.exists ? structuredClone(provider) : redact(before.value),
-        after: group === 'provider' && after.exists ? structuredClone(provider) : redact(after.value),
+        before: group === 'provider' && before.exists ? structuredClone(PASEO_PROVIDER) : redact(before.value),
+        after: group === 'provider' && after.exists ? structuredClone(PASEO_PROVIDER) : redact(after.value),
         originallyExisted: before.exists, removing: !after.exists });
     }
   }
