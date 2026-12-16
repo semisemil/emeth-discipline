@@ -51,11 +51,14 @@ function notice(cwd) {
   try {
     const policy = policyFor(cwd);
     if (!policy.enabled) return '';
+    const guidance = 'Project automatic work records: enabled\n'
+      + 'During discussion or implementation, track recurring or unresolved user problems, work needing follow-up and durable out-of-scope findings as Issues. Track recurrences even if fixed immediately; skip isolated quick corrections unless requested.\n'
+      + 'Create, reopen or update the matching Issue even without code edits. For Issue-only work, use the command below with --records issues and omit --query and --code-context.\n';
     if (require('./host').name() === 'codex') {
       const { commandQuoter, displayPath } = require('./host');
       const quote = commandQuoter();
       const cli = displayPath(path.resolve(__dirname, '../writers/document-writer.js'));
-      return 'Project automatic work records: enabled\n'
+      return guidance
         + 'Before edits, use this for the first source search with an identifier named in the task:\n'
         + `node ${quote(cli)} context --records both --project-root ${quote(displayPath(policy.root))} --query '<identifier>' --code-context 8 --format codex-text\n`
         + 'Read the output directly: rg, inventory, Git status and the save API. Reuse full files; read missing/truncated sources normally. Explicit scope wins. Find an identifier in code only when none is named.';
@@ -68,7 +71,7 @@ function notice(cwd) {
       if (error.code === 'ENOENT') state = 'absent';
     }
     const cli = path.resolve(__dirname, '../writers/document-writer.js');
-    return 'Project automatic work records: enabled\n'
+    return guidance
       + `Issue store: ${state}\n`
       + `Work-record entry; before edits run: node "${cli}" context --records both --project-root "${policy.root}" --query "<identifier>"\n`
       + 'Returns policy/save API. Known identifier: group source/config, guidance and context in the first read. JSON; literal OR; --code-context 8; --file PATH; --records issues|designs.';

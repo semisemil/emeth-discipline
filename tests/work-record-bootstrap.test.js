@@ -50,6 +50,8 @@ function context(result, state) {
   assert.equal(response.hookSpecificOutput?.hookEventName, 'SessionStart');
   const text = response.hookSpecificOutput.additionalContext;
   assert.equal(typeof text,'string');
+  assert.match(text, /during discussion.*recurring or unresolved.*follow-up.*out-of-scope/i);
+  assert.match(text, /even without code edits.*--records issues/i);
   if (!text.includes('--format codex-text')) {
     assert.match(text, new RegExp('Issue store:\\s*' + state + '\\b', 'i'));
   }

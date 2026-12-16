@@ -8,10 +8,7 @@ Where tools support sequential execution, batch prepared edits, applicable recor
 
 ## Issues
 
-Automatic Issue tracking covers recurring or unresolved user problems, work needing continued tracking and durable out-of-scope findings.
-A recurring problem remains tracked after a small or successful fix.
-Immediate corrections without a lasting problem need no new Issue unless requested.
-Before edits, select the same-goal Issue using supplied current state, including unmet or regressed completed work; create or reopen first when needed.
+Select the same-goal Issue using supplied current state, including unmet or regressed completed work; create or reopen when needed before any implementation edits.
 Update the selected Issue only when its tracked state or supporting evidence changes.
 Consolidate routine updates at completion; save earlier for material decisions, state changes or handoff.
 
