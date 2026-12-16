@@ -7,7 +7,7 @@ const {
   targetsFor, targetKey, conflictKey,
 } = require('./contracts');
 const { readState, applyPlan, updateConflict } = require('./state');
-const { ownership, createHostPlanAdapter } = require('./hosts');
+const { ownershipConflict, createHostPlanAdapter } = require('./hosts');
 
 function refresh(input, options = {}) {
   const unchanged = { status: 'unchanged' };
@@ -36,7 +36,7 @@ function refresh(input, options = {}) {
     const records = targets[group].map(target => entry.targets[targetKey(target)]);
     if (records.some(record => !record)) continue;
     try {
-      const edited = targets[group].some(target => ownership({ entry }, target) === 'user-edit');
+      const edited = ownershipConflict(entry, targets[group]);
       const pending = id => state.conflicts[conflictKey(host, root, id)];
       if (edited) {
         for (const id of select.filter(id => !pending(id))) {
@@ -46,12 +46,10 @@ function refresh(input, options = {}) {
         results.push({ status: 'conflict', ids: select });
         continue;
       }
+      for (const id of select.filter(pending)) updateConflict({ host, id, active: false }, maintenance);
       const changed = records.some(record => record.pluginVersion !== version ||
         (/^v?\d+\.\d+\.\d+$/.test(hostVersion) && hostVersion !== record.hostVersion));
-      if (!changed) {
-        for (const id of select.filter(pending)) updateConflict({ host, id, active: false }, maintenance);
-        continue;
-      }
+      if (!changed) continue;
       const result = applyPlan({ host, select }, maintenance);
       results.push({ status: result.status, ids: select, deferred: result.deferred });
       if (result.deferred || result.status === 'recovery-needed') break;
@@ -60,7 +58,7 @@ function refresh(input, options = {}) {
     }
   }
   const result = { host, results };
-  if (notices.length) result.notice = 'Emeth: user edits paused ' + notices.join(', ') + '. See setup status.';
+  if (notices.length) result.notice = 'Emeth: settings conflict paused ' + notices.join(', ') + '. See setup status.';
   return result;
 }
 

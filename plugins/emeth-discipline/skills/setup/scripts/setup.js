@@ -78,6 +78,7 @@ if (['conflict', 'unsupported', 'recovery-needed', 'rolled-back', 'failed'].incl
   output.action = output.reason === 'invalid-command-or-selection' ? 'Use a supported command and only IDs from inspect.'
     : output.reason === 'pending-journal' ? 'Use restore on the interrupted host to recover, then inspect again.'
     : output.reason === 'replan' ? 'Inspect the changed values and plan again.'
+    : output.reason === 'owned-setting-conflict' ? 'Check file access and syntax. Compare the owned value with the recovery guide before retrying.'
     : output.reason === 'replacement-required' ? 'Compare the current value and explicitly select replacement or keep it.'
     : output.reason === 'user-edit-release-or-restore' ? 'Keep edits with restore --select ID --release or restore the installed value.'
     : 'Check host availability and setup status before retrying.';

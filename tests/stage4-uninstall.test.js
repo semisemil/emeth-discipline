@@ -71,7 +71,7 @@ test('an originally absent top-level key is deleted, but the edited managed file
 });
 
 test('manual provider removal precedes agent cleanup and keeps the default, other providers and secrets', t => {
-  const f = installedSetup(t);
+  const f = installedSetup(t, 'antigravity');
   const original = { agents: { defaultProvider: 'native', providers: { native: { token: 'PRIVATE_TOKEN' } } } };
   const config = path.join(f.env.PASEO_DIR, 'config.json');
   fs.writeFileSync(config, JSON.stringify(original));

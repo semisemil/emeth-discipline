@@ -26,8 +26,7 @@ function fixture(t, original = '') {
   const executable = path.join(f.home, process.platform === 'win32' ? 'codex.exe' : 'codex');
   fs.writeFileSync(executable, '', { mode: 0o755 });
   const dir = path.join(f.env.CODEX_HOME, 'plugins/cache/emeth-discipline/emeth-discipline', pluginVersion);
-  for (const file of ['.codex-plugin/plugin.json', 'hooks/codex-hooks.json', 'hooks/run.js', 'lib/rules-prompt.js',
-    'skills/rules/SKILL.md', 'skills/rules/codex.md']) fs.cpSync(path.join(plugin, file), path.join(dir, file));
+  fs.cpSync(plugin, dir, { recursive: true });
   const [managed, config] = f.targets(host).prompt;
   fs.writeFileSync(config.file, original + registration);
   const options = { ...f.options, adapter: createHostPlanAdapter(host, f.options) };
@@ -40,6 +39,72 @@ function fixture(t, original = '') {
     key: () => readKey(readText(config.file), config.kind, config.key).value,
     verify: runtime => getHostAdapter(host).verify({ ...options, runtime: { codex: runtime } }) };
 }
+
+test('B3 a Codex session root cannot replace the user registration or the installed cache', t => {
+  const f = fixture(t);
+  f.env.PLUGIN_ROOT = plugin;
+  const check = () => {
+    const facts = inspectHost(host, f.options);
+    const plan = createPlan(request, f.options);
+    assert.equal(facts.detected, true);
+    assert.deepEqual([facts.supported, plan.status, Boolean(plan.planDigest)], [false, 'unsupported', false]);
+  };
+  fs.unlinkSync(f.config);
+  check();
+  fs.writeFileSync(f.config, registration);
+  fs.unlinkSync(path.join(f.dir, '.codex-plugin/plugin.json'));
+  check();
+  fs.unlinkSync(f.config);
+  f.env.CODEX_HOME = path.join(f.home, 'not-installed');
+  check();
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('B3 a Windows startup override cannot point away from the Rules entrypoint', t => {
+  const f = fixture(t);
+  const file = path.join(f.dir, 'hooks/codex-hooks.json');
+  const hooks = JSON.parse(readText(file));
+  hooks.hooks.SessionStart[0].hooks[0].commandWindows = 'node missing.js';
+  fs.writeFileSync(file, JSON.stringify(hooks));
+  const options = { ...f.options, platform: 'win32' };
+  options.adapter = createHostPlanAdapter(host, options);
+  assert.equal(inspectHost(host, options).supported, false);
+  assert.equal(createPlan(request, options).status, 'unsupported');
+});
+
+test('B4 restoring Documents/codex.md removes the unreferenced managed namesake and allows reapplication', t => {
+  const f = fixture(t);
+  const original = path.join(f.home, 'Documents', 'codex.md');
+  fs.mkdirSync(path.dirname(original));
+  fs.writeFileSync(original, 'personal instructions');
+  const config = 'model_instructions_file = ' + JSON.stringify(original) + ' # keep\n' +
+    'developer_instructions = ' + JSON.stringify(f.managed) + '\n' +
+    '[profiles.other]\nmodel_instructions_file = "other/codex.md" # codex.md\n' + registration;
+  fs.writeFileSync(f.config, config);
+  const choice = { ...request, replace: request.select };
+  assert.equal(f.apply(choice).status, 'applied-pending-session');
+  assert.equal(f.key(), f.managed);
+  const restored = restoreSelections({ host }, f.options);
+  assert.equal(restored.status, 'applied-pending-session');
+  assert.equal(readText(f.config), config);
+  assert.equal(readText(original), 'personal instructions');
+  assert.deepEqual([fs.existsSync(f.managed), createPlan(choice, f.options).reason], [false, undefined]);
+  assert.equal(f.apply(choice).status, 'applied-pending-session');
+  assert.equal(f.key(), f.managed);
+});
+
+test('B4 an inline profile reference through a relative directory alias keeps the managed file', t => {
+  const f = fixture(t);
+  f.apply();
+  const alias = path.join(f.env.CODEX_HOME, 'alias');
+  fs.symlinkSync(f.paths.managed, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  fs.writeFileSync(f.config, 'profiles = { "my.profile" = { model_instructions_file = "alias/codex.md" } }\n' + readText(f.config));
+  const restored = restoreSelections({ host }, f.options);
+  assert.equal(restored.status, 'applied-pending-session');
+  assert.deepEqual(restored.retained, [f.managed]);
+  assert.equal(f.key(), undefined);
+  assert.equal(sha256(readText(f.managed).trim()), hash);
+});
 
 test('registry discovers exactly three hosts; Codex requires an enabled Emeth installation and startup hook', t => {
   const f = fixture(t);

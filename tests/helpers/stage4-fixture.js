@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { hostIndependentEnv } = require('./host-environment');
-const { setupPaths, targetsFor } = require('../../plugins/emeth-discipline/lib/setup/contracts');
+const { setupPaths, targetsFor, pluginVersion } = require('../../plugins/emeth-discipline/lib/setup/contracts');
 
 function stage4Fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-stage4-'));
@@ -36,19 +36,26 @@ function stage4Fixture(t) {
   return { root, home, env, options, paths, targets, antigravityAppDataDir, cleanup };
 }
 
-// One disposable package, registered separately for each host. No host
-// executable is launched by static probes.
-function installedSetup(t) {
+// Install under each selected host's user root, independently of the CLI session.
+function installedSetup(t, host = 'codex') {
   const { spawnSync } = require('node:child_process');
   const assert = require('node:assert/strict');
   const f = stage4Fixture(t);
   const { env } = f;
-  const plugin = path.join(env.GEMINI_CONFIG_DIR, 'plugins/emeth-discipline');
-  fs.cpSync(path.resolve(__dirname, '../../plugins/emeth-discipline'), plugin, { recursive: true });
+  const cache = 'plugins/cache/emeth-discipline/emeth-discipline/' + pluginVersion;
+  const packages = {
+    codex: path.join(env.CODEX_HOME, cache),
+    claude: path.join(env.CLAUDE_CONFIG_DIR, cache),
+    antigravity: path.join(env.GEMINI_CONFIG_DIR, 'plugins/emeth-discipline'),
+  };
+  const plugin = host === 'all' ? packages.codex : packages[host];
+  for (const dir of host === 'all' ? Object.values(packages) : [plugin]) {
+    fs.cpSync(path.resolve(__dirname, '../../plugins/emeth-discipline'), dir, { recursive: true });
+  }
   const id = 'emeth-discipline@emeth-discipline';
   const registry = path.join(env.CLAUDE_CONFIG_DIR, 'plugins/installed_plugins.json');
-  fs.mkdirSync(path.dirname(registry));
-  fs.writeFileSync(registry, JSON.stringify({ plugins: { [id]: [{ scope: 'user', installPath: plugin }] } }));
+  fs.mkdirSync(path.dirname(registry), { recursive: true });
+  fs.writeFileSync(registry, JSON.stringify({ plugins: { [id]: [{ scope: 'user', installPath: packages.claude }] } }));
   const settings = f.targets('claude').agent[0].file;
   fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { [id]: true }, env: { TOKEN: 'PRIVATE_TOKEN' } }));
   const config = f.targets('codex').prompt[1].file;
@@ -56,8 +63,14 @@ function installedSetup(t) {
   delete env.Path;
   env.PATH = path.join(f.home, 'bin');
   fs.mkdirSync(env.PATH);
-  env.PLUGIN_ROOT = plugin;
-  env.PLUGIN_DATA = path.join(f.home, 'data');
+  if (host === 'claude') {
+    env.CLAUDE_PLUGIN_ROOT = plugin;
+    env.CLAUDE_PLUGIN_DATA = path.join(f.home, 'claude-data');
+  } else {
+    env.PLUGIN_DATA = path.join(f.home, 'data');
+    if (host === 'antigravity') env.ANTIGRAVITY_AGENT = '1';
+    else env.PLUGIN_ROOT = plugin;
+  }
   for (const name of ['codex', 'claude', 'agy']) {
     fs.writeFileSync(path.join(env.PATH, name + (process.platform === 'win32' ? '.exe' : '')), '', { mode: 0o755 });
   }

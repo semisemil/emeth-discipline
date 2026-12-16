@@ -11,8 +11,46 @@ const read = file => fs.readFileSync(file, 'utf8');
 const simplify = 'claude.skill.simplify';
 const prompt = ['--host', 'codex', '--select', 'codex.prompt'];
 
-test('discovery is read-only, target inspection is local and neither starts a model', t => {
+for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'], ['antigravity', 'antigravity.agent']]) {
+  test('B3 ' + host + ' requires the installed Rules runtime before planning and again at apply', t => {
+    const f = installedSetup(t, host);
+    const choice = ['--host', host, '--select', id];
+    const approved = f.cli('plan', ...choice);
+    assert.ok(approved.planDigest);
+    const dependencies = ['lib/rules-runtime.js', 'lib/rules-state.js', 'lib/rules-prompt.js',
+      'skills/architecture-memory/scripts/storage.js', 'skills/rules/SKILL.md'];
+    if (host === 'codex') dependencies.push('skills/rules/codex-gpt-6.3-astra.md');
+    for (const relative of dependencies) {
+      const file = path.join(f.plugin, relative);
+      const original = fs.readFileSync(file);
+      fs.unlinkSync(file);
+      const facts = f.cli('inspect', '--host', host);
+      const plan = f.cli('plan', ...choice);
+      assert.deepEqual([facts.supported, plan.status, Boolean(plan.planDigest)], [false, 'unsupported', false], relative);
+      assert.equal(f.cli('apply', ...choice, '--expect', approved.planDigest).status, 'unsupported', relative);
+      fs.writeFileSync(file, original);
+    }
+    assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+  });
+}
+
+test('B3 the installed shared Rules must compose with the configured language', t => {
   const f = installedSetup(t);
+  const rules = path.join(f.plugin, 'skills/rules/SKILL.md');
+  const shared = read(rules);
+  fs.writeFileSync(rules, '# Rules without a host slot\n');
+  assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  fs.writeFileSync(rules, shared);
+  fs.unlinkSync(path.join(f.plugin, 'skills/rules/references/language-ko.md'));
+  assert.ok(f.cli('plan', ...prompt).planDigest, 'the optional language is off');
+  require('../plugins/emeth-discipline/lib/settings').writeSetting('language', 'ko', f.options);
+  assert.equal(f.cli('inspect', '--host', 'codex').supported, false);
+  assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('discovery is read-only, target inspection is local and neither starts a model', t => {
+  const f = installedSetup(t, 'all');
   const guard = path.join(f.root, 'guard.cjs');
   fs.writeFileSync(guard, `
     const fs = require('node:fs');
@@ -52,7 +90,7 @@ test('discovery is read-only, target inspection is local and neither starts a mo
 });
 
 test('identical Claude facts support different purposes without scripted ranking or forced changes', t => {
-  const f = installedSetup(t);
+  const f = installedSetup(t, 'claude');
   const first = f.cli('inspect', '--host', 'claude');
   const item = first.items.find(x => x.id === simplify);
   assert.match(item.reason, /manual.*when Emeth covers simplification/);
@@ -94,7 +132,7 @@ test('cancellation, empty choice, paths, commands, foreign IDs and changed plans
 });
 
 test('restore releases requested edits while preserving unselected and unrelated values', t => {
-  const f = installedSetup(t);
+  const f = installedSetup(t, 'claude');
   f.apply('claude', '--select', simplify, 'claude.agent');
   const changed = { ...JSON.parse(read(f.settings)), agent: 'personal' };
   fs.writeFileSync(f.settings, JSON.stringify(changed));
@@ -152,13 +190,13 @@ if (process.env.EMETH_STAGE4_CODEX_BINARY) test('native Codex measurement render
   assert.equal(report.after.hash, '6ecfd03ea1a54f260255f928f2c0038206dbdfc815da297f230a6eb56e08dda6');
   assert.equal(report.savedCharacters, report.before.characters - 1770);
   assert.equal(read(f.config), original);
-  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), ['config.toml']);
+  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME).sort(), ['config.toml', 'plugins']);
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
   t.diagnostic(JSON.stringify(report));
 });
 
 test('selection adds, deselection restores only one item and status separates hook trust from static support', t => {
-  const f = installedSetup(t);
+  const f = installedSetup(t, 'claude');
   const original = read(f.settings);
   f.apply('claude', '--select', simplify);
   f.apply('claude', '--select', 'claude.agent');

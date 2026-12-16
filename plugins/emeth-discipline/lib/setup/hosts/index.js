@@ -48,25 +48,55 @@ function readJson(file) {
 
 // Inspect declarations and their entry points, never execute a host-provided
 // command. Static presence cannot prove that a trusted hook ran in a session.
-function installation(host, dir) {
+function installation(host, dir, options) {
   if (!dir || !path.isAbsolute(dir)) return {};
   const manifest = readJson(path.join(dir, '.' + host + '-plugin', 'plugin.json'));
   if (manifest?.name !== pluginName) return {};
   const agy = host === 'antigravity';
   const config = agy ? 'hooks.json' : './hooks/' + host + '-hooks.json';
   const hooks = readJson(path.join(dir, config));
-  const registered = agy
-    ? hooks?.[pluginName]?.SessionStart?.some(h => h.type === 'command' && h.command === 'node ./hooks/antigravity.js')
-    : manifest.hooks === config && hooks?.hooks?.SessionStart?.some(group => group.hooks?.some(h =>
-      h.type === 'command' && [h.command, ...(h.args || [])].some(arg => /\/hooks\/run\.js"?$/.test(arg))));
+  const windows = (options.platform || process.platform) === 'win32';
+  function entrypoint(hook) {
+    if (hook.type !== 'command') return false;
+    if (agy) return hook.command === 'node ./hooks/antigravity.js';
+    if (host === 'claude') return hook.command === 'node' && hook.args?.[0] === '${CLAUDE_PLUGIN_ROOT}/hooks/run.js';
+    return hook.command === 'node "${PLUGIN_ROOT}/hooks/run.js"' &&
+      (!windows || hook.commandWindows === undefined || hook.commandWindows === 'node "$env:PLUGIN_ROOT\\hooks\\run.js"');
+  }
+  const registered = agy ? hooks?.[pluginName]?.SessionStart?.some(entrypoint)
+    : manifest.hooks === config && hooks?.hooks?.SessionStart?.some(group =>
+      (!group.matcher || group.matcher.split('|').includes('startup')) && group.hooks?.some(entrypoint));
+  const unavailable = { installed: true, hooks: false };
+  if (!registered) return unavailable;
+
+  // Check the installed SessionStart dependency chain without importing code
+  // from a different installation or treating optional notices as Rules.
   const rules = host === 'claude' ? 'claude-code' : host;
-  const files = ['hooks/run.js', 'lib/rules-prompt.js', 'skills/rules/SKILL.md', 'skills/rules/' + rules + '.md'];
+  const files = [
+    'hooks/run.js', 'lib/rules-runtime.js', 'lib/rules-prompt.js', 'lib/rules-state.js', 'lib/host.js',
+    'lib/settings.js', 'lib/file-lock.js', 'lib/document-roots.js', 'dashboard/registry.js',
+    'skills/architecture-memory/scripts/storage.js', 'skills/rules/SKILL.md', 'skills/rules/' + rules + '.md',
+    'lib/work-records-policy.js', 'skills/issue-ledger/lib/issue-model.js',
+  ];
+  if (host === 'codex') files.push('skills/rules/codex-gpt-6.2.md', 'skills/rules/codex-gpt-6.3-astra.md');
   if (agy) files.push('hooks/antigravity.js');
-  const complete = files.every(file => {
-    const stat = fs.statSync(path.join(dir, file), { throwIfNoEntry: false });
-    return stat?.isFile() && stat.size > 0;
-  });
-  return { installed: true, hooks: Boolean(registered && complete) };
+  try {
+    for (const file of files) {
+      const source = path.join(dir, file);
+      const stat = fs.statSync(source);
+      if (!stat.isFile() || !stat.size) return unavailable;
+      fs.accessSync(source, fs.constants.R_OK);
+    }
+    // Use this Setup's renderer on the installed data. Like Rules startup,
+    // ignore an unreadable language setting, but require the active language file.
+    let language;
+    try { language = require('../../settings').settingValue('language', options); }
+    catch { language = null; }
+    require('../../rules-prompt').composeEmethPrompt({ host, pluginRoot: dir, language });
+    return { installed: true, hooks: true };
+  } catch {
+    return unavailable;
+  }
 }
 
 function current(target) {
@@ -76,11 +106,22 @@ function current(target) {
 }
 
 function ownership(ctx, target) {
-  const actual = current(target);
   const owner = ctx.entry?.targets[targetKey(target)];
+  let actual;
+  try { actual = current(target); }
+  catch (error) {
+    // A read or parse failure cannot establish that an owned value is intact.
+    // Use the same decision for startup, the locked recheck and status.
+    if (owner) return 'user-edit';
+    throw error;
+  }
   if (!owner) return actual.exists ? 'user-owned' : 'absent';
   const expected = target.kind === 'managed' ? owner.lastAppliedHash : owner.lastAppliedValue;
   return actual.exists && isDeepStrictEqual(actual.value, expected) ? 'managed' : 'user-edit';
+}
+
+function ownershipConflict(entry, targets) {
+  return targets.some(target => ownership({ entry }, target) === 'user-edit');
 }
 
 function defineHost(host, implementation) {
@@ -93,7 +134,8 @@ function defineHost(host, implementation) {
     const active = name(env, { fallback: null }) === host;
     const ctx = { ...normalized, host, root, active, evidence, runtime: normalized.runtime?.[host] || {} };
     const found = implementation.discover(ctx);
-    const { installed, hooks } = installation(host, found.pluginDir);
+    const { installed, hooks } = installation(host, found.pluginDir, normalized);
+    // A session can establish host presence, never global registration.
     const session = host === 'antigravity' ? env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_CONVERSATION_ID
       : host === 'codex' ? env.CODEX_THREAD_ID || env.PLUGIN_ROOT : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
     const detected = Boolean(active && session) || executable(env, implementation.command) || evidence.executable === true;
@@ -178,5 +220,5 @@ function createHostPlanAdapter(host, options = {}) {
 
 module.exports = {
   getHostAdapter, listHostAdapters, discoverAllHosts, inspectHost, createHostPlanAdapter, normalizeHostOptions,
-  defineHost, current, ownership, approved, readJson, executable,
+  defineHost, current, ownership, ownershipConflict, approved, readJson, executable,
 };

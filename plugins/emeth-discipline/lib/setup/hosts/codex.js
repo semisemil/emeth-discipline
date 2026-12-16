@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { compareVersions, sha256 } = require('../contracts');
-const { readText } = require('../patch');
+const { readText, visitTomlValues } = require('../patch');
 const { defineHost, approved, ownership, current } = require('./index');
 
 const bodyHash = '6ecfd03ea1a54f260255f928f2c0038206dbdfc815da297f230a6eb56e08dda6';
@@ -13,16 +13,10 @@ const pluginId = 'emeth-discipline@emeth-discipline';
 // Use the same TOML AST as the patcher; a commented line or a project table
 // must not accidentally enable global support.
 function switches(text) {
-  const Parser = require('../vendor/toml');
-  const entries = new Parser((text || '').replace(/^\uFEFF/, ''), { tomlVersion: '1.0' }).parse().body[0].body;
   const result = new Map();
-  function visit(entry, parent) {
-    const key = [...parent, ...entry.key.keys.map(part => part.name ?? part.value)];
-    if (entry.type === 'TOMLTable') entry.body.forEach(child => visit(child, key));
-    else if (entry.value.type === 'TOMLInlineTable') entry.value.body.forEach(child => visit(child, key));
-    else if (typeof entry.value.value === 'boolean') result.set(JSON.stringify(key), entry.value.value);
-  }
-  entries.forEach(entry => visit(entry, []));
+  visitTomlValues(text, (key, value) => {
+    if (typeof value === 'boolean') result.set(JSON.stringify(key), value);
+  });
   return (...key) => result.get(JSON.stringify(key));
 }
 
@@ -35,12 +29,11 @@ function cache(root) {
   if (versions.length) return path.join(folder, versions.at(-1));
 }
 
-function discover({ root, env, active }) {
+function discover({ root, env }) {
   const flag = switches(readText(path.join(root, 'config.toml')));
-  const live = active && env.PLUGIN_ROOT;
-  const enabled = flag('plugins', pluginId, 'enabled') ?? Boolean(live);
+  const enabled = flag('plugins', pluginId, 'enabled') === true;
   return {
-    version: env.CODEX_VERSION, pluginDir: live || cache(root),
+    version: env.CODEX_VERSION, pluginDir: cache(root),
     enabled: enabled && flag('features', 'hooks') !== false && flag('features', 'codex_hooks') !== false &&
       flag('hooks', 'state', pluginId + ':hooks/codex-hooks.json:session_start:0:0', 'enabled') !== false,
   };

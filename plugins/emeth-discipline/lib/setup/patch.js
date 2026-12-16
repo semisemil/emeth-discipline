@@ -55,11 +55,26 @@ function atomicWrite(file, text, validate, expected = fileHash(readText(file))) 
   }
 }
 
-function tomlEntry(text, key) {
+function tomlBody(text) {
   const TOMLParser = require('./vendor/toml');
+  return new TOMLParser(text, { tomlVersion: '1.0' }).parse().body[0].body;
+}
+
+// Dotted keys, tables and inline tables express the same configuration path.
+// Keep quoted segments intact; dots inside a profile name are not separators.
+function visitTomlValues(text, visit) {
+  function walk(entry, parent) {
+    const key = [...parent, ...entry.key.keys.map(part => part.name ?? part.value)];
+    if (entry.type === 'TOMLTable') entry.body.forEach(child => walk(child, key));
+    else if (entry.value.type === 'TOMLInlineTable') entry.value.body.forEach(child => walk(child, key));
+    else visit(key, entry.value.value);
+  }
+  tomlBody((text || '').replace(/^\uFEFF/, '')).forEach(entry => walk(entry, []));
+}
+
+function tomlEntry(text, key) {
   if (key.length !== 1 || !/^[a-zA-Z0-9_-]+$/.test(key[0])) throw invalid();
-  const entries = new TOMLParser(text, { tomlVersion: '1.0' }).parse().body[0].body;
-  for (const entry of entries) {
+  for (const entry of tomlBody(text)) {
     const [first] = entry.key.keys;
     if ((first.name ?? first.value) !== key[0]) continue;
     if (entry.type !== 'TOMLKeyValue' || entry.key.keys.length !== 1 ||
@@ -205,4 +220,4 @@ function patchKey(text, kind, key, value, pruneFrom = key.length - 1) {
   return next;
 }
 
-module.exports = { readText, fileHash, assertHash, atomicWrite, readKey, patchKey };
+module.exports = { readText, fileHash, assertHash, atomicWrite, readKey, patchKey, visitTomlValues };

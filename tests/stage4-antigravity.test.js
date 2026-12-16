@@ -31,8 +31,7 @@ function fixture(t, override = false) {
   const executable = path.join(f.home, process.platform === 'win32' ? 'agy.exe' : 'agy');
   fs.writeFileSync(executable, '', { mode: 0o755 });
   const dir = path.join(f.env.GEMINI_CONFIG_DIR, 'plugins/emeth-discipline');
-  for (const file of ['.antigravity-plugin/plugin.json', 'hooks.json', 'hooks/antigravity.js', 'hooks/run.js',
-    'lib/rules-prompt.js', 'skills/rules/SKILL.md', 'skills/rules/antigravity.md']) fs.cpSync(path.join(plugin, file), path.join(dir, file));
+  fs.cpSync(plugin, dir, { recursive: true });
   const options = normalizeHostOptions(host, f.options);
   options.adapter = createHostPlanAdapter(host, options);
   const targets = targetsFor(host, options);
@@ -52,6 +51,15 @@ function fixture(t, override = false) {
     inspect: () => inspectHost(host, options), read: () => JSON.parse(read(config)),
     verify: extra => getHostAdapter(host).verify({ ...options, ...extra }) };
 }
+
+test('B3 Antigravity requires its own global package even in a live session', t => {
+  const f = fixture(t);
+  f.options.env.ANTIGRAVITY_AGENT = '1';
+  f.options.env.PLUGIN_ROOT = plugin;
+  fs.unlinkSync(path.join(f.dir, '.antigravity-plugin/plugin.json'));
+  assert.equal(f.inspect().supported, false);
+  assert.equal(createPlan({ host, select: [agent] }, f.options).status, 'unsupported');
+});
 
 test('Antigravity without CLI or Emeth startup hook does not offer minimal instructions alone', t => {
   const f = fixture(t);

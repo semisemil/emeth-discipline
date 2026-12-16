@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const {
-  SCHEMA_VERSION, HOSTS, PASEO_PROVIDER, targetsFor, targetKey, hostRoot, normalizePath, setupPaths, redact,
+  SCHEMA_VERSION, HOSTS, PASEO_PROVIDER, targetsFor, targetKey, hostRoot, normalizePath, physicalRoot, setupPaths, redact,
 } = require('./contracts');
-const { readText, readKey, patchKey, fileHash, atomicWrite, assertHash } = require('./patch');
+const { readText, readKey, patchKey, visitTomlValues, fileHash, atomicWrite, assertHash } = require('./patch');
 const { readState, withSetupLock } = require('./storage');
 const { observe } = require('./plan');
 
@@ -47,12 +47,16 @@ function writeRecoveryGuide(host, state, options) {
 function referenced(target, host, options) {
   const catalog = targetsFor(host, options);
   if (host === 'codex') {
-    const text = readText(catalog.prompt[1].file);
-    if (text === null) return false;
-    const TOMLParser = require('./vendor/toml');
-    const ast = new TOMLParser(text.replace(/^\uFEFF/, ''), { tomlVersion: '1.0' }).parse();
-    return ast.tokens.some(t => typeof t.value === 'string' &&
-      t.value.toLowerCase().includes(path.basename(target.file).toLowerCase()));
+    const config = catalog.prompt[1];
+    const managed = normalizePath(physicalRoot(target.file));
+    let retained = false;
+    visitTomlValues(readText(config.file), (key, value) => {
+      if (retained || key.at(-1) !== config.key[0] || typeof value !== 'string') return;
+      if (key.length !== 1 && !(key.length === 3 && key[0] === 'profiles')) return;
+      const resolved = path.resolve(path.dirname(config.file), value);
+      retained = normalizePath(physicalRoot(resolved)) === managed;
+    });
+    return retained;
   }
   const text = readText(catalog.provider[0].file);
   const providers = readKey(text, 'json', ['agents', 'providers']).value;

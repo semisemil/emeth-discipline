@@ -139,6 +139,65 @@ function hook(f, event) {
   });
 }
 
+for (const [host, id, invalid] of [
+  ['codex', 'codex.prompt', 'model_instructions_file = 123\n'],
+  ['codex', 'codex.prompt', 'model_instructions_file = "unterminated\n'],
+  ['claude', 'claude.agent', '{"agent": "unfinished"'],
+]) test('B5 ' + host + ' warns once for an invalid owned setting: ' + invalid.trim(), async t => {
+  const f = installedSetup(t, host);
+  f.apply(host, '--select', id);
+  const file = host === 'codex' ? f.config : f.settings;
+  const original = read(file);
+  const status = () => f.cli('status', '--host', host);
+  const broken = host === 'codex' ? original.replace(/^model_instructions_file = .*\n/, invalid) : invalid;
+  fs.writeFileSync(file, broken);
+  const before = snapshot(file);
+  const state = snapshot(f.paths.state);
+  const observed = status();
+  assert.deepEqual([observed.status, observed.conflicts], ['conflict', [id]]);
+  assert.deepEqual(snapshot(f.paths.state), state, 'status must not claim the startup notice');
+  const prompts = await Promise.all([hook(f, start), hook(f, start), hook(f, start)]);
+  assert.ok(prompts.every(text => text.includes('# Rules') && !text.includes(invalid.trim())));
+  const report = status();
+  const conflicts = Object.values(readState(f.options).conflicts).map(item => item.id);
+  assert.deepEqual({
+    warnings: prompts.filter(text => text.includes('setup status')).length,
+    persisted: conflicts, status: report.status, conflicts: report.conflicts,
+  }, { warnings: 1, persisted: [id], status: 'conflict', conflicts: [id] });
+  const retry = refresh(start, { ...f.options, pluginVersion: '1.1.0' });
+  assert.equal(retry.results[0].status, 'conflict');
+  assert.equal(retry.notice, undefined);
+  assert.doesNotMatch(await hook(f, start), /setup status/);
+  assert.deepEqual(snapshot(file), before);
+  fs.writeFileSync(file, original);
+  const fixed = status();
+  assert.deepEqual([fixed.status, fixed.conflicts], ['applied-pending-session', []]);
+  assert.doesNotMatch(await hook(f, start), /setup status/);
+  assert.deepEqual(readState(f.options).conflicts, {});
+  assert.equal(status().status, 'applied-pending-session');
+  fs.writeFileSync(file, broken);
+  assert.match(await hook(f, start), /setup status/);
+  assert.doesNotMatch(await hook(f, start), /setup status/);
+  assert.equal(read(file), broken);
+});
+
+test('B5 an unreadable Paseo file does not block refresh of the separate agent definition', t => {
+  const f = fixture(t);
+  f.env.ANTIGRAVITY_AGENT = '1';
+  f.apply('antigravity', 'antigravity.agent', 'antigravity.paseo');
+  const { definition, provider } = f.targets('antigravity');
+  const current = read(provider[0].file);
+  fs.writeFileSync(provider[0].file, Buffer.from([0xff, 0xfe, 0x41]));
+  const result = refresh(start, f.next);
+  assert.equal(read(definition[0].file), 'second');
+  assert.match(result.notice, /antigravity.paseo.*setup status/);
+  assert.deepEqual(fs.readFileSync(provider[0].file), Buffer.from([0xff, 0xfe, 0x41]));
+  assert.equal(refresh(start, f.next).notice, undefined);
+  fs.writeFileSync(provider[0].file, current);
+  refresh(start, f.next);
+  assert.deepEqual(readState(f.options).conflicts, {});
+});
+
 test('concurrent installed hooks claim one warning, preserve edits through upgrades and reset after resolution', async t => {
   const f = installedSetup(t);
   f.apply('codex', '--select', 'codex.prompt');
@@ -164,7 +223,7 @@ test('concurrent installed hooks claim one warning, preserve edits through upgra
 });
 
 test('Antigravity child and prompt translation never refreshes, and Setup errors never suppress Rules', async t => {
-  const f = installedSetup(t);
+  const f = installedSetup(t, 'antigravity');
   f.apply('antigravity', '--select', 'antigravity.agent');
   const file = f.targets('antigravity').definition[0].file;
   fs.writeFileSync(file, 'edited');

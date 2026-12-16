@@ -158,5 +158,5 @@ function observation({ id, host, source, current, supported, evidence, impact, r
 
 module.exports = {
   SCHEMA_VERSION, RESULT_STATES, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, sha256, normalizePath,
-  hostKey, targetKey, conflictKey, setupPaths, hostRoot, targetsFor, compareVersions, redact, observation,
+  hostKey, targetKey, conflictKey, physicalRoot, setupPaths, hostRoot, targetsFor, compareVersions, redact, observation,
 };

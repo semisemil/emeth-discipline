@@ -12,14 +12,13 @@ const searches = { 'claude.no-glob': 'Glob', 'claude.no-grep': 'Grep' };
 const overrides = { simplify: 'user-invocable-only', dataviz: 'name-only' };
 const skills = Object.keys(overrides);
 
-function discover({ root, active, env }) {
+function discover({ root, env }) {
   const settings = readText(path.join(root, 'settings.json'));
-  const live = active && env.CLAUDE_PLUGIN_ROOT;
   const registered = readJson(path.join(root, 'plugins/installed_plugins.json'))?.plugins?.[pluginId];
   const installed = registered?.find(record => record.scope === 'user');
-  const enabled = readKey(settings, 'json', ['enabledPlugins', pluginId]).value ?? Boolean(live);
+  const enabled = readKey(settings, 'json', ['enabledPlugins', pluginId]).value;
   return {
-    version: env.CLAUDE_CODE_VERSION, pluginDir: live || installed?.installPath,
+    version: env.CLAUDE_CODE_VERSION, pluginDir: installed?.installPath,
     enabled: enabled === true && readKey(settings, 'json', ['disableAllHooks']).value !== true,
   };
 }

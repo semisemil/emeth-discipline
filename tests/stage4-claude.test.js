@@ -29,8 +29,7 @@ function fixture(t, settings = {}) {
   install('claude');
   const root = f.env.CLAUDE_CONFIG_DIR;
   const dir = path.join(root, 'plugins/cache/emeth-discipline/emeth-discipline/fixture');
-  for (const file of ['.claude-plugin/plugin.json', 'agents', 'hooks/claude-hooks.json', 'hooks/run.js',
-    'lib/rules-prompt.js', 'skills/rules/SKILL.md', 'skills/rules/claude-code.md']) fs.cpSync(path.join(plugin, file), path.join(dir, file), { recursive: true });
+  fs.cpSync(plugin, dir, { recursive: true });
   const registry = path.join(root, 'plugins/installed_plugins.json');
   write(registry, { version: 2, plugins: { [pluginId]: [{ scope: 'user', installPath: dir }] } });
   const file = path.join(root, 'settings.json');
@@ -49,6 +48,28 @@ function fixture(t, settings = {}) {
     verify: runtime => getHostAdapter(host).verify({ ...options, runtime: { claude: runtime } }),
     entry: () => readState(options).hosts[hostKey(host, hostRoot(host, options))] };
 }
+
+test('B3 a Claude session root cannot replace user settings or a user-scoped installation', t => {
+  const f = fixture(t);
+  f.env.CLAUDE_PLUGIN_ROOT = plugin;
+  const check = () => {
+    const facts = f.inspect();
+    const plan = createPlan({ host, select: [agent] }, f.options);
+    assert.equal(facts.detected, true);
+    assert.deepEqual([facts.supported, plan.status, Boolean(plan.planDigest)], [false, 'unsupported', false]);
+  };
+  const settings = f.read();
+  fs.unlinkSync(f.file);
+  check();
+  write(f.file, settings);
+  write(f.registry, { plugins: { [pluginId]: [{ scope: 'project', installPath: f.dir }] } });
+  check();
+  fs.unlinkSync(f.registry);
+  fs.unlinkSync(f.file);
+  f.env.CLAUDE_CONFIG_DIR = path.join(f.home, 'not-installed');
+  check();
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
 
 test('Claude built-ins are four closed profiles with the exact approved body and inherited tools', t => {
   const f = fixture(t);

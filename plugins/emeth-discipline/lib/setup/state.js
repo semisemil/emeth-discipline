@@ -121,9 +121,9 @@ function updateConflict({ host, id, active }, options = {}) {
     if (options.refresh) {
       // An explicit restore or a concurrent startup may have resolved the
       // edit between the initial read and the notification claim.
-      const { ownership } = require('./hosts');
+      const { ownershipConflict } = require('./hosts');
       const targets = targetsFor(host, options)[ITEMS[id].group];
-      if (targets.some(target => ownership({ entry }, target) === 'user-edit') !== active) {
+      if (ownershipConflict(entry, targets) !== active) {
         return { status: 'unchanged', notify: false };
       }
     }
