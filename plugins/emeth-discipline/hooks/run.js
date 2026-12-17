@@ -65,7 +65,7 @@ async function run(input) {
 
 async function main() {
   // Only Codex and Claude launch run.js directly. Antigravity calls run() from its own entrypoint.
-  delete process.env.ANTIGRAVITY_APP_DATA_DIR;
+  require('../lib/host').bindDirectHook();
   const raw = fs.readFileSync(0, 'utf8');
   const input = raw.trim() ? JSON.parse(raw) : {};
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a hook event object.');

@@ -139,7 +139,11 @@ function hook(f, event) {
   });
 }
 
-test('P2 Codex startup ignores an inherited Antigravity directory; only the Antigravity hook updates its agent', async t => {
+for (const [host, marker] of [
+  ['codex'],
+  ['codex', 'ANTIGRAVITY_AGENT'], ['codex', 'ANTIGRAVITY_CONVERSATION_ID'],
+  ['claude', 'ANTIGRAVITY_AGENT'], ['claude', 'ANTIGRAVITY_CONVERSATION_ID'],
+]) test('P2 direct ' + host + ' startup ignores inherited ' + (marker || 'Antigravity directory'), async t => {
   const f = installedSetup(t, 'all');
   f.apply('antigravity', '--select', 'antigravity.agent');
   const file = f.targets('antigravity').definition[0].file;
@@ -151,15 +155,28 @@ test('P2 Codex startup ignores an inherited Antigravity directory; only the Anti
   record.lastAppliedHash = sha256(read(file));
   record.pluginVersion = entry.lastPluginVersion = '0.32.0';
   fs.writeFileSync(f.paths.state, JSON.stringify(state));
-  f.env.CODEX_THREAD_ID = 'active-codex';
-  const event = { ...start, session_id: 'active-codex', model: 'gpt-6.3-astra' };
+  if (host === 'claude') {
+    delete f.env.PLUGIN_ROOT;
+    delete f.env.PLUGIN_DATA;
+    f.env.CLAUDE_PLUGIN_ROOT = f.plugin;
+    f.env.CLAUDE_PLUGIN_DATA = path.join(f.home, 'claude-data');
+    f.env.CLAUDECODE = '1';
+  } else f.env.CODEX_THREAD_ID = 'active-codex';
+  const event = { ...start, session_id: 'active-' + host, model: host === 'codex' ? 'gpt-6.3-astra' : 'claude' };
+  const rules = path.join(f.plugin, 'skills/rules');
+  fs.appendFileSync(path.join(rules, host === 'codex' ? 'codex-gpt-6.3-astra.md' : 'claude-code.md'), '\nDirect host rules\n');
+  fs.appendFileSync(path.join(rules, 'antigravity.md'), '\nAntigravity rules\n');
   const expected = await hook(f, event);
+  assert.match(expected, /Direct host rules/);
   f.env.ANTIGRAVITY_APP_DATA_DIR = f.antigravityAppDataDir;
+  if (marker) f.env[marker] = marker === 'ANTIGRAVITY_AGENT' ? '1' : 'inherited-session';
   const before = snapshot(file, f.paths.state);
   const context = await hook(f, event);
-  assert.deepEqual(snapshot(file, f.paths.state), before);
-  assert.equal(context, expected);
-  await hook(f, { hookEventName: 'SessionStart', conversationId: 'active-agy' });
+  assert.deepEqual({ rules: context === expected, files: snapshot(file, f.paths.state) }, { rules: true, files: before });
+  delete f.env.ANTIGRAVITY_APP_DATA_DIR;
+  if (marker) delete f.env[marker];
+  const agy = await hook(f, { hookEventName: 'SessionStart', conversationId: 'active-agy' });
+  assert.match(agy, /Antigravity rules/);
   assert.equal(read(file), distributed);
   assert.notEqual(Object.values(readState(f.options).hosts)[0].lastPluginVersion, '0.32.0');
 });
