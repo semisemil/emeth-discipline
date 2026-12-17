@@ -2,7 +2,7 @@
 name: get-it-done
 when_to_use: "Explicit request to coordinate the work needed for the requested outcome."
 disable-model-invocation: true
-description: "Explicit request only: coordinate work and verification across requested outcomes."
+description: "Explicit request only: coordinate work and verification."
 ---
 
 # Get It Done
@@ -13,14 +13,17 @@ For each deliverable identify what proves it and what depends on it. Use [outcom
 
 ## Implementation
 
-Load the [shared decisions](../../references/implementation/workflow.md) with the first relevant reads:
+With the first relevant reads, run this command for the [shared decisions](../../references/implementation/workflow.md) and coordination:
 
 ```text
 node "<plugin-root>/skills/get-it-done/scripts/guide.js" route [feature|bug-fix|refactoring|tailored]... [--large|--coupled]
 ```
 
-Include each known change type and, independently, the applicable scale flag. Omit unknown selections and follow the returned links for missing procedures only. Bind selected independent roles before solution work.
+Include each known change type and, independently, the applicable scale flag. Omit unknown selections and follow the returned links for missing procedures only.
 
 ## Delivery
 
-Keep coupled work and integration with the coordinator. Run independent work up to the next decision, permission boundary or failed prerequisite. Resume from verified outputs and open dependencies, retaining unaffected evidence. Check the combined result against the original request, including interactions between deliverables. Report remaining blockers, missing proof and their impact.
+Run selected independent work up to the next decision, permission boundary or failed prerequisite.
+Resume from verified outputs and open dependencies, retaining unaffected evidence.
+Integrate deliverables and check their interactions and combined result against the original request.
+Report remaining blockers, missing proof and their impact.

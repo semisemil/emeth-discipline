@@ -58,11 +58,12 @@ if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.l
 } else if (stage === 'role' && Object.hasOwn(roles, selection) && !rest.length) {
   for (const file of roles[selection]) emit(file);
 } else if (stage === 'route' && args.every(item => routes.has(item))) {
-  const file = implementation + '/workflow.md';
-  // Deliver the entire decision source; links must work outside the plugin directory.
-  const workflow = fs.readFileSync(file, 'utf8').trim().replace(/\]\(([^)]+\.md)(#[^)]+)?\)/g,
-    (_, target, anchor = '') => '](' + path.resolve(implementation, target).replaceAll('\\', '/') + anchor + ')');
-  process.stdout.write(file + '\n' + workflow + '\n');
+  // Emit complete sources, resolving each one's links from its own directory.
+  for (const file of [implementation + '/workflow.md', root + '/references/workflow/independent-work.md']) {
+    const guidance = fs.readFileSync(file, 'utf8').trim().replace(/\]\(([^)]+\.md)(#[^)]+)?\)/g,
+      (_, target, anchor = '') => '](' + path.resolve(path.dirname(file), target).replaceAll('\\', '/') + anchor + ')');
+    process.stdout.write(file + '\n' + guidance + '\n');
+  }
   for (const procedure of new Set(args.map(item => routes.get(item)))) {
     if (procedure) emit(procedure);
   }

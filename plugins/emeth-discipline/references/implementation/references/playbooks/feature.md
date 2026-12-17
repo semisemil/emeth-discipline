@@ -1,9 +1,9 @@
 ### Feature
 
-Identify the requested change at its public entry point. For each acceptance condition, establish the input or prior state, operation and observable result from the request and existing public contracts. Distinguish the changed behavior from what callers must still be able to rely on.
+For each acceptance condition at the public entry point, derive the input or prior state, operation and observable result from the request and public contracts. Distinguish changed behavior from guarantees callers retain.
 
-Trace the affected data from its producer through the consuming path. Settle shared data shapes and failure behavior before dependent edits. Implement the smallest complete path through those boundaries.
+Trace affected data from producer to consumer. Settle shared data shapes and failure behavior before dependent edits. Implement the smallest complete path.
 
-Exercise the requested interactions on the actual built artifact, including cases where the new behavior could break existing callers. If an internal check passes without reaching the affected consumer, verify the missing effect there. Resolve contested design with [Challenge](../challenge.md) before delivery.
+Exercise requested interactions on the built artifact, including cases that could break existing callers. At the affected consumer, verify effects that internal checks miss. Resolve contested design with [Challenge](../challenge.md) before delivery.
 
-Report the delivered behavior, acceptance evidence and unresolved limits.
+Report delivered behavior, acceptance evidence and unresolved limits.

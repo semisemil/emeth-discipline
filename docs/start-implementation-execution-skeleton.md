@@ -14,9 +14,9 @@ pstack 0.15.25, 커밋 `6f131f137de64fdaf928278c0fd9ecec520ccbee`에서 가져�
 | 테스트 작성 | 사례나 기대값을 정하면서 구현자의 가정을 그대로 따를 위험이 있을 때 맡긴다. |
 | 구현 검토 | 통합 검사를 통과해도 중요한 오해나 누락이 남을 수 있을 때 맡긴다. |
 
-사용자가 통합형이나 분리형을 지정하면 [해당 흐름의 역할 배정](../plugins/emeth-discipline/references/implementation/workflow.md#applying-the-decisions)을 우선한다. 요청한 확인 단계와 필수 검증은 생략하지 않는다.
+사용자가 통합형이나 분리형을 지정하면 [해당 흐름의 역할 배정](../plugins/emeth-discipline/references/workflow/independent-work.md#requested-workflows)을 우선한다. 요청한 확인 단계와 필수 검증은 생략하지 않는다.
 
-실제 구현 후보의 비교가 남은 구현 선택을 해결하는 데 도움이 되면, [구현 후보 비교](../plugins/emeth-discipline/references/implementation/workflow.md#implementation-candidates)를 선택해 필요한 범위의 독립 후보를 비교한다.
+실제 구현 후보의 비교가 남은 구현 선택을 해결하는 데 도움이 되면, [구현 후보 비교](../plugins/emeth-discipline/references/workflow/independent-work.md#implementation-candidates)를 선택해 필요한 범위의 독립 후보를 비교한다.
 관찰만으로 결정할 수 있는 문제는 분리된 실험으로 확인하고, 구현 후보는 실제 코드에 통합할 산출물을 만든다.
 후보를 비교해도 통합과 최종 검증은 총괄이 담당한다.
 
@@ -27,7 +27,9 @@ pstack 0.15.25, 커밋 `6f131f137de64fdaf928278c0fd9ecec520ccbee`에서 가져�
 - 일반 요청은 [Rules](../plugins/emeth-discipline/skills/rules/SKILL.md)에서 판단 기준으로 바로 연결한다. 단순한 일은 호출한 대화에서 직접 수행하고, 구현을 이유로 전체 조율을 시작하지 않는다.
 - 명시적으로 선택한 [get-it-done](../plugins/emeth-discipline/skills/get-it-done/SKILL.md)은 요청한 역할과 진행 방식에 따라 산출물 간 의존성과 최종 검증을 조율한다. 구현 외 결과에는 [작업별 절차](../plugins/emeth-discipline/references/workflow/outcome-routing.md)를 조합한다. 요청한 설계 확인 단계에서는 검토한 결정과 영향 및 장단점을 제시하고 명시적인 구현 승인을 기다린다.
 
-구현 가이드의 `route`는 공통 판단 기준을 모두 전달하고 선택한 전문 절차와 해당 코드 지침을 한 번씩 제공한다. 맞춤 작업은 코드 변경이 필요한 경우에만 연결된 코드 지침을 사용한다. 유형을 아직 모르면 인자 없이 판단 기준부터 받고 빠진 절차만 연결한다.
+일반 구현에서는 사용자가 테스트 역할을 지정했거나 독립 작업, 설계 확인 단계 또는 구현 후보 비교가 필요할 때만 [조율 지침](../plugins/emeth-discipline/references/workflow/independent-work.md)을 읽는다.
+명시적 조율에서는 `route`가 공통 판단 기준과 조율 지침의 전체 본문, 선택한 전문 절차와 해당 코드 지침을 한 번씩 제공한다.
+맞춤 작업은 코드 변경이 필요한 경우에만 연결된 코드 지침을 사용한다. 유형을 아직 모르면 인자 없이 판단 기준과 조율 지침을 받고 빠진 절차만 연결한다.
 
 | 산출물 | 선택과 확인 근거 |
 | --- | --- |

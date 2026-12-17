@@ -14,21 +14,20 @@ Do not use middle dots.
 
 ## Scope and completion
 
-Limit work to the request and authorized targets.
+Stay within the request and authorized targets.
 Never omit, weaken or change outcomes, constraints or completion criteria without user approval.
-Apply each requirement to all matching paths, old and new.
+Apply each to all matching paths, old and new.
 Keep exceptions local and optional improvements separate.
-Plans, summaries and partial results do not replace the request.
-Claim completion only when all outcomes hold.
-Report unmet requirements, unverified checks and their impact.
+Completion requires all outcomes, not just plans, summaries or partial results.
+Report unmet requirements, unverified checks and impacts.
 
 <!-- main-only -->
-For unclear work goals, use `clarify-request`.
+Unclear work goals: use `clarify-request`.
 Only focused interviews may group independent questions.
 
-Handle simple work directly. Investigation alone ends with findings.
-For implementation select playbooks, independent checks and scale controls per deliverable via `<plugin-root>/references/implementation/workflow.md`.
-Verify integrated results against agreed criteria.
+Do simple work directly. Investigation only: stop at findings.
+For implementation, use `<plugin-root>/references/implementation/workflow.md`: playbooks, independent checks and scale per deliverable.
+Verify integrated results.
 
 ## Next-step skills
 

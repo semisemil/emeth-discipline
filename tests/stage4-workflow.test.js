@@ -7,10 +7,13 @@ const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { stage4Fixture } = require('./helpers/stage4-fixture');
 const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
+const { headingAnchors } = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/memory');
 
 const root = path.resolve(__dirname, '../plugins/emeth-discipline');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').trim();
 const workflow = read('references/implementation/workflow.md');
+const coordination = 'references/workflow/independent-work.md';
+const roles = read(coordination);
 const skill = read('skills/get-it-done/SKILL.md');
 const procedures = 'references/implementation/references/';
 const playbooks = ['feature', 'bug-fix', 'refactoring'];
@@ -59,6 +62,7 @@ test('installed main routes ordinary work without invoking coordination, even wi
     const prompt = agy ? result.injectSteps[0].systemMessage.systemMessage : result.hookSpecificOutput.additionalContext;
     const portable = prompt.replaceAll(f.root, '<root>').replaceAll(f.root.split(path.sep).join('/'), '<root>');
     t.diagnostic(`${model || host}: ${Buffer.byteLength(portable)} portable startup bytes`);
+    t.diagnostic(`${model || host}: ${Buffer.byteLength(prompt)} startup bytes with fixture paths`);
     assert.ok(Buffer.byteLength(portable) <= 8000);
     assert.match(prompt, /## Work records/);
     assert.match(prompt, /architecture-memory\/references\/retrieval\.md/);
@@ -71,6 +75,7 @@ test('installed main routes ordinary work without invoking coordination, even wi
     for (const { name } of listed) assert.equal(occurrences(prompt, '- `' + name + '`:'), 1, name);
     assert.equal(occurrences(prompt, 'get-it-done'), 1);
     assert.doesNotMatch(prompt, /guide\.js|\/emeth-discipline:setup|run setup|try setup/i);
+    assert.doesNotMatch(prompt, /independent-work\.md|lite_test_author|implementation candidates/i);
     const worker = composeEmethPrompt({ pluginRoot, host, model, audience: 'subagent' });
     assert.doesNotMatch(worker, /Next-step skills|get-it-done/);
     for (const text of [prompt, skill, workflow]) {
@@ -86,6 +91,7 @@ for (const [scenario, selections, extra] of [
   ['mixed', ['feature', 'bug-fix', 'feature', 'tailored'], []],
   ['large refactor', ['refactoring'], ['--large']],
   ['coupled mixed', ['bug-fix', 'refactoring'], ['--coupled']],
+  ['coupled feature and fix', ['feature', 'bug-fix'], ['--coupled']],
   ['large unmatched', ['tailored'], ['--large']],
   ['large and coupled', ['feature'], ['--large', '--coupled']],
   ['scale known before type', [], ['--coupled']],
@@ -94,6 +100,7 @@ for (const [scenario, selections, extra] of [
     const result = output(guide, ['route', ...selections, ...extra]);
     const prose = text => text.replace(/\]\([^)]+\)/g, ']').replace(/\s+/g, ' ').trim();
     assert.equal(occurrences(prose(result), prose(workflow)), 1, 'complete decision source');
+    assert.equal(occurrences(prose(result), prose(roles)), 1, 'complete coordination source');
     for (const link of ['independent-work', 'large-change', ...playbooks]) {
       assert.ok(result.includes('/' + link + '.md'), 'available procedure: ' + link);
     }
@@ -127,14 +134,23 @@ test('moving decision headings in an installed copy cannot hide later guidance',
   const installed = path.join(f.root, 'renamed plugin');
   const script = path.join(installed, path.relative(root, guide));
   const source = path.join(installed, 'references/implementation/workflow.md');
+  const assignments = path.join(installed, coordination);
   fs.mkdirSync(path.dirname(script), { recursive: true });
   fs.mkdirSync(path.dirname(source), { recursive: true });
+  fs.mkdirSync(path.dirname(assignments), { recursive: true });
   fs.copyFileSync(guide, script);
   const changed = workflow.replace(/^#+ .+$/gm, '## New title');
   fs.writeFileSync(source, changed + '\n\n## Added boundary\n\nFixture decision at end of source.\n');
+  fs.writeFileSync(assignments, roles.replace(/^#+ .+$/gm, '## New title') +
+    '\n\n## Added boundary\n\nFinal assignment rule. See [harness](verification.md#project-harness).\n');
   const result = output(script, ['route'], { cwd: f.home, env: f.env });
   assert.equal(occurrences(result, 'Fixture decision at end of source.'), 1);
+  assert.equal(occurrences(result, 'Final assignment rule.'), 1);
   assert.ok(result.includes(installed.split(path.sep).join('/') + '/references/workflow/independent-work.md'));
+  const prefix = '](' + installed.split(path.sep).join('/');
+  assert.ok(result.includes(prefix + '/references/workflow/independent-work.md)'));
+  assert.ok(result.includes(prefix + '/references/implementation/references/subagents.md)'));
+  assert.ok(result.includes(prefix + '/references/workflow/verification.md#project-harness)'));
 });
 
 test('unknown route input fails before emitting a partial plan', () => {
@@ -143,6 +159,43 @@ test('unknown route input fails before emitting a partial plan', () => {
     assert.notEqual(result.status, 0);
     assert.equal(result.stdout, '');
   }
+});
+
+test('workflow sources, execution guide and routed links resolve to existing files and headings', t => {
+  const sources = [path.join(root, 'skills/rules/SKILL.md'), path.resolve(__dirname, '../docs/start-implementation-execution-skeleton.md')];
+  for (const folder of ['skills/get-it-done', 'references/implementation', 'references/workflow']) {
+    const base = path.join(root, folder);
+    for (const name of fs.readdirSync(base, { recursive: true })) {
+      if (name.endsWith('.md')) sources.push(path.join(base, name));
+    }
+  }
+  let links = 0;
+  let anchors = 0;
+  function check(source, target) {
+    const [file, anchor] = target.split('#');
+    const destination = file ? path.resolve(path.dirname(source), file) : source;
+    const label = path.relative(root, source) + ': ' + target;
+    assert.ok(fs.existsSync(destination), label);
+    links++;
+    if (anchor) {
+      assert.ok(headingAnchors(fs.readFileSync(destination, 'utf8')).has(decodeURIComponent(anchor)), label);
+      anchors++;
+    }
+  }
+  for (const source of sources) {
+    const body = fs.readFileSync(source, 'utf8');
+    for (const [, target] of body.matchAll(/\]\(([^)]+)\)/g)) check(source, target);
+    for (const [, target] of body.matchAll(/<plugin-root>\/([\w.\/-]+\.(?:md|js))/g)) check(source, path.join(root, target));
+    for (const [, target] of body.matchAll(/`(references\/[^\s`]+\.md)`/g)) check(source, target);
+  }
+  for (const [, target] of output(guide, ['route']).matchAll(/\]\(([^)]+)\)/g)) {
+    assert.ok(path.isAbsolute(target), target);
+    check(guide, target);
+  }
+  for (const stage of ['sketch', 'design', 'review', 'implement']) {
+    for (const line of output(guide, [stage]).trim().split(/\r?\n/)) check(guide, line.replace(/^(?:Caller|Judge): /, ''));
+  }
+  t.diagnostic(`${sources.length} sources, ${links} links, ${anchors} anchors`);
 });
 
 test('scope, matching, scale and integration stay independent of role selection', () => {
@@ -164,10 +217,42 @@ test('scope, matching, scale and integration stay independent of role selection'
   assert.doesNotMatch(scale, /no playbook|no match/i);
 });
 
+test('ordinary implementation keeps the decisions but reads coordination only when needed', () => {
+  assert.match(workflow, /simple work directly/i);
+  assert.match(workflow, /user-selected procedures.*roles/i);
+  assert.match(workflow, /settle shared boundaries before dependent edits/i);
+  assert.match(workflow, /decide each question separately/i);
+  assert.match(workflow, /design review.*before dependent work.*one viable design/i);
+  assert.match(workflow, /both.*tests.*review.*distinct evidence/i);
+  assert.match(workflow, /roles.*design checkpoints.*implementations.*independent-work\.md.*before proposing/i);
+  assert.match(workflow, /evidence.*artifact versions.*conditions.*unresolved dependencies/i);
+  assert.match(workflow, /mandatory checks.*selected tests.*integrated target/i);
+  assert.match(workflow, /observed.*integrated artifact.*every original requirement.*not worker reports/i);
+  for (const text of [workflow, read(procedures + 'playbooks/feature.md')]) {
+    assert.doesNotMatch(text, /\b(?:Separate|Combined) implementation|implementation candidates|isolated experiment|ensemble\/workflow|coordinator|delegation|lite_test_author|role judge|guide\.js/i);
+  }
+});
+
+test('explicit routing distinguishes implementation experiments from candidates and enforces design approval', () => {
+  const route = output(guide, ['route']);
+  assert.match(route, /isolated experiment.*observation.*implementation choice/i);
+  assert.match(route, /candidates.*integration.*ensemble\/workflow\.md.*smallest scope/i);
+  assert.match(route, /design checkpoint.*independent review.*tradeoffs.*await explicit implementation approval/i);
+  assert.match(route, /owns coupled edits and integration/i);
+  assert.match(route, /assign selected independent roles before solution work/i);
+  assert.match(route, /distinct agent.*original request.*baseline/i);
+  assert.match(route, /role lite_test_author.*without seeing or running/i);
+  assert.match(route, /role judge --tests.*before.*implementation or results/i);
+  assert.match(route, /unchanged.*regression.*mechanical.*rechecks.*same judge/i);
+});
+
 test('specialists own acceptance, causal discrimination, matching output and structural proof', () => {
   const [feature, bug, refactor] = playbooks.map(type => read(procedures + 'playbooks/' + type + '.md'));
   assert.match(feature, /acceptance.*observable result/i);
   assert.match(feature, /interactions.*built artifact/i);
+  assert.match(feature, /public entry point.*public contracts.*guarantees callers retain/i);
+  assert.match(feature, /producer to consumer.*data shapes and failure behavior/i);
+  assert.match(feature, /affected consumer.*internal checks|internal checks.*affected consumer/i);
   assert.match(bug, /hypotheses[\s\S]*split.*most.*runtime evidence/i);
   assert.match(bug, /same (?:surface|conditions).*original repro/i);
   assert.match(bug, /failing.*passing.*output.*verbatim/i);
@@ -185,10 +270,11 @@ test('independent checks remain separate and neither a passing test nor a worker
   assert.match(workflow, /design review.*mistaken premise.*costly/i);
   assert.match(workflow, /independent tests.*repeat the implementer/i);
   assert.match(workflow, /review.*integrated.*misunderstanding.*omission.*survive/i);
-  assert.match(workflow, /Separate.*independent.*review.*before.*independent.*tests/);
-  assert.match(workflow, /Combined.*independent.*review.*single component.*unchanged.*contracts.*verified.*unless required/);
   assert.match(workflow, /independent-work\.md/);
-  const roles = read('references/workflow/independent-work.md');
+  for (const source of [roles, output(guide, ['route'])]) {
+    assert.match(source, /Separate.*independent.*review.*before.*independent.*tests/);
+    assert.match(source, /Combined.*independent.*review.*single component.*unchanged.*contracts.*verified.*unless required/);
+  }
   assert.match(roles, /distinct agent.*original request.*baseline/i);
   assert.match(roles, /neutral facts.*before.*solution/i);
   assert.match(roles, /role lite_test_author.*without seeing or running/i);
@@ -196,9 +282,12 @@ test('independent checks remain separate and neither a passing test nor a worker
   assert.match(roles, /unchanged.*regression.*mechanical.*rechecks.*same judge/i);
   assert.match(roles, /counterexample.*blocks.*without.*reproduction/i);
   const author = output(guide, ['role', 'lite_test_author']);
+  assert.equal(occurrences(author, read('references/pstack/implementation-prompt.md')), 1);
   assert.match(author, /expected results independently/i);
   assert.match(author, /before inspecting or running.*candidate/i);
   const judge = output(guide, ['role', 'judge']);
+  assert.equal(occurrences(judge, read('skills/review/SKILL.md')), 1);
+  assert.doesNotMatch(roles, /implementation-prompt\.md|review\/SKILL\.md/, 'the role commands already supply these bodies');
   assert.match(judge, /before reading.*implementation.*challenge.*tests/i);
   assert.doesNotMatch(judge, /implementation delegate/i);
   for (const hooks of ['hooks/codex-hooks.json', 'hooks/claude-hooks.json', 'hooks.json']) {
