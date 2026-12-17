@@ -93,7 +93,25 @@ function installedSetup(t, host = 'codex') {
     assert.ok(['applied-pending-session', 'unchanged'].includes(result.status), JSON.stringify(result));
     return result;
   };
-  return { ...f, plugin, config, settings, cli, apply };
+  function interruptApply(destination, ...choice) {
+    const approved = cli('plan', ...choice);
+    assert.ok(approved.planDigest);
+    const guard = path.join(f.home, 'interrupt.cjs');
+    fs.writeFileSync(guard, [
+      "const fs = require('node:fs');",
+      'const rename = fs.renameSync;',
+      'fs.renameSync = (from, to) => {',
+      '  rename(from, to);',
+      '  if (to === process.env.INTERRUPT) process.exit(41);',
+      '};',
+    ].join('\n'));
+    const child = spawnSync(process.execPath, ['--require', guard, path.join(plugin, 'skills/setup/scripts/setup.js'),
+      'apply', ...choice, '--expect', approved.planDigest], {
+      cwd: f.home, env: { ...env, INTERRUPT: destination }, encoding: 'utf8', windowsHide: true,
+    });
+    assert.equal(child.status, 41, child.stderr);
+  }
+  return { ...f, plugin, packages, config, settings, cli, apply, interruptApply };
 }
 
 module.exports = { stage4Fixture, installedSetup };

@@ -82,12 +82,27 @@ function hostRoot(host, options = {}) {
   }
 }
 
+function paseoRoots(options = {}, previous = []) {
+  const env = options.env || process.env;
+  const fallback = path.join(homeDir(options, env), '.paseo');
+  const roots = new Map();
+  for (const directory of new Set([env.PASEO_CONFIG_DIR, env.PASEO_DIR, fallback].filter(Boolean))) {
+    const root = stablePath(directory);
+    roots.set(normalizePath(root), { root, present: fs.existsSync(root) });
+  }
+  for (const { root, present } of previous) {
+    if (!path.isAbsolute(root) || typeof present !== 'boolean') throw new Error('Invalid Paseo root');
+    const key = normalizePath(root);
+    if (present || !roots.has(key)) roots.set(key, { root, present });
+  }
+  return [...roots.values()];
+}
+
 // Only this catalog determines physical paths and keys. Neither a CLI argument
 // nor an adapter proposal is an executable patch or a user-supplied destination.
 function targetsFor(host, options = {}) {
   const root = hostRoot(host, options);
   const paths = setupPaths(options);
-  const env = options.env || process.env;
   const managed = file => ({ kind: 'managed', file, key: [] });
   const json = (file, ...key) => ({ kind: 'json', file, key });
   if (host === 'codex') {
@@ -104,11 +119,10 @@ function targetsFor(host, options = {}) {
       dataviz: [json(file, 'skillOverrides', 'dataviz')],
     };
   }
-  const home = homeDir(options, env);
-  const paseo = stablePath(env.PASEO_CONFIG_DIR || env.PASEO_DIR || path.join(home, '.paseo'));
+  const [paseo] = paseoRoots(options);
   return {
     definition: [managed(path.join(root, 'agents', 'emeth.md'))],
-    provider: [json(path.join(paseo, 'config.json'), 'agents', 'providers', 'emeth-agy')],
+    provider: [json(path.join(paseo.root, 'config.json'), 'agents', 'providers', 'emeth-agy')],
   };
 }
 
@@ -146,7 +160,7 @@ function redact(value) {
 
 // Host adapters expose inspect(context) for static diagnosis and synchronous
 // propose({ host, root, env, paths, selectedIds, ids }) for re-observation.
-// propose returns {hostVersion, items:[{id, supported, content?, value?}]}.
+// propose returns {hostVersion, runtimeDigest, items:[{id, supported, content?, value?}]}.
 // ids includes all retained owners of touched physical keys. Only managed
 // items supply content. Claude agent profiles supply one value on claude.agent.
 function observation({ id, host, source, current, supported, evidence, impact, reversible, reason }) {
@@ -158,5 +172,5 @@ function observation({ id, host, source, current, supported, evidence, impact, r
 
 module.exports = {
   SCHEMA_VERSION, RESULT_STATES, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, sha256, normalizePath,
-  hostKey, targetKey, conflictKey, physicalRoot, setupPaths, hostRoot, targetsFor, compareVersions, redact, observation,
+  hostKey, targetKey, conflictKey, physicalRoot, setupPaths, hostRoot, paseoRoots, targetsFor, compareVersions, redact, observation,
 };

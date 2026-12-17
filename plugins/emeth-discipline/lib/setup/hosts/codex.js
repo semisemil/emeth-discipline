@@ -10,16 +10,6 @@ const bodyHash = '6ecfd03ea1a54f260255f928f2c0038206dbdfc815da297f230a6eb56e08dd
 const body = () => approved('skills/setup/assets/codex.md', bodyHash);
 const pluginId = 'emeth-discipline@emeth-discipline';
 
-// Use the same TOML AST as the patcher; a commented line or a project table
-// must not accidentally enable global support.
-function switches(text) {
-  const result = new Map();
-  visitTomlValues(text, (key, value) => {
-    if (typeof value === 'boolean') result.set(JSON.stringify(key), value);
-  });
-  return (...key) => result.get(JSON.stringify(key));
-}
-
 function cache(root) {
   const folder = path.join(root, 'plugins/cache/emeth-discipline/emeth-discipline');
   if (!fs.existsSync(folder)) return;
@@ -33,8 +23,13 @@ function discover({ root, env }) {
   return { version: env.CODEX_VERSION, pluginDir: cache(root) };
 }
 
+// Read only validated switches at their exact global path.
 function enabled({ root }) {
-  const flag = switches(readText(path.join(root, 'config.toml')));
+  const switches = new Map();
+  visitTomlValues(readText(path.join(root, 'config.toml')), (key, value) => {
+    if (typeof value === 'boolean') switches.set(JSON.stringify(key), value);
+  });
+  const flag = (...key) => switches.get(JSON.stringify(key));
   return flag('plugins', pluginId, 'enabled') === true && flag('features', 'hooks') !== false &&
     flag('features', 'codex_hooks') !== false &&
     flag('hooks', 'state', pluginId + ':hooks/codex-hooks.json:session_start:0:0', 'enabled') !== false;

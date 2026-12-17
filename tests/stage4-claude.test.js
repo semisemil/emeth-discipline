@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const { parse } = require('yaml');
-const { stage4Fixture } = require('./helpers/stage4-fixture');
+const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
 const { sha256, hostKey, hostRoot } = require('../plugins/emeth-discipline/lib/setup/contracts');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { readState, applyPlan, restoreSelections } = require('../plugins/emeth-discipline/lib/setup/state');
@@ -119,6 +119,43 @@ test('all search profile transitions share one key and one original; removing ex
   assert.deepEqual(f.read(), before);
   assert.equal(f.entry(), undefined);
   assert.equal(fs.existsSync(path.join(f.root, 'agents')), false);
+});
+
+test('R4 a pending Claude profile change retains the first user value and keys still being restored', t => {
+  const f = installedSetup(t, host);
+  const simplify = 'claude.skill.simplify';
+  const settings = () => JSON.parse(fs.readFileSync(f.settings, 'utf8'));
+  write(f.settings, { ...settings(), agent: 'personal', skillOverrides: { simplify: 'on' } });
+  const installed = f.apply(host, '--select', agent, simplify, '--replace');
+  const guide = () => fs.readFileSync(installed.recoveryGuide, 'utf8');
+  const before = guide();
+  f.interruptApply(f.settings, '--host', host, '--select', glob, '--deselect', simplify);
+  assert.equal(settings().agent, base + '-no-glob');
+  assert.equal(settings().skillOverrides.simplify, 'user-invocable-only');
+  assert.match(guide(), /agent: Restore the previous value "personal".*emeth-discipline:emeth-no-glob/);
+  assert.match(guide(), /skillOverrides\.simplify: Restore the previous value "on"/);
+  assert.equal(f.cli('restore', '--host', host).status, 'rolled-back');
+  assert.equal(settings().agent, base);
+  assert.equal(guide(), before);
+  assert.equal(f.apply(host, '--select', glob, '--deselect', simplify).status, 'applied-pending-session');
+  assert.doesNotMatch(guide(), /skillOverrides\.simplify/);
+  assert.match(guide(), /agent: Restore the previous value "personal".*emeth-discipline:emeth-no-glob/);
+});
+
+test('R4 the journal covers newly owned keys whose existing value already matches', t => {
+  const f = installedSetup(t, host);
+  const settings = () => JSON.parse(fs.readFileSync(f.settings, 'utf8'));
+  write(f.settings, { ...settings(), agent: base, skillOverrides: { simplify: 'on' } });
+  const first = f.apply(host, '--select', 'claude.skill.dataviz');
+  f.interruptApply(f.settings, '--host', host, '--select', agent, 'claude.skill.simplify', '--replace');
+  const original = /agent: Restore the previous value "emeth-discipline:emeth"/;
+  assert.match(fs.readFileSync(first.recoveryGuide, 'utf8'), original);
+  fs.writeFileSync(first.recoveryGuide, 'my notes');
+  write(f.settings, { ...settings(), skillOverrides: { ...settings().skillOverrides, simplify: 'off' } });
+  const blocked = f.cli('restore', '--host', host);
+  assert.equal(blocked.status, 'recovery-needed');
+  assert.match(fs.readFileSync(blocked.recoveryGuide, 'utf8'), original);
+  assert.equal(fs.readFileSync(first.recoveryGuide, 'utf8'), 'my notes');
 });
 
 test('replacement evidence is per tool and requires executable, shell, permissions, paths and measured startup cost', t => {

@@ -2,8 +2,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { compileFunction } = require('node:vm');
 const { isDeepStrictEqual } = require('node:util');
+const rulesIntegrity = require('./rules-integrity.json');
 const { HOSTS, ITEMS, hostRoot, targetsFor, hostKey, targetKey, sha256, redact, observation } = require('../contracts');
 const { readKey, readText } = require('../patch');
 const { readState } = require('../storage');
@@ -17,7 +17,6 @@ function normalizeHostOptions(host, options = {}) {
   if (host !== 'antigravity') return { ...options, env };
   return { ...options, env: { ...env,
     GEMINI_CONFIG_DIR: env.ANTIGRAVITY_CONFIG_DIR || env.GEMINI_CONFIG_DIR,
-    PASEO_DIR: env.PASEO_CONFIG_DIR || env.PASEO_DIR,
   } };
 }
 
@@ -61,9 +60,10 @@ function installation(host, dir, options, discoveryOnly) {
   function entrypoint(hook) {
     if (hook.type !== 'command') return false;
     if (agy) return hook.command === 'node ./hooks/antigravity.js';
-    if (host === 'claude') return hook.command === 'node' && hook.args?.[0] === '${CLAUDE_PLUGIN_ROOT}/hooks/run.js';
-    return hook.command === 'node "${PLUGIN_ROOT}/hooks/run.js"' &&
-      (!windows || hook.commandWindows === undefined || hook.commandWindows === 'node "$env:PLUGIN_ROOT\\hooks\\run.js"');
+    if (host === 'claude') return hook.command === 'node' &&
+      isDeepStrictEqual(hook.args, ['${CLAUDE_PLUGIN_ROOT}/hooks/run.js', '--host', 'claude']);
+    return hook.command === 'node "${PLUGIN_ROOT}/hooks/run.js" --host codex' &&
+      (!windows || hook.commandWindows === undefined || hook.commandWindows === 'node "$env:PLUGIN_ROOT\\hooks\\run.js" --host codex');
   }
   const registered = agy ? hooks?.[pluginName]?.SessionStart?.some(entrypoint)
     : manifest.hooks === config && hooks?.hooks?.SessionStart?.some(group =>
@@ -71,36 +71,44 @@ function installation(host, dir, options, discoveryOnly) {
   const unavailable = { installed: true, hooks: false };
   if (!registered) return unavailable;
 
-  // Check the installed SessionStart dependency chain without importing code
-  // from a different installation or treating optional notices as Rules.
-  const rules = host === 'claude' ? 'claude-code' : host;
-  const files = [
-    'hooks/run.js', 'lib/rules-runtime.js', 'lib/rules-prompt.js', 'lib/rules-state.js', 'lib/host.js',
-    'lib/settings.js', 'lib/file-lock.js', 'lib/document-roots.js', 'dashboard/registry.js',
-    'skills/architecture-memory/scripts/storage.js', 'skills/rules/SKILL.md', 'skills/rules/' + rules + '.md',
-    'lib/work-records-policy.js', 'skills/issue-ledger/lib/issue-model.js',
-  ];
-  if (host === 'codex') files.push('skills/rules/codex-gpt-6.2.md', 'skills/rules/codex-gpt-6.3-astra.md');
-  if (agy) files.push('hooks/antigravity.js');
   try {
-    for (const file of files) {
+    // Pin the tested CommonJS startup graph, including its exports and load
+    // behavior. Parsing alone misses throwing modules; importing the target
+    // would run a different installation's code during read-only inspection.
+    if (readJson(path.join(dir, 'package.json'))?.type !== 'commonjs') return unavailable;
+    const fingerprints = [dir, manifest, hooks];
+    const scopes = new Set();
+    for (const [file, expected] of Object.entries({ ...rulesIntegrity.shared, ...rulesIntegrity[host] })) {
       const source = path.join(dir, file);
-      const stat = fs.statSync(source);
-      if (!stat.isFile() || !stat.size) return unavailable;
-      if (file.endsWith('.js')) {
-        const code = fs.readFileSync(source, 'utf8');
-        if (!code.trim()) return unavailable;
-        // Parse as CommonJS without executing another installation's code.
-        compileFunction(code, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: source });
-      } else fs.accessSync(source, fs.constants.R_OK);
+      // Extensionless files win over .js in require(), and a nested package
+      // can switch the loader even when the module bytes have not changed.
+      if (fs.existsSync(source.slice(0, -3)) || sha256(readText(source)) !== expected) return unavailable;
+      for (let parent = path.dirname(file); parent !== '.' && !scopes.has(parent); parent = path.dirname(parent)) {
+        scopes.add(parent);
+        if (fs.existsSync(path.join(dir, parent, 'package.json'))) return unavailable;
+      }
+      fingerprints.push([file, expected]);
     }
     // Use this Setup's renderer on the installed data. Like Rules startup,
     // ignore an unreadable language setting, but require the active language file.
     let language;
     try { language = require('../../settings').settingValue('language', options); }
     catch { language = null; }
-    require('../../rules-prompt').composeEmethPrompt({ host, pluginRoot: dir, language });
-    return { installed: true, hooks: true };
+    const { composeEmethPrompt, rulesFile } = require('../../rules-prompt');
+    const models = host === 'codex' ? [undefined, 'gpt-6.2', 'gpt-6.3-astra'] : [undefined];
+    const rules = ['SKILL.md', ...models.map(model => rulesFile(host, model))];
+    if (language) rules.push('references/language-' + language + '.md');
+    for (const name of rules) {
+      const text = readText(path.join(dir, 'skills/rules', name));
+      if (!text?.trim()) return unavailable;
+      fingerprints.push([name, sha256(text)]);
+    }
+    for (const model of models) {
+      const prompt = composeEmethPrompt({ host, model, pluginRoot: dir, language });
+      if (!prompt.trim()) return unavailable;
+      fingerprints.push(sha256(prompt));
+    }
+    return { installed: true, hooks: true, runtimeDigest: sha256(JSON.stringify(fingerprints)) };
   } catch {
     return unavailable;
   }
@@ -141,7 +149,7 @@ function defineHost(host, implementation) {
     const active = activeHost(env) === host;
     const ctx = { ...normalized, host, root, active, evidence, runtime: normalized.runtime?.[host] || {} };
     const found = implementation.discover(ctx);
-    const { installed, hooks } = installation(host, found.pluginDir, normalized, discoveryOnly);
+    const { installed, hooks, runtimeDigest } = installation(host, found.pluginDir, normalized, discoveryOnly);
     // A session can establish host presence, never global registration.
     const session = host === 'antigravity' ? env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_CONVERSATION_ID
       : host === 'codex' ? env.CODEX_THREAD_ID || env.PLUGIN_ROOT : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
@@ -159,6 +167,7 @@ function defineHost(host, implementation) {
         : !usable ? 'emeth-hooks-unavailable' : 'static-only',
     };
     ctx.pluginDir = found.pluginDir;
+    ctx.runtimeDigest = runtimeDigest;
     return ctx;
   }
   function failure() {
@@ -200,7 +209,7 @@ function defineHost(host, implementation) {
     const ctx = context(options);
     if (!ctx.discovery.supported || ctx.root !== options.root) return { items: [] };
     if (options.ids.includes('antigravity.paseo') && !options.ids.includes('antigravity.agent')) withOwnership(ctx);
-    return { hostVersion: ctx.discovery.hostVersion, items: implementation.propose(ctx) };
+    return { hostVersion: ctx.discovery.hostVersion, runtimeDigest: ctx.runtimeDigest, items: implementation.propose(ctx) };
   }
   return { host, discover, inspect: options => report('inspect', options), propose, verify: options => report('verify', options) };
 }

@@ -98,6 +98,21 @@ test('TOML uses parsed top-level ranges, preserving BOM, CRLF, comments, literal
   ]) assert.throws(() => patchKey(bad, 'toml', instruction, 'hidden'), /Malformed/, bad);
 });
 
+test('R3 TOML forbids bare CR even at EOF or in a comment', () => {
+  for (const text of ['model="x"\r', '# keep\rmodel="x"\n', 'note="""a\rb"""\n']) {
+    assert.throws(() => patchKey(text, 'toml', instruction, 'managed.md'), /Malformed/, JSON.stringify(text));
+  }
+});
+
+test('R3 TOML integers use exact signed 64-bit bounds in arrays, inline tables and scalar values', () => {
+  const valid = 'limits=[-9223372036854775808, 9_223_372_036_854_775_807, 0x7fff_ffff_ffff_ffff]\r\n';
+  const inserted = patchKey(valid, 'toml', instruction, 'managed.md');
+  assert.equal(patchKey(inserted, 'toml', instruction, undefined), valid);
+  for (const text of ['x=9223372036854775808', 'x=[-9_223_372_036_854_775_809]', 'x={nested=0x8000000000000000}']) {
+    assert.throws(() => patchKey(text, 'toml', instruction, 'managed.md'), /Malformed/, text);
+  }
+});
+
 test('strict JSON rejects duplicate decoded names and ambiguous paths, preserving unrelated lexemes', () => {
   const key = ['agents', 'providers', 'emeth-agy'];
   const src = '\uFEFF{\r\n\t"large": 900719925474099312345,\r\n\t"agents": {"providers": {"other": [1,"a\\u0062"]}}\r\n}\r\n';
@@ -259,6 +274,33 @@ function interrupt(f, destination, phase = 'after', command = 'apply') {
   assert.equal(child.status, 41, child.stderr);
   assert.ok(fs.existsSync(f.paths.lock) && fs.existsSync(f.paths.journal));
 }
+
+for (const note of ['published', 'legacy', 'user-edited']) test('R4 Claude additive update interrupted at settings rename: ' + note, t => {
+  const f = installedSetup(t, 'claude');
+  const settings = { ...JSON.parse(read(f.settings)), agent: 'personal', skillOverrides: { simplify: 'on' } };
+  write(f.settings, JSON.stringify(settings));
+  const first = f.apply('claude', '--select', 'claude.agent', '--replace');
+  const previous = read(first.recoveryGuide);
+  f.interruptApply(f.settings, '--host', 'claude', '--select', 'claude.skill.simplify', '--replace');
+  assert.equal(JSON.parse(read(f.settings)).skillOverrides.simplify, 'user-invocable-only');
+  const complete = file => {
+    const body = read(file);
+    assert.match(body, /agent: Restore the previous value "personal".*Installed: "emeth-discipline:emeth"/);
+    assert.match(body, /skillOverrides\.simplify: Restore the previous value "on".*Installed: "user-invocable-only"/);
+    assert.doesNotMatch(body, /PRIVATE_TOKEN/);
+  };
+  if (note === 'published') complete(first.recoveryGuide);
+  else write(first.recoveryGuide, note === 'legacy' ? previous : 'personal recovery notes');
+  const edited = { ...JSON.parse(read(f.settings)), skillOverrides: { simplify: 'off' } };
+  write(f.settings, JSON.stringify(edited));
+  const blocked = f.cli('restore', '--host', 'claude');
+  assert.equal(blocked.status, 'recovery-needed');
+  assert.ok(blocked.recoveryGuide);
+  complete(blocked.recoveryGuide);
+  assert.equal(f.cli('status', '--host', 'claude').recoveryGuide, blocked.recoveryGuide);
+  assert.deepEqual(JSON.parse(read(f.settings)), edited);
+  if (note === 'user-edited') assert.equal(read(first.recoveryGuide), 'personal recovery notes');
+});
 
 test('P1 an interrupted restore cannot reconnect a reference to subsequently edited instructions', t => {
   const f = installedSetup(t);

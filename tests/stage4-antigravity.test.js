@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const { parse } = require('yaml');
-const { stage4Fixture } = require('./helpers/stage4-fixture');
+const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
 const { sha256, targetsFor } = require('../plugins/emeth-discipline/lib/setup/contracts');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { applyPlan, restoreSelections } = require('../plugins/emeth-discipline/lib/setup/state');
@@ -157,6 +157,97 @@ test('P8 only an exact Paseo --agent selection retains the Emeth file on restore
   assert.deepEqual(restoreSelections({ host }, f.options).retained, [f.definition]);
   assert.equal(fs.existsSync(f.definition), true);
   assert.deepEqual(f.read(), f.original);
+});
+
+for (const source of ['recorded', 'default', 'unreadable', 'unresolvable']) {
+  test('R5 agent-only restore after PASEO_DIR changes checks the ' + source + ' Paseo root', t => {
+    const f = fixture(t);
+    const dirA = path.join(f.home, 'paseo-a');
+    const dirB = path.join(f.home, 'paseo-b');
+    fs.mkdirSync(dirA);
+    fs.mkdirSync(dirB);
+    const configA = path.join(dirA, 'config.json');
+    const configB = path.join(dirB, 'config.json');
+    const original = f.read();
+    original.agents.providers.custom.command = ['agy', 'acp', '--agent', 'emeth'];
+    write(source === 'default' ? f.config : configA, original);
+    write(configB, f.original);
+    f.options.env.PASEO_DIR = dirA;
+    assert.equal(f.apply([agent]).status, 'applied-pending-session');
+    const installed = read(f.definition);
+    const state = read(f.paths.state);
+    f.options.env.PASEO_DIR = dirB;
+    if (source === 'unreadable') fs.writeFileSync(configA, '{');
+    if (source === 'unresolvable') {
+      fs.unlinkSync(configA);
+      fs.rmdirSync(dirA);
+    }
+    const restored = restoreSelections({ host }, f.options);
+    assert.equal(restored.status, 'applied-pending-session');
+    assert.deepEqual(restored.retained, [f.definition]);
+    assert.equal(read(f.definition), installed);
+    assert.deepEqual(JSON.parse(read(configB)), f.original);
+    assert.doesNotMatch(state + JSON.stringify(restored), /DO_NOT_ECHO/);
+    if (source === 'unreadable' || source === 'unresolvable') assert.match(restored.notice, /Paseo/);
+    else assert.deepEqual(JSON.parse(read(source === 'default' ? f.config : configA)), original);
+  });
+}
+
+test('R5 a config override does not hide a current PASEO_DIR reference during agent-only restore', t => {
+  const f = fixture(t, true);
+  assert.equal(f.apply([agent]).status, 'applied-pending-session');
+  const current = path.join(f.home, 'paseo-other');
+  fs.mkdirSync(current);
+  const config = path.join(current, 'config.json');
+  const referenced = { agents: { providers: { custom: { command: ['agy', 'acp', '--agent=emeth'] } } } };
+  write(config, referenced);
+  const options = normalizeHostOptions(host, { ...f.options, env: { ...f.env, PASEO_DIR: current } });
+  assert.deepEqual(restoreSelections({ host }, options).retained, [f.definition]);
+  assert.equal(fs.existsSync(f.definition), true);
+  assert.deepEqual(JSON.parse(read(config)), referenced);
+  assert.deepEqual(f.read(), f.original);
+});
+
+test('R5 an interrupted acquisition retains the agent and explains an unreadable journaled Paseo root', t => {
+  const f = installedSetup(t, host);
+  const definition = f.targets(host).definition[0].file;
+  const known = path.join(f.home, 'paseo-original');
+  fs.mkdirSync(known);
+  const config = path.join(known, 'config.json');
+  write(config, { agents: { providers: { custom: { command: ['agy', 'acp', '--agent', 'emeth'] } } } });
+  f.env.PASEO_DIR = known;
+  f.interruptApply(definition, '--host', host, '--select', agent);
+  const installed = read(definition);
+  assert.equal(fs.existsSync(f.paths.state), false);
+  fs.writeFileSync(config, '{');
+  f.env.PASEO_DIR = path.join(f.home, 'paseo-other');
+  const blocked = f.cli('restore', '--host', host);
+  assert.equal(blocked.status, 'recovery-needed');
+  assert.match(blocked.notice, /Paseo/);
+  const released = f.cli('restore', '--host', host, '--release');
+  assert.equal(released.status, 'applied-pending-session');
+  assert.match(released.notice, /Paseo/);
+  assert.equal(read(definition), installed);
+  assert.equal(read(config), '{');
+});
+
+test('R5 approval binds the observed Paseo root and later acquisitions retain earlier roots', t => {
+  const f = fixture(t);
+  const choice = { host, select: [agent] };
+  const known = path.join(f.home, 'first-paseo');
+  fs.mkdirSync(known);
+  write(path.join(known, 'config.json'), { agents: { providers: { custom: { command: ['agy', 'acp', '--agent=emeth'] } } } });
+  f.options.env.PASEO_DIR = known;
+  const approved = createPlan(choice, f.options);
+  f.options.env.PASEO_DIR = path.join(f.home, 'new-paseo');
+  assert.equal(applyPlan({ ...choice, expect: approved.planDigest }, f.options).reason, 'replan');
+  assert.equal(fs.existsSync(f.definition), false);
+  f.options.env.PASEO_DIR = known;
+  f.apply([agent]);
+  f.options.env.PASEO_DIR = path.join(f.home, 'new-paseo');
+  f.apply([paseo]);
+  assert.equal(f.apply([agent, paseo]).status, 'unchanged');
+  assert.deepEqual(restoreSelections({ host }, f.options).retained, [f.definition]);
 });
 
 test('Paseo cannot attach a modified dependency; an invalid optional config does not block agent-only inspection', t => {

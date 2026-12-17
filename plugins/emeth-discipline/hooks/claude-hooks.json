@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/run.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/run.js", "--host", "claude"],
             "timeout": 20,
             "statusMessage": "Loading Emeth Discipline..."
           }
@@ -20,7 +20,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/run.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/run.js", "--host", "claude"],
             "timeout": 10,
             "statusMessage": "Loading Emeth Discipline for subagent..."
           }
@@ -33,7 +33,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/run.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/run.js", "--host", "claude"],
             "timeout": 10
           }
         ]

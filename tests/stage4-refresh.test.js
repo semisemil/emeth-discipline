@@ -119,11 +119,11 @@ test('indistinguishable sessions deduplicate host version and hashes; older plug
   assert.equal(f.calls.length, 2);
 });
 
-function hook(f, event) {
+function hook(f, event, args = []) {
   const agy = Boolean(event.hookEventName);
   const script = path.join(f.plugin, agy ? 'hooks/antigravity.js' : 'hooks/run.js');
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [script], { cwd: f.home, env: f.env, windowsHide: true });
+    const child = spawn(process.execPath, [script, ...args], { cwd: f.home, env: f.env, windowsHide: true });
     let output = '', error = '';
     child.stdout.on('data', chunk => { output += chunk; });
     child.stderr.on('data', chunk => { error += chunk; });
@@ -156,8 +156,7 @@ for (const [host, marker] of [
   record.pluginVersion = entry.lastPluginVersion = '0.32.0';
   fs.writeFileSync(f.paths.state, JSON.stringify(state));
   if (host === 'claude') {
-    delete f.env.PLUGIN_ROOT;
-    delete f.env.PLUGIN_DATA;
+    f.plugin = f.packages.claude;
     f.env.CLAUDE_PLUGIN_ROOT = f.plugin;
     f.env.CLAUDE_PLUGIN_DATA = path.join(f.home, 'claude-data');
     f.env.CLAUDECODE = '1';
@@ -179,6 +178,63 @@ for (const [host, marker] of [
   assert.match(agy, /Antigravity rules/);
   assert.equal(read(file), distributed);
   assert.notEqual(Object.values(readState(f.options).hosts)[0].lastPluginVersion, '0.32.0');
+});
+
+test('R1 Claude startup with inherited Codex plugin variables never reads Rules as Codex or refreshes its selection', async t => {
+  const f = installedSetup(t, 'all');
+  f.apply('codex', '--select', 'codex.prompt');
+  const managed = f.targets('codex').prompt[0].file;
+  const distributed = read(managed);
+  const state = readState(f.options);
+  const entry = Object.values(state.hosts)[0];
+  fs.writeFileSync(managed, 'older Codex prompt');
+  for (const target of Object.values(entry.targets)) {
+    if (target.kind === 'managed') target.lastAppliedHash = sha256(read(managed));
+    target.pluginVersion = entry.lastPluginVersion = '0.32.0';
+  }
+  fs.writeFileSync(f.paths.state, JSON.stringify(state));
+  const before = snapshot(managed, f.config, f.paths.state);
+  const claude = { ...f, plugin: f.packages.claude, env: {
+    ...f.env, CLAUDE_PLUGIN_ROOT: f.packages.claude, CLAUDE_PLUGIN_DATA: path.join(f.home, 'claude-data'),
+    CLAUDECODE: '1', CODEX_THREAD_ID: 'parent',
+  } };
+  const command = JSON.parse(read(path.join(claude.plugin, 'hooks/claude-hooks.json'))).hooks.SessionStart[0].hooks[0];
+  for (const args of [command.args.slice(1), []]) {
+    const context = await hook(claude, { ...start, session_id: 'claude' }, args);
+    assert.deepEqual(snapshot(managed, f.config, f.paths.state), before);
+    assert.match(context, /<rules-refs>\/ui-design\.md/);
+    assert.doesNotMatch(context, /codex-reports\.md/);
+    assert.equal(fs.existsSync(path.join(f.env.PLUGIN_DATA, 'rules-files')), false);
+  }
+  const codex = await hook(f, { ...start, session_id: 'codex' });
+  assert.match(codex, /codex-reports\.md/);
+  assert.equal(read(managed), distributed);
+});
+
+test('R1 an ambiguous direct hook cannot claim a conflict or refresh either host', async t => {
+  const f = installedSetup(t, 'all');
+  f.apply('codex', '--select', 'codex.prompt');
+  f.apply('claude', '--select', 'claude.agent');
+  const managed = f.targets('codex').prompt[0].file;
+  fs.writeFileSync(managed, 'user edit');
+  fs.writeFileSync(f.settings, JSON.stringify({ ...JSON.parse(read(f.settings)), agent: 'custom' }));
+  const before = snapshot(managed, f.config, f.settings, f.paths.state);
+  const generic = { ...f, env: { ...f.env, PLUGIN_ROOT: path.join(f.home, 'parent-plugin') } };
+  assert.doesNotMatch(await hook(generic, start), /setup status/);
+  f.env.CLAUDE_PLUGIN_ROOT = f.plugin;
+  f.env.CLAUDE_PLUGIN_DATA = path.join(f.home, 'other-data');
+  const ambiguous = await hook(f, start);
+  assert.doesNotMatch(ambiguous, /setup status/);
+  assert.deepEqual(snapshot(managed, f.config, f.settings, f.paths.state), before);
+  const command = JSON.parse(read(path.join(f.plugin, 'hooks/claude-hooks.json'))).hooks.SessionStart[0].hooks[0];
+  const claude = await hook(f, start, command.args.slice(1));
+  assert.match(claude, /claude\.agent.*setup status/);
+  assert.doesNotMatch(claude, /codex\.prompt/);
+  const codex = JSON.parse(read(path.join(f.plugin, 'hooks/codex-hooks.json'))).hooks.SessionStart[0].hooks[0];
+  const args = codex.command.split('/hooks/run.js"')[1].trim().split(/\s+/);
+  const context = await hook(f, start, args);
+  assert.match(context, /codex\.prompt.*setup status/);
+  assert.match(context, /codex-reports\.md/);
 });
 
 test('P2 directory hints alone cannot authorize a refresh', t => {

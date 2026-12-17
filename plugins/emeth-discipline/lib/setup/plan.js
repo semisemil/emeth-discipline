@@ -3,7 +3,7 @@
 const { isDeepStrictEqual } = require('node:util');
 const {
   SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, normalizePath, hostKey, targetKey,
-  setupPaths, hostRoot, targetsFor, compareVersions, sha256, redact,
+  setupPaths, hostRoot, paseoRoots, targetsFor, compareVersions, sha256, redact,
 } = require('./contracts');
 const { readState, transactionPaths } = require('./storage');
 const { readText, fileHash, readKey, patchKey } = require('./patch');
@@ -95,6 +95,10 @@ function plan(request, options, state) {
     lastHostVersion: redact(proposal.hostVersion ?? prior?.lastHostVersion ?? null),
     status: 'applied-pending-session', targets: { ...prior?.targets },
   };
+  if (host === 'antigravity') {
+    entry.paseoRoots = paseoRoots(options, prior?.paseoRoots);
+    if (selectedIds.includes('antigravity.paseo')) entry.paseoRoots[0].present = true;
+  }
   const operations = [], observations = [], changes = [], preserved = [];
   for (const group of groups) {
     const owners = ids.filter(id => ITEMS[id].group === group);
@@ -160,9 +164,13 @@ function plan(request, options, state) {
         preserved.push({ ...target, ids: old.ids });
         continue;
       }
-      if (before.exists === after.exists && isDeepStrictEqual(before.value, after.value)) continue;
+      // A newly owned reference may already have the selected value. Include
+      // its original in the recovery journal without rewriting the setting.
+      const unchanged = before.exists === after.exists && isDeepStrictEqual(before.value, after.value);
+      if (unchanged && old) continue;
       if (!managed) patchKey(text, target.kind, target.key, value, old?.missingAt);
       operations.push({ ...target, before, after, value, originalHash: fileHash(text), pruneFrom: old?.missingAt });
+      if (unchanged) continue;
       changes.push({ ...target, ids: groupIds,
         before: group === 'provider' && before.exists ? structuredClone(PASEO_PROVIDER) : redact(before.value),
         after: group === 'provider' && after.exists ? structuredClone(PASEO_PROVIDER) : redact(after.value),
@@ -173,7 +181,7 @@ function plan(request, options, state) {
     schemaVersion: SCHEMA_VERSION, host, root: entry.root, version, hostVersion: entry.lastHostVersion,
     select: [...new Set(select)].sort(), deselect: [...new Set(deselect)].sort(),
     replace: [...new Set(replace)].sort(), release: [...new Set(release)].sort(),
-    selectedIds, prior, observations,
+    selectedIds, prior, observations, runtimeDigest: proposal.runtimeDigest, paseoRoots: entry.paseoRoots,
     contentHashes: ids.map(id => items.get(id).content === undefined ? null : sha256(items.get(id).content)),
   }));
   // An apply installs content before references. Restoration reverses that order.

@@ -8,19 +8,30 @@ const {
   SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, targetsFor, targetKey, hostKey, hostRoot, normalizePath, physicalRoot, setupPaths, redact,
 } = require('./contracts');
 const { readText, patchKey, visitTomlValues, fileHash, temporaryPath, atomicWrite, assertHash } = require('./patch');
-const { readState, ownedGuide, transactionPaths, withSetupLock, writeJson } = require('./storage');
+const { readState, ownedGuide, journalGuide, transactionPaths, withSetupLock, writeJson } = require('./storage');
 const { observe } = require('./plan');
 
-function guideContent(host, state, interrupted = []) {
+function guideContent(host, state, entries = []) {
   const targets = Object.values(state.hosts).filter(h => h.host === host).flatMap(h => Object.values(h.targets));
-  for (const { kind, file, key, before, after, postHash } of interrupted) {
-    targets.push({ kind, file, key, originallyExisted: before.exists, originalValue: before.value,
-      lastAppliedValue: after.value, lastAppliedHash: redact(postHash) });
+  const pending = new Map();
+  for (const entry of entries) {
+    const { kind, file, key, before, after, postHash } = entry;
+    if (!after.exists) continue;
+    const prior = targets.find(t => targetKey(t) === targetKey(entry));
+    if (prior) {
+      // A profile transition must not replace the user's original agent
+      // with the Emeth profile in effect immediately before this transaction.
+      if (!isDeepStrictEqual(after.value, prior.originalValue)) pending.set(prior, redact(after.value));
+    } else {
+      targets.push({ kind, file, key, originallyExisted: before.exists, originalValue: before.value,
+        lastAppliedValue: after.value, lastAppliedHash: redact(postHash) });
+    }
   }
   const lines = [
     '# Emeth - ' + host + ' manual recovery', '',
     'While installed, use setup restore. After removal, close the host and edit only the listed keys.',
     'Keep later user edits: if the current value differs from the installed value, do not overwrite it.',
+    ...(pending.size ? ['During an interrupted update, either the installed or pending value can be present.'] : []),
     'Remove configuration references first. Keep unrelated settings and credentials intact.',
     'Values below use JSON quoting.',
     ...(host === 'codex' ? ['For TOML, edit only the top-level key, not a profile or table.'] : []),
@@ -33,29 +44,38 @@ function guideContent(host, state, interrupted = []) {
     const installed = isDeepStrictEqual(target.lastAppliedValue, PASEO_PROVIDER)
       ? 'Emeth provider. Expected object: ' + JSON.stringify(PASEO_PROVIDER)
       : JSON.stringify(redact(target.lastAppliedValue));
-    lines.push('- ' + redact(target.file) + ' → ' + target.key.join('.') + ': ' + previous + '. Installed: ' + installed + '.');
+    const alternative = pending.has(target) ? ' Pending: ' + JSON.stringify(pending.get(target)) + '.' : '';
+    lines.push('- ' + redact(target.file) + ' → ' + target.key.join('.') + ': ' + previous + '. Installed: ' + installed + '.' + alternative);
   }
   lines.push('', 'Only after all references are removed, delete the following files if unchanged (compare SHA-256).');
   for (const target of targets.filter(t => t.kind === 'managed')) {
-    lines.push('- ' + redact(target.file) + ' — ' + target.lastAppliedHash);
+    const alternative = pending.has(target) ? ' or ' + pending.get(target) : '';
+    lines.push('- ' + redact(target.file) + ' — ' + target.lastAppliedHash + alternative);
   }
   lines.push('', 'Restart ' + host + ' and verify the settings in a new session.', '');
   return lines.join('\n');
 }
 
-function prepareGuide(paths, host, state, transactionId, interrupted) {
-  const previous = state.guides?.[host];
+function prepareGuide(paths, state, journal, next) {
+  const { host, transactionId, entries } = journal;
+  const previous = journalGuide(paths, journal) || state.guides?.[host];
   const owned = ownedGuide(paths, host, previous);
   let file = owned || path.join(paths.recovery, host + '.md');
   if (!owned && fs.existsSync(file)) file = path.join(paths.recovery, host + '-emeth-' + randomUUID() + '.md');
   const expected = owned ? previous.hash : null;
-  const text = guideContent(host, state, interrupted);
+  const text = guideContent(host, state, entries);
+  const finalText = next ? guideContent(host, next) : text;
   const record = { name: path.basename(file), hash: fileHash(text) };
+  const settled = { name: record.name, hash: fileHash(finalText) };
   return {
-    record, file: redact(file),
+    record, settled, file: redact(file),
     write() {
       if (record.hash === expected) assertHash(file, expected);
       else atomicWrite(file, text, () => {}, expected, transactionId);
+    },
+    settle() {
+      if (record.hash === settled.hash) assertHash(file, record.hash);
+      else atomicWrite(file, finalText, () => {}, record.hash, transactionId);
     },
   };
 }
@@ -69,10 +89,9 @@ function transactionTemps(paths, entries, transactionId) {
 
 // A restored original setting, a profile, or a user-created Paseo provider
 // can still reference an owned file. Ambiguity is not permission to delete.
-function referenced(target, host, options) {
-  const catalog = targetsFor(host, options);
+function retainedReference(target, host, options, paseoRoots) {
   if (host === 'codex') {
-    const config = catalog.prompt[1];
+    const config = targetsFor(host, options).prompt[1];
     const managed = normalizePath(physicalRoot(target.file));
     let retained = false;
     visitTomlValues(readText(config.file), (key, value) => {
@@ -81,9 +100,10 @@ function referenced(target, host, options) {
       const resolved = path.resolve(path.dirname(config.file), value);
       retained = normalizePath(physicalRoot(resolved)) === managed;
     });
-    return retained;
+    return retained ? { retained: target.file } : undefined;
   }
-  return require('./hosts/paseo').referencesAgent(catalog.provider[0]);
+  const notice = require('./hosts/paseo').retentionNotice(options, paseoRoots);
+  if (notice) return { retained: target.file, notice };
 }
 
 function matches(current, wanted) {
@@ -110,8 +130,9 @@ function journalEntries(operations) {
   return entries;
 }
 
-function applyEntry(entry, value, { host, transactionId }, options, inverse = false) {
+function applyEntry(entry, value, { host, transactionId, paseoRoots }, options, inverse = false) {
   const { file, kind, key, before, after } = entry;
+  if (inverse && matches(before, after)) return;
   const text = readText(file);
   const expected = inverse ? after : before;
   const desired = inverse ? before : after;
@@ -121,14 +142,15 @@ function applyEntry(entry, value, { host, transactionId }, options, inverse = fa
     if (!matches(actual, expected)) return 'edited';
   } else if (!matches(actual, expected) || fileHash(text) !== entry.preHash) {
     throw new Error('Setup target changed');
-  }
+  } else if (matches(before, after)) return;
   if (inverse && kind !== 'managed' && entry.preHash === null && fileHash(text) === entry.postHash) {
     assertHash(file, entry.postHash);
     fs.unlinkSync(file);
     return;
   }
   if (kind === 'managed' && !desired.exists) {
-    if (referenced(entry, host, options)) return 'retained';
+    const retained = retainedReference(entry, host, options, paseoRoots);
+    if (retained) return retained;
     assertHash(file, expected.value);
     fs.unlinkSync(file);
     return;
@@ -174,6 +196,7 @@ function recoverLocked(paths, options, restore = {}) {
     return { status: 'unchanged', host };
   }
   const prior = state.hosts[hostKey(host, root)];
+  if (host === 'antigravity') journal.paseoRoots ??= prior?.paseoRoots;
   const managed = allowed.find(target => target.kind === 'managed');
   function covers(ids) {
     if (!Array.isArray(ids)) return false;
@@ -187,6 +210,7 @@ function recoverLocked(paths, options, restore = {}) {
   const release = (restore.release === true || covers(restore.release)) &&
     (restore.select === undefined || covers(restore.select));
   const unresolved = [];
+  let notice;
   for (const entry of entries.toReversed()) {
     try {
       // Restore the dependency before its reference, even if only the
@@ -201,32 +225,33 @@ function recoverLocked(paths, options, restore = {}) {
       }
       const value = entry.kind === 'managed' ? entry.beforeContent : entry.before.value;
       const result = applyEntry(entry, value, journal, options, true);
+      if (result?.notice) notice = result.notice;
       if (result && !release) unresolved.push(entry.key);
     } catch { unresolved.push(entry.key); }
   }
   const previous = state.guides?.[host];
-  const guide = ownedGuide(paths, host, journal.guide);
+  const guide = journalGuide(paths, journal);
   if (unresolved.length) {
-    let recoveryGuide = redact(guide || ownedGuide(paths, host, previous));
-    if (!prior && !guide) {
-      // An interrupted first install can predate the guide or the user may
-      // have edited it. Reconstruct only the affected keys, never a full config.
-      const replacement = prepareGuide(paths, host, state, transactionId, entries);
+    let recoveryGuide = redact(guide?.file);
+    if (!guide || guide.hash !== fileHash(guideContent(host, state, entries))) {
+      // Legacy journals and edited notes can leave only the old instructions.
+      // Rebuild from both sets of targets, never from the user's full config.
+      const replacement = prepareGuide(paths, state, journal);
       const temps = transactionTemps(paths, entries, transactionId);
-      writeJson(paths.journal, { ...journal, guide: replacement.record, temps }, fileHash(text), transactionId);
+      writeJson(paths.journal, { ...journal, guide: replacement.record, settledGuide: undefined, temps }, fileHash(text), transactionId);
       replacement.write();
       recoveryGuide = replacement.file;
     }
-    return { status: 'recovery-needed', host, unresolved, reason: 'preserve-user-edits', recoveryGuide };
+    return { status: 'recovery-needed', host, unresolved, reason: 'preserve-user-edits', recoveryGuide, notice };
   }
-  if (guide && previous?.name !== journal.guide.name) {
-    assertHash(guide, journal.guide.hash);
-    fs.unlinkSync(guide);
-  } else if (guide && previous.hash !== journal.guide.hash) {
-    atomicWrite(guide, guideContent(host, state), () => {}, journal.guide.hash, transactionId);
+  if (guide && previous?.name !== guide.name) {
+    assertHash(guide.file, guide.hash);
+    fs.unlinkSync(guide.file);
+  } else if (guide && previous.hash !== guide.hash) {
+    atomicWrite(guide.file, guideContent(host, state), () => {}, guide.hash, transactionId);
   }
   fs.unlinkSync(paths.journal);
-  return { status: 'rolled-back', host, released: release };
+  return { status: 'rolled-back', host, released: release, notice };
 }
 
 function recoverFromJournal(options = {}) {

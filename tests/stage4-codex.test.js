@@ -72,6 +72,41 @@ test('B3 a Windows startup override cannot point away from the Rules entrypoint'
   assert.equal(createPlan(request, options).status, 'unsupported');
 });
 
+for (const [kind, bad] of [
+  ['bare carriage return', '# comment\rmodel="fixture"'],
+  ['oversized integer', 'limits=[9223372036854775808]'],
+  ['quoted hook switch', 'features.hooks = "false"'],
+  ['numeric hook switch', 'features = { codex_hooks = 1 }'],
+  ['table-valued hook switch', '[features.hooks]'],
+  ['non-table hooks', 'hooks = false'],
+  ['non-table state', 'hooks.state = []'],
+  ['mistyped startup override', 'hooks.state."emeth-discipline@emeth-discipline:hooks/codex-hooks.json:session_start:0:0".enabled = "true"'],
+  ['profile instruction path type', 'profiles.work.model_instructions_file = false'],
+]) test('R3 Codex refuses ' + kind + ' before planning or writing', t => {
+  const f = fixture(t, bad + '\n');
+  const before = readText(f.config);
+  const inspected = inspectHost(host, f.options);
+  const plan = createPlan(request, f.options);
+  assert.equal(inspected.supported, false);
+  assert.ok(['unsupported', 'conflict'].includes(plan.status), JSON.stringify(plan));
+  assert.equal(plan.planDigest, undefined);
+  assert.equal(readText(f.config), before);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('R3 a mistyped hook switch introduced after apply prevents restore from rewriting invalid TOML', t => {
+  const f = fixture(t);
+  assert.equal(f.apply().status, 'applied-pending-session');
+  const invalid = 'features.hooks = "yes"\n' + readText(f.config);
+  fs.writeFileSync(f.config, invalid);
+  const state = readText(f.paths.state);
+  const result = restoreSelections({ host }, f.options);
+  assert.equal(result.status, 'conflict');
+  assert.equal(readText(f.config), invalid);
+  assert.equal(readText(f.paths.state), state);
+  assert.equal(sha256(readText(f.managed).trim()), hash);
+});
+
 test('B4 restoring Documents/codex.md removes the unreferenced managed namesake and allows reapplication', t => {
   const f = fixture(t);
   const original = path.join(f.home, 'Documents', 'codex.md');

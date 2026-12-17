@@ -39,6 +39,14 @@ function ownedGuide(paths, host, record) {
   catch { return null; }
 }
 
+// A crash may occur on either side of the final guide replacement.
+function journalGuide(paths, journal) {
+  for (const record of [journal.guide, journal.settledGuide]) {
+    const file = ownedGuide(paths, journal.host, record);
+    if (file) return { name: record.name, hash: record.hash, file };
+  }
+}
+
 // Keep the existing journal in place. If it belongs to another host, use
 // a separate slot under the same global lock, including on subsequent retries.
 function transactionPaths(paths, host) {
@@ -53,8 +61,8 @@ function transactionPaths(paths, host) {
   }
   const pending = { status: 'recovery-needed', reason: 'pending-journal', interruptedHost };
   if (interruptedHost === host) {
-    const guide = ownedGuide(paths, host, data.guide);
-    if (guide) pending.recoveryGuide = redact(guide);
+    const guide = journalGuide(paths, data);
+    if (guide) pending.recoveryGuide = redact(guide.file);
     if (Array.isArray(data.ids)) pending.ids = data.ids.filter(id => typeof id === 'string' && ITEMS[id]?.host === host);
   }
   return { ...paths, journal, pending, scoped: journal === alternate };
@@ -78,4 +86,4 @@ function withSetupLock(action, options = {}) {
   }
 }
 
-module.exports = { readState, ownedGuide, transactionPaths, writeJson, withSetupLock };
+module.exports = { readState, ownedGuide, journalGuide, transactionPaths, writeJson, withSetupLock };

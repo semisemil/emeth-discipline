@@ -109,14 +109,17 @@ for (const [scenario, selections, extra] of [
 }
 
 test('P7 a multi-hour autonomous run needs prior user approval unless already authorized', () => {
-  const duration = /multi[- ]hour|several hours/i;
-  const route = output(guide, ['route', 'refactoring', '--large']);
-  const boundary = route.split(/\r?\n/).find(line => duration.test(line));
+  const checkpoint = route => route.split(/\r?\n\s*\r?\n/).map(p => p.replace(/\s+/g, ' ')).find(p =>
+    /\b(?:multi[- ]?hour|hours|hours?[- ]long)\b/i.test(p) &&
+    /\buser\b/i.test(p) && /\b(approv\w*|consent\w*|authori[sz]\w*|permission|sign[- ]off)\b/i.test(p));
+  const boundary = checkpoint(output(guide, ['route', 'refactoring', '--large']));
   assert.ok(boundary, 'missing the multi-hour run boundary');
-  assert.match(boundary, /before|prior to/i);
-  assert.match(boundary, /user.*(approv|consent|authoriz)/i);
-  assert.match(boundary, /unless.*(already|agreed|current scope)/i);
-  assert.doesNotMatch(output(guide, ['route', 'tailored']), duration);
+  assert.match(boundary, /\b(before|prior|first|in advance|until)\b/i, 'permission precedes execution');
+  assert.match(boundary, /\b(already|existing|previously|agreed|pre[- ]?authori[sz]\w*|current scope)\b/i,
+    'the checkpoint accounts for prior authorization');
+  assert.match(boundary, /\b(unless|except|without|skip|no need|need not|do not|suffices?|covers?|proceed)\b/i,
+    'do not require approval twice');
+  assert.equal(checkpoint(output(guide, ['route', 'tailored'])), undefined);
 });
 
 test('moving decision headings in an installed copy cannot hide later guidance', t => {

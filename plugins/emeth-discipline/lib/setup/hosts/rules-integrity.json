@@ -1,0 +1,23 @@
+{
+  "shared": {
+    "dashboard/registry.js": "0d226f99f0d1940e63a64081863a81f730e6f34c6f76ff04a922009c44092620",
+    "hooks/run.js": "a98729511fb368767ac85786bd56fc66a0e1b75ac6fd47e9dc59e82d37310705",
+    "lib/document-roots.js": "b64c3eb0cccbb45f5c8a1d3e5913db73750c9f5b0cdb051811d2a6daab3b1e0a",
+    "lib/file-lock.js": "4d9617c972764cd07919c4f59c233a37567445d70450d31900cea4021141b38d",
+    "lib/host.js": "6ea1422fdb4a8a418ee016fd4769d01f4a5e494357dc17441c88857b131c3f11",
+    "lib/rules-prompt.js": "9969cd743eba2d43af43a2de806c37b24038300fd1e5847feff04f39accbe275",
+    "lib/rules-runtime.js": "a3a8334b4701fdba2c414bbb8b7ce22f235a9b9a8676ed3a7862dd747cc4e924",
+    "lib/rules-state.js": "636afa25b49dc5c7f475405db37546a60fb1adb2278798089c4e585b64e6c3e0",
+    "lib/settings.js": "80e14975f9c8a1184ad72ebf7a5b979e2d4b6e590bf8f453aa7a71afcfbebd3a",
+    "lib/work-records-policy.js": "c0ea6012919f1e2bfd464a49442506dffe3f5e0122766a131676e66586df4101",
+    "skills/architecture-memory/scripts/storage.js": "8770814205d6c370f06aae9d13a4d71b1dafbe0e27151c1c74e1a6609fddf3bc",
+    "skills/issue-ledger/lib/issue-model.js": "475490ad3248d80f2a5208ae09f0a96e7df497ca3200afbaaf5944c3bdd815fe"
+  },
+  "codex": {
+    "lib/lite-fork-rules.js": "31fada726527b0d4c429b5999a5d82ba0258931062e0afec58483f8ab59d8af0",
+    "lib/request-source.js": "7e99210f73621d2f3690209a3ef82cf85126118b3cb393c03e922ae5098e3006"
+  },
+  "antigravity": {
+    "hooks/antigravity.js": "99c6f91a89524c6af5fdf55f42c2ffe7c449f1c10942600013214a6e68b7aca7"
+  }
+}

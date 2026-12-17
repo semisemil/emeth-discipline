@@ -60,21 +60,45 @@ function atomicWrite(file, text, validate, expected = fileHash(readText(file)), 
   }
 }
 
-function tomlBody(text) {
-  const TOMLParser = require('./vendor/toml');
-  return new TOMLParser(text, { tomlVersion: '1.0' }).parse().body[0].body;
-}
+// Only Codex uses TOML. Check the paths Setup reads on every parse, including
+// restore and rollback, where there need not be a running host adapter.
+const codexTypes = {
+  model_instructions_file: 'string',
+  features: { hooks: 'boolean', codex_hooks: 'boolean' },
+  plugins: { '*': { enabled: 'boolean' } },
+  hooks: { state: { '*': { enabled: 'boolean' } } },
+};
 
 // Dotted keys, tables and inline tables express the same configuration path.
 // Keep quoted segments intact; dots inside a profile name are not separators.
-function visitTomlValues(text, visit) {
+function tomlBody(text, visit) {
+  if (/\r(?!\n)/.test(text)) throw invalid();
+  const TOMLParser = require('./vendor/toml');
+  const tree = new TOMLParser(text, { tomlVersion: '1.0' }).parse();
+  for (const token of tree.tokens) {
+    if (token.type === 'Integer' && BigInt.asIntN(64, token.bigint) !== token.bigint) throw invalid();
+  }
   function walk(entry, parent) {
     const key = [...parent, ...entry.key.keys.map(part => part.name ?? part.value)];
-    if (entry.type === 'TOMLTable') entry.body.forEach(child => walk(child, key));
-    else if (entry.value.type === 'TOMLInlineTable') entry.value.body.forEach(child => walk(child, key));
-    else visit(key, entry.value.value);
+    const value = entry.type === 'TOMLTable' ? entry : entry.value;
+    let expected = codexTypes;
+    for (const field of key[0] === 'profiles' ? key.slice(2) : key) {
+      if (typeof expected === 'string') throw invalid();
+      expected = Object.hasOwn(expected, field) ? expected[field] : expected['*'];
+      if (!expected) break;
+    }
+    if (typeof expected === 'string' && value.kind !== expected) throw invalid();
+    if (typeof expected === 'object' && !(value.type === 'TOMLInlineTable' || value.kind === 'standard')) throw invalid();
+    if (value.body) value.body.forEach(child => walk(child, key));
+    else visit?.(key, value.value);
   }
-  tomlBody((text || '').replace(/^\uFEFF/, '')).forEach(entry => walk(entry, []));
+  const body = tree.body[0].body;
+  body.forEach(entry => walk(entry, []));
+  return body;
+}
+
+function visitTomlValues(text, visit) {
+  tomlBody((text || '').replace(/^\uFEFF/, ''), visit);
 }
 
 function tomlEntry(text, key) {

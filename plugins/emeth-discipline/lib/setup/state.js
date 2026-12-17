@@ -26,21 +26,24 @@ function commit(paths, state, stateHash, prepared, options) {
   // the marker for an outstanding journal, including one from an older install.
   if (paths.scoped) (next.hostTransactions ??= {})[host] = transactionId;
   else next.transactionId = transactionId;
-  const guide = prepareGuide(paths, host, next, transactionId);
-  (next.guides ??= {})[host] = guide.record;
   const journal = { schemaVersion: SCHEMA_VERSION, transactionId, host, root, entries,
-    ids: prepared.touched, guide: guide.record, temps: transactionTemps(paths, entries, transactionId) };
+    ids: prepared.touched, paseoRoots: entry.paseoRoots, temps: transactionTemps(paths, entries, transactionId) };
+  const guide = prepareGuide(paths, state, journal, next);
+  journal.guide = guide.record;
+  if (guide.record.hash !== guide.settled.hash) journal.settledGuide = guide.settled;
+  (next.guides ??= {})[host] = guide.settled;
   const retained = [];
   const completed = { ...result, status: 'applied-pending-session', recoveryGuide: guide.file, retained };
   try {
     writeJson(paths.journal, journal, null, transactionId);
-    // A first install needs manual instructions before any host setting can change.
-    // During restore keep the old instructions until references have been removed.
-    if (!state.hosts[key]) guide.write();
+    // Cover both sides of every pending change before replacing references.
+    guide.write();
     for (const [i, entry] of entries.entries()) {
-      if (applyEntry(entry, operations[i].value, journal, options) === 'retained') retained.push(entry.file);
+      const result = applyEntry(entry, operations[i].value, journal, options);
+      if (result?.retained) retained.push(result.retained);
+      if (result?.notice) completed.notice = result.notice;
     }
-    if (state.hosts[key]) guide.write();
+    guide.settle();
     writeJson(paths.state, next, stateHash, transactionId);
     fs.unlinkSync(paths.journal);
     return completed;
@@ -84,7 +87,7 @@ function transact(request, options, restoring) {
         const recovered = recoverLocked(paths, options, restoring ? request : undefined);
         if (recovered.status !== 'unchanged') {
           if (!recovered.released) return recovered;
-          if (!state.hosts[key]) return { status: 'applied-pending-session', host, selectedIds: [] };
+          if (!state.hosts[key]) return { status: 'applied-pending-session', host, selectedIds: [], notice: recovered.notice };
         }
       }
       if (restoring) {

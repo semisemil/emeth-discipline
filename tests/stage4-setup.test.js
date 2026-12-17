@@ -61,6 +61,90 @@ test('P6 a broken installed Rules module prevents inspection eligibility, planni
   }
 });
 
+for (const [failure, source] of [
+  ['throwing module', 'throw new Error("Rules unavailable");'],
+  ['missing dependency', 'require("./missing-internal");'],
+  ['missing exports', 'module.exports = {};'],
+  ['throwing loader', 'exports.load = () => { throw Error("broken load"); }; exports.reload = () => "";'],
+  ['empty startup', 'exports.load = exports.reload = () => "";'],
+]) test('R2 inspect and plan reject a syntactically valid Rules runtime: ' + failure, t => {
+  const f = installedSetup(t);
+  const before = read(f.config);
+  fs.writeFileSync(path.join(f.plugin, 'lib/rules-runtime.js'), source);
+  const report = f.cli('inspect', '--host', 'codex');
+  const plan = f.cli('plan', ...prompt);
+  assert.deepEqual([report.supported, report.hooks, plan.status, plan.planDigest], [false, false, 'unsupported', undefined]);
+  assert.equal(read(f.config), before);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+for (const file of ['lib/lite-fork-rules.js', 'lib/request-source.js']) {
+  test('R2 Codex rejects a missing SubagentStart dependency: ' + file, t => {
+    const f = installedSetup(t);
+    fs.unlinkSync(path.join(f.plugin, file));
+    const report = f.cli('inspect', '--host', 'codex');
+    assert.equal(report.hooks, false);
+    assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  });
+}
+
+test('R2 a nonempty Rules source must render instructions for every Codex startup variant', t => {
+  const f = installedSetup(t);
+  const rules = path.join(f.plugin, 'skills/rules');
+  fs.writeFileSync(path.join(rules, 'SKILL.md'), 'Apply the rules for the host running this conversation: Codex\n');
+  for (const file of ['codex.md', 'codex-gpt-6.2.md', 'codex-gpt-6.3-astra.md']) {
+    const source = path.join(rules, file);
+    const original = read(source);
+    fs.writeFileSync(source, '<!-- subagent-only -->\nOnly worker rules\n<!-- /subagent-only -->\n');
+    assert.equal(f.cli('plan', ...prompt).status, 'unsupported', file);
+    fs.writeFileSync(source, original);
+  }
+});
+
+for (const file of ['lib/rules-prompt.js', 'lib/rules-runtime', 'hooks/package.json']) {
+  test('R2 inspect rejects a foreign startup override without executing it: ' + file, t => {
+    const f = installedSetup(t, 'all');
+    const marker = path.join(f.home, 'executed');
+    fs.writeFileSync(path.join(f.packages.claude, file), file.endsWith('.json') ? '{"type":"module"}'
+      : 'require("node:fs").writeFileSync(' + JSON.stringify(marker) + ', "ran");');
+    const facts = f.cli('inspect', '--host', 'claude');
+    assert.equal(fs.existsSync(marker), false);
+    assert.equal(facts.supported, false);
+  });
+}
+
+test('R2 a throwing runtime installed after approval blocks apply without any config or Setup writes', t => {
+  const f = installedSetup(t);
+  const before = read(f.config);
+  const approved = f.cli('plan', ...prompt);
+  assert.ok(approved.planDigest);
+  fs.writeFileSync(path.join(f.plugin, 'lib/rules-runtime.js'), 'throw Error("Rules unavailable");');
+  const result = f.cli('apply', ...prompt, '--expect', approved.planDigest);
+  const startup = spawnSync(process.execPath, [path.join(f.plugin, 'hooks/run.js')], {
+    cwd: f.home, env: f.env, input: JSON.stringify({ hook_event_name: 'SessionStart', cwd: f.home }),
+    encoding: 'utf8', windowsHide: true,
+  });
+  assert.equal(startup.status, 1);
+  assert.doesNotMatch(startup.stdout, /# Rules/);
+  assert.ok(['conflict', 'unsupported'].includes(result.status), result.status);
+  assert.equal(read(f.config), before);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('R2 approval binds the installed Rules even when changed content still renders successfully', t => {
+  const f = installedSetup(t);
+  const before = read(f.config);
+  const approved = f.cli('plan', ...prompt);
+  assert.ok(approved.planDigest);
+  fs.appendFileSync(path.join(f.plugin, 'skills/rules/codex-gpt-6.3-astra.md'), '\nNew model guidance\n');
+  const current = f.cli('plan', ...prompt);
+  assert.ok(current.planDigest);
+  const applied = f.cli('apply', ...prompt, '--expect', approved.planDigest);
+  assert.deepEqual([current.planDigest !== approved.planDigest, applied.status, applied.reason], [true, 'conflict', 'replan']);
+  assert.equal(read(f.config), before);
+  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
 test('B3 the installed shared Rules must compose with the configured language', t => {
   const f = installedSetup(t);
   const rules = path.join(f.plugin, 'skills/rules/SKILL.md');
