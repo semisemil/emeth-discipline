@@ -271,6 +271,70 @@ test('case or expectation bias calls for an author before implementation, not au
   }
 });
 
+function assertCheckOrder(source) {
+  assert.match(source,
+    /run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence/i, 'check priority');
+}
+
+function assertHandoff(source) {
+  assert.match(source,
+    /hand off a fixed integrated target once the applicable build, focused checks and review prerequisites pass/i, 'review readiness');
+  assert.match(source,
+    /defer costly checks only if independent review does not need them and likely repairs would invalidate them/i, 'limited deferral');
+  assert.match(source, /during review keep the target stable/i, 'stable review target');
+  assert.match(source, /wait for the combined verdict.*rather than running a parallel investigation/i, 'independent judgment');
+}
+
+test('fast suite: finish focused checks on a fixed target before handing it off', () => {
+  const route = output(guide, ['route', 'feature']);
+  for (const source of [roles, route]) {
+    assert.match(source, /preserve original cases through the first run/i);
+    assertHandoff(source);
+  }
+  for (const source of [workflow, route]) assertCheckOrder(source);
+});
+
+test('costly suite: review can precede checks that repairs would invalidate, not evidence the judge needs', () => {
+  const route = output(guide, ['route', 'feature', '--coupled']);
+  assert.doesNotMatch(route, /finish (?:all |the )?integrated checks[^.]*before handing off/i, 'no unconditional full-suite gate');
+  assertCheckOrder(route);
+  assertHandoff(route);
+  assert.match(workflow, /run mandatory checks and selected tests on the final integrated target/i);
+  assert.match(route, /complete only from observed results on the real integrated artifact/i);
+});
+
+test('review timing rejects missing safeguards, a broken build and a moving candidate', () => {
+  const route = output(guide, ['route', 'tailored']);
+  assertCheckOrder(route);
+  assertHandoff(route);
+  for (const [remove, replacement, check, reason] of [
+    [/Run checks likely[^.]*\./, '', assertCheckOrder, 'check priority'],
+    ['preserves required evidence and review independence', 'saves time', assertCheckOrder, 'check priority'],
+    [/Hand off a fixed[^.]*\./, '', assertHandoff, 'review readiness'],
+    ['fixed integrated target', 'moving candidate', assertHandoff, 'review readiness'],
+    ['the applicable build, ', 'the build fails but ', assertHandoff, 'review readiness'],
+    ['focused checks and ', '', assertHandoff, 'review readiness'],
+    [' and review prerequisites pass', ' pass', assertHandoff, 'review readiness'],
+    ['Defer costly checks only if', 'Defer costly checks if', assertHandoff, 'limited deferral'],
+    ['need them and likely repairs', 'need them or likely repairs', assertHandoff, 'limited deferral'],
+    ['keep the target stable', 'continue editing', assertHandoff, 'stable review target'],
+    ['rather than running', 'while running', assertHandoff, 'independent judgment'],
+  ]) {
+    const unsafe = route.replace(remove, replacement);
+    assert.notEqual(unsafe, route, String(remove));
+    assert.throws(() => check(unsafe), { code: 'ERR_ASSERTION', message: reason }, String(remove));
+  }
+});
+
+test('late integration failure: replay affected checks and reopen affected judgments after repair', () => {
+  const route = output(guide, ['route', 'bug-fix', '--large']);
+  assert.match(route, /run mandatory checks and selected tests on the final integrated target/i, 'final verification');
+  assert.match(route, /reopen only decisions, independent roles and checks affected by new evidence, changed expectations or repairs/i);
+  assert.match(route, /replay affected checks and the judge's unchanged regression cases on the repaired target/i);
+  assert.match(route, /changed assumptions, expectations or checks, other affected behavior.*reopen review with the same judge.*delta/i);
+  assert.match(route, /reopen .*lite_test_author.*new evidence.*independent judgment about cases or expected outcomes/i);
+});
+
 test('packaged prompts exclude local runs and published task identifiers', () => {
   const reports = path.resolve(__dirname, '../docs/benchmarks');
   const identifiers = new Set();

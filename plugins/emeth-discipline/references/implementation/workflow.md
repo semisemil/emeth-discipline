@@ -37,7 +37,8 @@ On [resumption](references/work-context.md), match evidence to artifact versions
 Reopen only decisions, independent roles and checks affected by new evidence, changed expectations or repairs. Retain required rechecks.
 For impact analysis or unresolved risks, use [targeted guidance](../workflow/implementation-guidance.md#risks).
 
-Run mandatory checks and selected tests on the integrated target. Follow [project harness](../workflow/verification.md#project-harness) for a specified or blocked harness.
+Run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence.
+Run mandatory checks and selected tests on the final integrated target. Follow [project harness](../workflow/verification.md#project-harness) for a specified or blocked harness.
 Probe interactions and material failures the checks might miss. Resolve conflicts against the original contract, correcting unsupported tests and code.
 Complete only from observed results on the real integrated artifact against every original requirement, not worker reports.
 Report unmet obligations and unverified effects.
