@@ -17,13 +17,16 @@ Apply [source equivalence](../exact-port/workflow.md) for exact ports and [code 
 
 ## Decisions
 
+Before implementation, identify invariants. Resolve competing interpretations with the smallest case where predictions differ.
+For each affected subject, independently determine which rules apply. Derive expected outcomes from the governing contract even when code and new tests agree.
+
 Reuse valid evidence. Apply established patterns and low-impact local choices directly.
 Settle shared boundaries before dependent edits. Decide each question separately:
 
 - **Alternatives:** Compare independent designs on request or when different framing could materially improve an open decision, even with one apparent approach. Use [Blueprint](references/blueprint.md) for open structure.
 - **Design review:** Require independent review before dependent work if a mistaken premise or omission could harm important outcomes or be costly to undo, even with one viable design.
-- **Independent tests:** Verify directly when the contract determines the cases and expectations. Use independent tests if choosing either could repeat the implementer's assumptions.
-- **Implementation review:** Independently review the integrated result if a material misunderstanding or omission could survive checks. Use both independent tests and review when required or when each adds distinct evidence.
+- **Independent tests:** Assign an independent test author before implementation if choosing cases or expected outcomes could repeat the implementer's assumptions. Verify directly when the contract settles both.
+- **Implementation review:** Have an independent judge assess the integrated result against the contract and preserved behavior if a material misunderstanding or omission could survive checks. Use both independent tests and review when required or when each adds distinct evidence.
 
 For prescribed test roles, independent work, design checkpoints or competing implementations, follow [coordination](../workflow/independent-work.md) before proposing a solution.
 Use [Design](../workflow/implementation-guidance.md#design) for supplied IDs, required records, approval history or decisions that must persist.
@@ -31,7 +34,7 @@ Use [Design](../workflow/implementation-guidance.md#design) for supplied IDs, re
 ## Integration and recovery
 
 On [resumption](references/work-context.md), match evidence to artifact versions and conditions, then continue from unresolved dependencies.
-Reopen only decisions, reviews and checks affected by changed evidence. Retain required rechecks.
+Reopen only decisions, independent roles and checks affected by new evidence, changed expectations or repairs. Retain required rechecks.
 For impact analysis or unresolved risks, use [targeted guidance](../workflow/implementation-guidance.md#risks).
 
 Run mandatory checks and selected tests on the integrated target. Follow [project harness](../workflow/verification.md#project-harness) for a specified or blocked harness.

@@ -15,10 +15,10 @@ Do not use middle dots.
 ## Scope and completion
 
 Stay within the request and authorized targets.
-Never omit, weaken or change outcomes, constraints or completion criteria without user approval.
-Apply each to all matching paths, old and new.
-Keep exceptions local and optional improvements separate.
-Completion requires all outcomes, not just plans, summaries or partial results.
+Never omit, weaken or change outcomes, constraints or agreed completion criteria without user approval.
+Apply each requirement to all matching paths, old and new.
+Keep exceptions local; separate optional work.
+Deliver all outcomes, not just plans, summaries or partial results.
 Report unmet requirements, unverified checks and impacts.
 
 <!-- main-only -->

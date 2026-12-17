@@ -64,6 +64,9 @@ test('installed main routes ordinary work without invoking coordination, even wi
     t.diagnostic(`${model || host}: ${Buffer.byteLength(portable)} portable startup bytes`);
     t.diagnostic(`${model || host}: ${Buffer.byteLength(prompt)} startup bytes with fixture paths`);
     assert.ok(Buffer.byteLength(portable) <= 8000);
+    assert.ok(Buffer.byteLength(prompt) <= 8000, model || host);
+    assert.match(prompt, /agreed completion criteria/i);
+    assert.match(prompt, /each requirement.*all matching paths/i);
     assert.match(prompt, /## Work records/);
     assert.match(prompt, /architecture-memory\/references\/retrieval\.md/);
     assert.match(prompt, /<plugin-root>\/references\/implementation\/workflow\.md/);
@@ -230,6 +233,63 @@ test('ordinary implementation keeps the decisions but reads coordination only wh
   assert.match(workflow, /observed.*integrated artifact.*every original requirement.*not worker reports/i);
   for (const text of [workflow, read(procedures + 'playbooks/feature.md')]) {
     assert.doesNotMatch(text, /\b(?:Separate|Combined) implementation|implementation candidates|isolated experiment|ensemble\/workflow|coordinator|delegation|lite_test_author|role judge|guide\.js/i);
+  }
+});
+
+test('shared decisions distinguish competing predictions without escalating unambiguous checks', () => {
+  for (const source of [workflow, output(guide, ['route', 'tailored'])]) {
+    assert.match(source, /before implementation.*invariants/i);
+    assert.match(source, /competing interpretations.*smallest case.*predict.*differ/i);
+    assert.match(source, /each affected subject.*independently.*rules apply/i);
+    assert.match(source, /expected outcomes.*contract.*code and new tests agree/i);
+    assert.match(source, /independent tests.*cases or expected outcomes.*verify directly.*contract.*both/i);
+  }
+});
+
+test('new feature acceptance keeps consumer guarantees the request does not repeat', () => {
+  const route = output(guide, ['route', 'feature']);
+  for (const source of [read(procedures + 'playbooks/feature.md'), route]) {
+    assert.match(source, /built artifact.*guarantees.*compare.*pre-change.*current public behavior.*affected consumer/i);
+    assert.match(source, /guarantees.*request omits.*unless.*contract explicitly/i);
+  }
+  for (const source of [roles, route]) {
+    assert.match(source, /role judge --tests.*pre-change consumer guarantees.*before.*implementation or results/i);
+    assert.match(source, /unauthorized loss.*regression.*request omits/i);
+  }
+});
+
+test('case or expectation bias calls for an author before implementation, not automatic review', () => {
+  const route = output(guide, ['route']);
+  for (const source of [workflow, route]) {
+    assert.match(source, /independent test author before implementation.*cases or expected outcomes.*repeat.*assumptions/i);
+    assert.match(source, /independent judge.*integrated result.*contract.*preserved behavior.*survive checks/i);
+    assert.match(source, /reopen only.*roles.*new evidence.*changed expectations.*repairs/i);
+  }
+  for (const source of [roles, route]) {
+    assert.match(source, /reopen .*lite_test_author.*independent.*cases or expected outcomes/i);
+    assert.match(source, /repaired target.*mechanical.*rechecks.*reopen.*same judge.*delta/i);
+  }
+});
+
+test('packaged prompts exclude local runs and published task identifiers', () => {
+  const reports = path.resolve(__dirname, '../docs/benchmarks');
+  const identifiers = new Set();
+  for (const file of fs.readdirSync(reports)) {
+    if (!file.endsWith('.json')) continue;
+    const { task, groups = [] } = JSON.parse(fs.readFileSync(path.join(reports, file), 'utf8'));
+    if (!task) continue;
+    identifiers.add(path.basename(file, '.json'));
+    identifiers.add(task);
+    // Use published case names as a negative corpus, never as prompt examples.
+    const titles = groups.flatMap(group => group.runs.flatMap(run => run.official_failed_tests || []));
+    for (const id of titles.join('\n').match(/\b[a-z]\w*(?:[A-Z]|_)\w+\b/g) || []) identifiers.add(id);
+  }
+  assert.ok(identifiers.size);
+  for (const file of fs.readdirSync(root, { recursive: true })) {
+    if (!/\.(?:md|yaml|json|js)$/.test(file) || file.startsWith(path.join('dashboard', 'assets', 'vendor'))) continue;
+    const prompt = read(file).toLowerCase();
+    assert.doesNotMatch(prompt, /\.local[\\/]benchmarks|\bhc_[a-f\d]{8}\b|\brun-[a-f\d]{7,40}\b/, file);
+    for (const id of identifiers) assert.ok(!prompt.includes(id.toLowerCase()), file + ': ' + id);
   }
 });
 
