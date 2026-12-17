@@ -1,8 +1,9 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { withFileLock } = require('../file-lock');
-const { SCHEMA_VERSION, HOSTS, ITEMS, hostKey, targetKey, setupPaths } = require('./contracts');
+const { SCHEMA_VERSION, HOSTS, ITEMS, hostKey, targetKey, setupPaths, redact } = require('./contracts');
 const { readText, atomicWrite, fileHash } = require('./patch');
 
 function readState(options = {}) {
@@ -30,16 +31,37 @@ function readState(options = {}) {
   return state;
 }
 
-function pendingJournal(paths) {
-  const text = readText(paths.journal);
-  if (text === null) return null;
-  let host;
-  try { host = JSON.parse(text).host; } catch { /* do not expose malformed recovery data */ }
-  return { status: 'recovery-needed', reason: 'pending-journal', interruptedHost: HOSTS.includes(host) ? host : null };
+function ownedGuide(paths, host, record) {
+  if (!HOSTS.includes(host) || !record || typeof record.name !== 'string' ||
+      (record.name !== host + '.md' && !new RegExp('^' + host + '-emeth-[a-f0-9-]{36}\\.md$').test(record.name))) return null;
+  const file = path.join(paths.recovery, record.name);
+  try { return record.hash && fileHash(readText(file)) === record.hash ? file : null; }
+  catch { return null; }
 }
 
-function writeJson(file, value, expected = fileHash(readText(file))) {
-  atomicWrite(file, JSON.stringify(value, null, 2) + '\n', JSON.parse, expected);
+// Keep the existing journal in place. If it belongs to another host, use
+// a separate slot under the same global lock, including on subsequent retries.
+function transactionPaths(paths, host) {
+  const alternate = path.join(paths.dir, 'journal-' + host + '.json');
+  const journal = fs.existsSync(alternate) ? alternate : paths.journal;
+  if (!fs.existsSync(journal)) return paths;
+  let data;
+  try { data = JSON.parse(readText(journal)); } catch { /* never expose malformed recovery data */ }
+  const interruptedHost = HOSTS.includes(data?.host) ? data.host : null;
+  if (journal === paths.journal && data?.schemaVersion === SCHEMA_VERSION && interruptedHost && interruptedHost !== host) {
+    return { ...paths, journal: alternate, scoped: true };
+  }
+  const pending = { status: 'recovery-needed', reason: 'pending-journal', interruptedHost };
+  if (interruptedHost === host) {
+    const guide = ownedGuide(paths, host, data.guide);
+    if (guide) pending.recoveryGuide = redact(guide);
+    if (Array.isArray(data.ids)) pending.ids = data.ids.filter(id => typeof id === 'string' && ITEMS[id]?.host === host);
+  }
+  return { ...paths, journal, pending, scoped: journal === alternate };
+}
+
+function writeJson(file, value, expected = fileHash(readText(file)), transactionId) {
+  atomicWrite(file, JSON.stringify(value, null, 2) + '\n', JSON.parse, expected, transactionId);
 }
 
 function withSetupLock(action, options = {}) {
@@ -56,4 +78,4 @@ function withSetupLock(action, options = {}) {
   }
 }
 
-module.exports = { readState, pendingJournal, writeJson, withSetupLock };
+module.exports = { readState, ownedGuide, transactionPaths, writeJson, withSetupLock };

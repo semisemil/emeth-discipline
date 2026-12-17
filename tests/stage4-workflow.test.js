@@ -108,6 +108,17 @@ for (const [scenario, selections, extra] of [
   });
 }
 
+test('P7 a multi-hour autonomous run needs prior user approval unless already authorized', () => {
+  const duration = /multi[- ]hour|several hours/i;
+  const route = output(guide, ['route', 'refactoring', '--large']);
+  const boundary = route.split(/\r?\n/).find(line => duration.test(line));
+  assert.ok(boundary, 'missing the multi-hour run boundary');
+  assert.match(boundary, /before|prior to/i);
+  assert.match(boundary, /user.*(approv|consent|authoriz)/i);
+  assert.match(boundary, /unless.*(already|agreed|current scope)/i);
+  assert.doesNotMatch(output(guide, ['route', 'tailored']), duration);
+});
+
 test('moving decision headings in an installed copy cannot hide later guidance', t => {
   const f = stage4Fixture(t);
   const installed = path.join(f.root, 'renamed plugin');

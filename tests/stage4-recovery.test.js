@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
-const { stage4Fixture } = require('./helpers/stage4-fixture');
+const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
 const {
   SCHEMA_VERSION, RESULT_STATES, setupPaths, hostRoot, hostKey, sha256,
   compareVersions, observation, redact,
@@ -228,6 +228,7 @@ test('restore keeps a user-edited reference until explicit release, and never er
     write(f[edited], changed);
     const state = read(f.paths.state);
     assert.equal(restoreSelections({ host: 'codex' }, f.options).status, 'conflict');
+    assert.equal(restoreSelections({ host: 'codex', release: [] }, f.options).status, 'conflict');
     assert.equal(read(f.paths.state), state);
     assert.equal(read(f[edited]), changed);
     assert.equal(restoreSelections({ ...codex, release: codex.select }, f.options).status, 'applied-pending-session');
@@ -238,21 +239,141 @@ test('restore keeps a user-edited reference until explicit release, and never er
 
 // Kill the real writer at the rename boundary, leaving the PID lock and journal
 // intact. Recovery must not depend on a finally block in the failed process.
-function interrupt(f, destination) {
+function interrupt(f, destination, phase = 'after', command = 'apply') {
   const child = spawnSync(process.execPath, ['-e', [
     "const fs = require('node:fs');",
     "const { createPlan } = require('./plan');",
-    "const { applyPlan } = require('./state');",
+    "const { applyPlan, restoreSelections } = require('./state');",
     "const options = { adapter: { propose: () => ({ items: [{ id: 'codex.prompt', supported: true, content: 'pending' }] }) } };",
     "const request = { host: 'codex', select: ['codex.prompt'] };",
     'const expect = createPlan(request, options).planDigest;',
     'const rename = fs.renameSync;',
-    'fs.renameSync = (from, to) => { rename(from, to); if (to === process.env.INTERRUPT) process.exit(41); };',
-    'console.error(applyPlan({ ...request, expect }, options));',
-  ].join('\n')], { cwd: setupDir, env: { ...f.env, INTERRUPT: destination }, encoding: 'utf8', windowsHide: true });
+    'fs.renameSync = (from, to) => {',
+    '  if (to === process.env.INTERRUPT && process.env.PHASE === "before") process.exit(41);',
+    '  rename(from, to);',
+    '  if (to === process.env.INTERRUPT) process.exit(41);',
+    '};',
+    command === 'restore' ? 'console.error(restoreSelections(request, options));'
+      : 'console.error(applyPlan({ ...request, expect }, options));',
+  ].join('\n')], { cwd: setupDir, env: { ...f.env, INTERRUPT: destination, PHASE: phase }, encoding: 'utf8', windowsHide: true });
   assert.equal(child.status, 41, child.stderr);
   assert.ok(fs.existsSync(f.paths.lock) && fs.existsSync(f.paths.journal));
 }
+
+test('P1 an interrupted restore cannot reconnect a reference to subsequently edited instructions', t => {
+  const f = installedSetup(t);
+  const original = read(f.config);
+  f.apply('codex', '--select', 'codex.prompt');
+  interrupt(f, f.config, 'after', 'restore');
+  assert.equal(read(f.config), original);
+  const file = f.targets('codex').prompt[0].file;
+  write(file, 'new private content');
+  assert.equal(recoverFromJournal(f.options).status, 'recovery-needed');
+  assert.equal(read(f.config), original);
+  assert.equal(read(file), 'new private content');
+  assert.equal(f.cli('restore', '--host', 'codex').status, 'recovery-needed');
+  assert.equal(read(f.config), original);
+  assert.equal(f.cli('restore', '--host', 'codex', '--release').status, 'applied-pending-session');
+  assert.equal(read(f.config), original);
+  assert.equal(read(file), 'new private content');
+  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+});
+
+for (const step of ['apply', 'rollback']) test('P4 recovery removes only the credential-bearing temp from ' + step, t => {
+  const f = fixture(t);
+  const original = 'api_key="SYNTHETIC_SECRET"\n';
+  write(f.config, original);
+  const unrelated = path.join(f.env.CODEX_HOME, '.emeth-unrelated.tmp');
+  if (step === 'rollback') write(unrelated, 'not owned');
+  const before = fs.readdirSync(f.env.CODEX_HOME);
+  if (step === 'rollback') interrupt(f, f.config);
+  interrupt(f, f.config, 'before', step === 'rollback' ? 'restore' : 'apply');
+  const extra = fs.readdirSync(f.env.CODEX_HOME).filter(name => !before.includes(name));
+  assert.equal(extra.length, 1);
+  assert.match(read(path.join(f.env.CODEX_HOME, extra[0])), /SYNTHETIC_SECRET/);
+  const journal = read(f.paths.journal);
+  assert.doesNotMatch(journal, /SYNTHETIC_SECRET/);
+  assert.equal(recoverFromJournal(f.options).status, 'rolled-back');
+  assert.equal(read(f.config), original);
+  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), before);
+  if (step === 'rollback') assert.equal(read(unrelated), 'not owned');
+  else assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), ['config.toml']);
+  assert.ok(journal.includes(extra[0]), 'persist the transaction temp path before the write');
+});
+
+for (const legacy of [false, true]) test('P5 independent commits preserve another host journal: ' + (legacy ? 'legacy' : 'current'), t => {
+  const f = fixture(t);
+  interrupt(f, f.paths.state);
+  if (legacy) {
+    const { schemaVersion, transactionId, host, root, entries } = JSON.parse(read(f.paths.journal));
+    write(f.paths.journal, JSON.stringify({ schemaVersion, transactionId, host, root, entries }));
+    const state = readState(f.options);
+    delete state.guides;
+    write(f.paths.state, JSON.stringify(state));
+  }
+  const journal = read(f.paths.journal);
+  const claude = { host: 'claude', select: ['claude.agent'] };
+  assert.equal(f.apply(claude).status, 'applied-pending-session');
+  assert.equal(read(f.paths.journal), journal);
+  assert.equal(recoverFromJournal(f.options).status, 'unchanged');
+  assert.equal(keyValue(f.config), f.managed);
+  assert.equal(read(f.managed), 'pending');
+  assert.deepEqual(f.entry('claude').selectedIds, ['claude.agent']);
+});
+
+test('P5 releasing an interrupted first install preserves the edited body without selecting or reconnecting it', t => {
+  const f = installedSetup(t);
+  const original = read(f.config);
+  interrupt(f, f.config);
+  const file = f.targets('codex').prompt[0].file;
+  write(file, 'user-owned');
+  const released = f.cli('restore', '--host', 'codex', '--release', 'codex.prompt');
+  assert.equal(released.status, 'applied-pending-session');
+  assert.equal(read(f.config), original);
+  assert.equal(read(file), 'user-owned');
+  assert.equal(fs.existsSync(f.paths.journal), false);
+  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+});
+
+for (const guide of ['installed', 'edited', 'legacy']) test('P5 a blocked first install allows other hosts and release: ' + guide, t => {
+  const f = installedSetup(t, 'all');
+  const original = read(f.config);
+  interrupt(f, f.config);
+  const note = path.join(f.paths.recovery, 'codex.md');
+  if (guide === 'edited') {
+    fs.mkdirSync(f.paths.recovery, { recursive: true });
+    write(note, 'my own recovery instructions');
+  }
+  if (guide === 'legacy') {
+    const { schemaVersion, transactionId, host, root, entries } = JSON.parse(read(f.paths.journal));
+    write(f.paths.journal, JSON.stringify({ schemaVersion, transactionId, host, root, entries }));
+    if (fs.existsSync(note)) fs.unlinkSync(note);
+  }
+  const edited = 'model_instructions_file="intervening.md"\n' + original;
+  write(f.config, edited);
+  const blocked = f.cli('restore', '--host', 'codex');
+  assert.equal(blocked.status, 'recovery-needed');
+  const status = f.cli('status', '--host', 'codex');
+  assert.equal(status.interruptedHost, 'codex');
+  assert.ok(status.recoveryGuide, 'an interrupted first install needs a manual recovery guide');
+  assert.match(read(status.recoveryGuide), /model_instructions_file: Delete this newly added key/);
+  assert.equal(blocked.recoveryGuide, status.recoveryGuide);
+  if (guide === 'edited') assert.notEqual(status.recoveryGuide, note);
+  assert.match(blocked.action, /--release/);
+  const journal = read(f.paths.journal);
+  f.apply('claude', '--select', 'claude.agent');
+  assert.deepEqual(f.cli('status', '--host', 'claude').selectedIds, ['claude.agent']);
+  assert.equal(read(f.paths.journal), journal);
+  assert.equal(read(f.config), edited);
+  const released = f.cli('restore', '--host', 'codex', '--release', ...(guide === 'legacy' ? ['codex.prompt'] : []));
+  assert.equal(released.status, 'applied-pending-session');
+  assert.equal(read(f.config), edited);
+  if (guide === 'edited') assert.equal(read(note), 'my own recovery instructions');
+  assert.equal(fs.existsSync(f.paths.journal), false);
+  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+  assert.equal(f.cli('plan', '--host', 'codex', '--select', 'codex.prompt').reason, 'replacement-required');
+  assert.equal(f.cli('restore', '--host', 'claude').status, 'applied-pending-session');
+});
 
 test('recovery reverses only intended changes after a crash, retaining unrelated user edits and no raw config backup', t => {
   const f = fixture(t);

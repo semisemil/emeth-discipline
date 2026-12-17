@@ -5,7 +5,7 @@ const {
   SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, normalizePath, hostKey, targetKey,
   setupPaths, hostRoot, targetsFor, compareVersions, sha256, redact,
 } = require('./contracts');
-const { readState, pendingJournal } = require('./storage');
+const { readState, transactionPaths } = require('./storage');
 const { readText, fileHash, readKey, patchKey } = require('./patch');
 
 function canonical(value) {
@@ -62,7 +62,7 @@ function plan(request, options, state) {
   if (!HOSTS.includes(host)) return reject('unsupported', 'unknown-host');
   if (state.schemaVersion !== SCHEMA_VERSION) return reject('unsupported', 'state-schema');
   const paths = setupPaths(options);
-  const pending = pendingJournal(paths);
+  const { pending } = transactionPaths(paths, host);
   if (pending) return { result: pending };
   const root = hostRoot(host, options);
   const key = hostKey(host, root);

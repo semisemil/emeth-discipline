@@ -4,6 +4,8 @@ Add these controls to the selected procedures. Use the host task plan to track u
 
 ## Boundaries
 
+Before a multi-hour autonomous run, explain the scope, effort and tradeoffs and get user approval unless the user has already authorized that run.
+
 Define independently verifiable units around shared contracts and the riskiest unknowns. Identify what must be observed before dependent work can start and capture any needed baseline before changing it. Resolve structural choices with [Blueprint](blueprint.md). Preserve selected independent roles and approval checkpoints.
 
 Keep a coupled migration in one unit when splitting it would require temporary compatibility paths. Mark what can break inside that unit and where it must recover. Parallel work needs distinct ownership and isolated write paths.

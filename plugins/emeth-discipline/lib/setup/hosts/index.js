@@ -2,11 +2,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { compileFunction } = require('node:vm');
 const { isDeepStrictEqual } = require('node:util');
 const { HOSTS, ITEMS, hostRoot, targetsFor, hostKey, targetKey, sha256, redact, observation } = require('../contracts');
 const { readKey, readText } = require('../patch');
 const { readState } = require('../storage');
-const { name } = require('../../host');
+const { activeHost } = require('../../host');
 
 const plugin = path.resolve(__dirname, '../../..');
 const pluginName = 'emeth-discipline';
@@ -48,10 +49,11 @@ function readJson(file) {
 
 // Inspect declarations and their entry points, never execute a host-provided
 // command. Static presence cannot prove that a trusted hook ran in a session.
-function installation(host, dir, options) {
+function installation(host, dir, options, discoveryOnly) {
   if (!dir || !path.isAbsolute(dir)) return {};
   const manifest = readJson(path.join(dir, '.' + host + '-plugin', 'plugin.json'));
   if (manifest?.name !== pluginName) return {};
+  if (discoveryOnly) return { installed: true };
   const agy = host === 'antigravity';
   const config = agy ? 'hooks.json' : './hooks/' + host + '-hooks.json';
   const hooks = readJson(path.join(dir, config));
@@ -85,7 +87,12 @@ function installation(host, dir, options) {
       const source = path.join(dir, file);
       const stat = fs.statSync(source);
       if (!stat.isFile() || !stat.size) return unavailable;
-      fs.accessSync(source, fs.constants.R_OK);
+      if (file.endsWith('.js')) {
+        const code = fs.readFileSync(source, 'utf8');
+        if (!code.trim()) return unavailable;
+        // Parse as CommonJS without executing another installation's code.
+        compileFunction(code, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: source });
+      } else fs.accessSync(source, fs.constants.R_OK);
     }
     // Use this Setup's renderer on the installed data. Like Rules startup,
     // ignore an unreadable language setting, but require the active language file.
@@ -126,28 +133,30 @@ function ownershipConflict(entry, targets) {
 
 function defineHost(host, implementation) {
   const ids = Object.keys(ITEMS).filter(id => ITEMS[id].host === host);
-  function context(options) {
+  function context(options, discoveryOnly = false) {
     const normalized = normalizeHostOptions(host, options);
     const { env } = normalized;
     const root = hostRoot(host, normalized);
     const evidence = normalized.evidence?.[host] || {};
-    const active = name(env, { fallback: null }) === host;
+    const active = activeHost(env) === host;
     const ctx = { ...normalized, host, root, active, evidence, runtime: normalized.runtime?.[host] || {} };
     const found = implementation.discover(ctx);
-    const { installed, hooks } = installation(host, found.pluginDir, normalized);
+    const { installed, hooks } = installation(host, found.pluginDir, normalized, discoveryOnly);
     // A session can establish host presence, never global registration.
     const session = host === 'antigravity' ? env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_CONVERSATION_ID
       : host === 'codex' ? env.CODEX_THREAD_ID || env.PLUGIN_ROOT : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
     const detected = Boolean(active && session) || executable(env, implementation.command) || evidence.executable === true;
-    const usable = Boolean(hooks && found.enabled && evidence.hooksTrusted !== false);
-    const supported = detected && usable;
+    const enabled = !discoveryOnly && Boolean(installed && implementation.enabled(ctx));
+    const usable = Boolean(hooks && enabled && evidence.hooksTrusted !== false);
+    const supported = detected && (discoveryOnly ? Boolean(installed) : usable);
     const version = found.version || evidence.version;
     ctx.discovery = {
       host, root: redact(root), detected, hostVersion: typeof version === 'string' && /^v?\d+\.\d+\.\d+$/.test(version) ? version : null,
-      installed: Boolean(installed), enabled: Boolean(installed && found.enabled), hooks: usable,
+      installed: Boolean(installed), ...(!discoveryOnly && { enabled, hooks: usable }),
       hooksTrusted: evidence.hooksTrusted === true && usable ? 'verified' : 'unconfirmed',
       supported, status: supported ? 'unchanged' : 'unsupported',
-      reason: !detected ? 'host-not-found' : !installed ? 'emeth-not-found' : !usable ? 'emeth-hooks-unavailable' : 'static-only',
+      reason: !detected ? 'host-not-found' : !installed ? 'emeth-not-found' : discoveryOnly ? 'inspect-required'
+        : !usable ? 'emeth-hooks-unavailable' : 'static-only',
     };
     ctx.pluginDir = found.pluginDir;
     return ctx;
@@ -156,7 +165,7 @@ function defineHost(host, implementation) {
     return { host, supported: false, status: 'unsupported', reason: 'check-host-config-and-installation' };
   }
   function discover(options = {}) {
-    try { return context(options).discovery; } catch { return failure(); }
+    try { return context(options, true).discovery; } catch { return failure(); }
   }
   function withOwnership(ctx) {
     ctx.targets = targetsFor(host, ctx);

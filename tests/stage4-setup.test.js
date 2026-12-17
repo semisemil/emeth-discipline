@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { installedSetup } = require('./helpers/stage4-fixture');
 const { discover, status } = require('../plugins/emeth-discipline/lib/setup/inspect');
@@ -34,6 +35,32 @@ for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'],
   });
 }
 
+test('P6 a broken installed Rules module prevents inspection eligibility, planning and previously approved apply', t => {
+  const f = installedSetup(t);
+  const original = read(f.config);
+  const approved = f.cli('plan', ...prompt);
+  assert.ok(approved.planDigest);
+  for (const relative of ['lib/rules-runtime.js', 'lib/rules-state.js', 'hooks/run.js']) {
+    const file = path.join(f.plugin, relative);
+    const source = read(file);
+    fs.writeFileSync(file, 'const broken = ;\n');
+    const startup = spawnSync(process.execPath, [path.join(f.plugin, 'hooks/run.js')], {
+      cwd: f.home, env: f.env, input: JSON.stringify({ hook_event_name: 'SessionStart', cwd: f.home }),
+      encoding: 'utf8', windowsHide: true,
+    });
+    assert.equal(startup.status, 1);
+    assert.doesNotMatch(startup.stdout, /# Rules/);
+    const inspection = f.cli('inspect', '--host', 'codex');
+    const plan = f.cli('plan', ...prompt);
+    const applied = f.cli('apply', ...prompt, '--expect', approved.planDigest);
+    assert.deepEqual([inspection.supported, plan.status, plan.planDigest, applied.status],
+      [false, 'unsupported', undefined, 'unsupported'], relative);
+    assert.equal(read(f.config), original);
+    assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+    fs.writeFileSync(file, source);
+  }
+});
+
 test('B3 the installed shared Rules must compose with the configured language', t => {
   const f = installedSetup(t);
   const rules = path.join(f.plugin, 'skills/rules/SKILL.md');
@@ -47,6 +74,33 @@ test('B3 the installed shared Rules must compose with the configured language', 
   assert.equal(f.cli('inspect', '--host', 'codex').supported, false);
   assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+});
+
+test('P6 all-host discovery never reads host settings, Rules or skill bodies', t => {
+  const f = installedSetup(t, 'all');
+  const guard = path.join(f.root, 'record-reads.cjs');
+  const log = path.join(f.root, 'reads');
+  fs.writeFileSync(log, '');
+  fs.writeFileSync(guard, [
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    'const read = fs.readFileSync;',
+    'fs.readFileSync = (file, ...args) => {',
+    '  const name = path.basename(String(file));',
+    "  if (['config.toml', 'config.json', 'settings.json'].includes(name) || name.endsWith('.md'))",
+    "    fs.appendFileSync(process.env.READS_LOG, name + '\\n');",
+    '  return read(file, ...args);',
+    '};',
+  ].join('\n'));
+  f.env.READS_LOG = log;
+  f.env.NODE_OPTIONS = '--require "' + guard.split(path.sep).join('/') + '"';
+  const hosts = f.cli('inspect', '--host', 'all', '--discover').hosts;
+  assert.deepEqual(hosts.filter(h => h.detected && h.installed).map(h => h.host), ['codex', 'claude', 'antigravity']);
+  assert.equal(read(log), '');
+  assert.equal(f.cli('inspect', '--host', 'codex').supported, true);
+  assert.match(read(log), /config\.toml/);
+  assert.match(read(log), /SKILL\.md/);
+  assert.doesNotMatch(read(log), /settings\.json|config\.json|claude-code\.md|antigravity\.md/);
 });
 
 test('discovery is read-only, target inspection is local and neither starts a model', t => {
@@ -145,20 +199,28 @@ test('restore releases requested edits while preserving unselected and unrelated
   assert.deepEqual(f.cli('status', '--host', 'claude').selectedIds, []);
 });
 
-test('an interrupted host blocks unrelated restoration without disclosing journal contents', t => {
+for (const operation of ['restore', 'deselect']) test('P1 finalizing a committed apply still executes ' + operation, t => {
   const f = installedSetup(t);
+  const original = read(f.config);
   f.apply('codex', '--select', 'codex.prompt');
+  const managed = f.targets('codex').prompt[0].file;
+  const args = ['--host', 'codex', '--deselect', 'codex.prompt'];
+  const approved = f.cli('plan', ...args);
+  assert.ok(approved.planDigest && fs.existsSync(managed));
   const state = JSON.parse(read(f.paths.state));
   const entry = Object.values(state.hosts)[0];
   const journal = JSON.stringify({ schemaVersion: 1, transactionId: state.transactionId, host: 'codex',
     root: entry.root, entries: [], private: 'PRIVATE_TOKEN' });
   fs.writeFileSync(f.paths.journal, journal);
-  const result = f.cli('restore', '--host', 'claude');
-  assert.equal(result.status, 'recovery-needed');
-  assert.equal(result.interruptedHost, 'codex');
-  assert.equal(read(f.paths.journal), journal);
   assert.equal(f.cli('status', '--host', 'codex').interruptedHost, 'codex');
-  assert.equal(f.cli('restore', '--host', 'codex').status, 'unchanged');
+  assert.equal(read(f.paths.journal), journal);
+  const result = operation === 'restore' ? f.cli('restore', '--host', 'codex')
+    : f.cli('apply', ...args, '--expect', approved.planDigest);
+  assert.equal(result.status, 'applied-pending-session');
+  assert.equal(read(f.config), original);
+  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+  assert.deepEqual(JSON.parse(read(f.paths.state)).hosts, {});
+  assert.equal(fs.existsSync(managed), false);
   assert.equal(fs.existsSync(f.paths.journal), false);
 });
 

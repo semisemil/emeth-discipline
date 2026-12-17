@@ -1,11 +1,9 @@
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
 const { HOSTS, ITEMS, SCHEMA_VERSION, hostKey, hostRoot, setupPaths, targetsFor, redact } = require('./contracts');
 const { getHostAdapter, ownershipConflict } = require('./hosts');
-const { readState, pendingJournal } = require('./storage');
-const { name } = require('../host');
+const { readState, ownedGuide, transactionPaths } = require('./storage');
+const { activeHost } = require('../host');
 
 function discover({ hosts = HOSTS, ...options } = {}) {
   return [...new Set(hosts)].map(host => getHostAdapter(host).discover(options));
@@ -13,7 +11,7 @@ function discover({ hosts = HOSTS, ...options } = {}) {
 
 function inspect({ host, ...options }) {
   const facts = getHostAdapter(host).inspect(options);
-  const active = name(options.env || process.env, { fallback: null });
+  const active = activeHost(options.env);
   return { ...facts, client: active === host ? 'current-host' : 'unconfirmed' };
 }
 
@@ -28,12 +26,12 @@ function status({ host, ...options }) {
   // The persisted claims deduplicate notices. Status reports the files as they are now.
   const conflicts = selectedIds.filter(id => ownershipConflict(entry, targets[ITEMS[id].group]));
   const result = getHostAdapter(host).verify(options);
-  const guide = path.join(paths.recovery, host + '.md');
+  const guide = ownedGuide(paths, host, state.guides?.[host]);
   const summary = { ...result, host, selectedIds, conflicts,
     maintenance: !selectedIds.length ? 'not-selected' : result.hooksTrusted === 'verified' ? 'verified' : 'unconfirmed',
-    recoveryGuide: fs.existsSync(guide) ? redact(guide) : null };
+    recoveryGuide: redact(guide) };
   if (conflicts.length) Object.assign(summary, { status: 'conflict', ids: conflicts, reason: 'owned-setting-conflict' });
-  return { ...summary, ...pendingJournal(paths) };
+  return { ...summary, ...transactionPaths(paths, host).pending };
 }
 
 module.exports = { discover, inspect, status };

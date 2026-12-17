@@ -51,16 +51,11 @@ function run(command, input) {
   if (command === 'measure') return require('../../../lib/setup/measure').measure(input);
   const options = { adapter: createHostPlanAdapter(host) };
   if (command === 'restore') {
-    if (input.release?.length === 0) {
-      input.select ??= status({ host }).selectedIds;
-      input.release = input.select;
-    }
+    if (input.release?.length === 0) input.release = true;
     return restoreSelections(input, options);
   }
-  const preview = createPlan(input, options);
-  if (command === 'plan' || !preview.planDigest) return preview;
-  if (preview.planDigest !== input.expect) return { host, status: 'conflict', reason: 'replan' };
-  return applyPlan(input, options);
+  if (command === 'apply') return applyPlan(input, options);
+  return createPlan(input, options);
 }
 
 const [command, ...args] = process.argv.slice(2);
@@ -76,7 +71,9 @@ if (['conflict', 'unsupported', 'recovery-needed', 'rolled-back', 'failed'].incl
   output.host ??= HOSTS.includes(hostArg) ? hostArg : null;
   if (!output.ids?.length) output.ids = [...new Set(args.filter(id => Object.hasOwn(ITEMS, id)))];
   output.action = output.reason === 'invalid-command-or-selection' ? 'Use a supported command and only IDs from inspect.'
-    : output.reason === 'pending-journal' ? 'Use restore on the interrupted host to recover, then inspect again.'
+    : output.reason === 'pending-journal' ? 'Check the recovery guide and use restore on the interrupted host.'
+    : output.reason === 'preserve-user-edits' ? 'Check the recovery guide. Use restore --host ' + output.host + ' --release to keep edits and give up ownership.'
+    : output.status === 'rolled-back' ? 'The interrupted change was rolled back. Retry the requested operation.'
     : output.reason === 'replan' ? 'Inspect the changed values and plan again.'
     : output.reason === 'owned-setting-conflict' ? 'Check file access and syntax. Compare the owned value with the recovery guide before retrying.'
     : output.reason === 'replacement-required' ? 'Compare the current value and explicitly select replacement or keep it.'

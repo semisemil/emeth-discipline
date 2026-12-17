@@ -26,12 +26,17 @@ function assertHash(file, expected) {
   if (fileHash(readText(file)) !== expected) throw new Error('Setup target changed');
 }
 
+function temporaryPath(dir, transactionId = crypto.randomUUID()) {
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(transactionId)) throw invalid();
+  return path.join(dir, '.emeth-' + transactionId + '.tmp');
+}
+
 // Write and validate the exact bytes being installed. Never unlink the old
 // destination to work around a failed rename (notably on Windows).
-function atomicWrite(file, text, validate, expected = fileHash(readText(file))) {
+function atomicWrite(file, text, validate, expected = fileHash(readText(file)), transactionId) {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const temp = path.join(dir, '.emeth-' + crypto.randomUUID() + '.tmp');
+  const temp = temporaryPath(dir, transactionId);
   const mode = expected === null ? 0o600 : fs.statSync(file).mode & 0o777;
   const fd = fs.openSync(temp, 'wx', mode);
   try {
@@ -220,4 +225,4 @@ function patchKey(text, kind, key, value, pruneFrom = key.length - 1) {
   return next;
 }
 
-module.exports = { readText, fileHash, assertHash, atomicWrite, readKey, patchKey, visitTomlValues };
+module.exports = { readText, fileHash, assertHash, temporaryPath, atomicWrite, readKey, patchKey, visitTomlValues };

@@ -142,6 +142,23 @@ test('Paseo registration is additive, preserves the default and existing provide
   assert.equal(read(f.config), existing);
 });
 
+test('P8 only an exact Paseo --agent selection retains the Emeth file on restore', t => {
+  const f = fixture(t);
+  f.original.agents.providers.other = { command: ['agy', 'acp', '--agent', 'emeth-helper'] };
+  f.original.agents.providers.similar = { command: ['agy', 'acp', '--agent=emeth-other', '--label', 'emeth'] };
+  write(f.config, f.original);
+  f.apply([agent, paseo]);
+  assert.deepEqual(restoreSelections({ host }, f.options).retained, []);
+  assert.equal(fs.existsSync(f.definition), false);
+  assert.deepEqual(f.read(), f.original);
+  assert.equal(f.apply([agent]).status, 'applied-pending-session');
+  f.original.agents.providers.other = { command: ['agy', 'acp', '--agent', 'emeth'] };
+  write(f.config, f.original);
+  assert.deepEqual(restoreSelections({ host }, f.options).retained, [f.definition]);
+  assert.equal(fs.existsSync(f.definition), true);
+  assert.deepEqual(f.read(), f.original);
+});
+
 test('Paseo cannot attach a modified dependency; an invalid optional config does not block agent-only inspection', t => {
   const f = fixture(t);
   fs.writeFileSync(f.config, '{');

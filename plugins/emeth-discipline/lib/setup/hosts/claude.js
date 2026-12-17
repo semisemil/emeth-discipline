@@ -13,14 +13,15 @@ const overrides = { simplify: 'user-invocable-only', dataviz: 'name-only' };
 const skills = Object.keys(overrides);
 
 function discover({ root, env }) {
-  const settings = readText(path.join(root, 'settings.json'));
   const registered = readJson(path.join(root, 'plugins/installed_plugins.json'))?.plugins?.[pluginId];
   const installed = registered?.find(record => record.scope === 'user');
-  const enabled = readKey(settings, 'json', ['enabledPlugins', pluginId]).value;
-  return {
-    version: env.CLAUDE_CODE_VERSION, pluginDir: installed?.installPath,
-    enabled: enabled === true && readKey(settings, 'json', ['disableAllHooks']).value !== true,
-  };
+  return { version: env.CLAUDE_CODE_VERSION, pluginDir: installed?.installPath };
+}
+
+function enabled({ root }) {
+  const settings = readText(path.join(root, 'settings.json'));
+  return readKey(settings, 'json', ['enabledPlugins', pluginId]).value === true &&
+    readKey(settings, 'json', ['disableAllHooks']).value !== true;
 }
 
 // Validate the installed profile, not just this copy of Setup. All four files
@@ -140,4 +141,4 @@ function verify(ctx) {
   };
 }
 
-module.exports = defineHost('claude', { command: 'claude', discover, inspect, propose, verify });
+module.exports = defineHost('claude', { command: 'claude', discover, enabled, inspect, propose, verify });

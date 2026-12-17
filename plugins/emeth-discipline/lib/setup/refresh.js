@@ -1,12 +1,13 @@
 'use strict';
 
 const fs = require('node:fs');
-const { name } = require('../host');
+const { activeHost } = require('../host');
 const {
   ITEMS, SCHEMA_VERSION, pluginVersion, compareVersions, hostKey, hostRoot, setupPaths,
   targetsFor, targetKey, conflictKey,
 } = require('./contracts');
 const { readState, applyPlan, updateConflict } = require('./state');
+const { transactionPaths } = require('./storage');
 const { ownershipConflict, createHostPlanAdapter } = require('./hosts');
 
 function refresh(input, options = {}) {
@@ -14,16 +15,17 @@ function refresh(input, options = {}) {
   if (input.hook_event_name !== 'SessionStart' || input.agent_id ||
       ['resume', 'compact'].includes(input.session_source || input.source)) return unchanged;
   const env = options.env || process.env;
-  const host = name(env, { fallback: null });
+  const host = activeHost(env);
   if (!host) return unchanged;
   const paths = setupPaths(options);
-  if (!fs.existsSync(paths.state) || fs.existsSync(paths.journal)) return unchanged;
+  if (!fs.existsSync(paths.state)) return unchanged;
   const state = readState(options);
   if (state.schemaVersion !== SCHEMA_VERSION) return unchanged;
   const root = hostRoot(host, options);
   const entry = state.hosts[hostKey(host, root)];
   const version = options.pluginVersion || pluginVersion;
   if (!entry?.selectedIds.length || compareVersions(version, entry.lastPluginVersion) < 0) return unchanged;
+  if (transactionPaths(paths, host).pending) return unchanged;
   const targets = targetsFor(host, options);
   const hostVersion = { codex: env.CODEX_VERSION, claude: env.CLAUDE_CODE_VERSION, antigravity: env.ANTIGRAVITY_VERSION }[host];
   const maintenance = { ...options, refresh: true, adapter: options.adapter || createHostPlanAdapter(host, options) };

@@ -31,6 +31,35 @@ function uninstall(f, host) {
   return text;
 }
 
+test('P8 the consumer guide distinguishes applied-pending-session from actual prompt verification', () => {
+  const readme = read(path.resolve(__dirname, '../README.md'));
+  const paragraph = readme.split(/\r?\n\r?\n/).find(text => text.includes('applied-pending-session'));
+  assert.ok(paragraph, 'explain the file-only result returned by Setup');
+  assert.match(paragraph, /파일/);
+  assert.match(paragraph, /새 (호스트 )?세션/);
+  assert.match(paragraph, /지침|프롬프트/);
+});
+
+for (const existing of ['unowned', 'edited']) test('P5 preserve ' + existing + ' recovery notes and publish the actual guide path', t => {
+  const f = installedSetup(t, 'claude');
+  const file = path.join(f.paths.recovery, 'claude.md');
+  fs.mkdirSync(f.paths.recovery, { recursive: true });
+  if (existing === 'edited') f.apply('claude', '--select', 'claude.agent');
+  fs.appendFileSync(file, 'Keep my recovery notes\n');
+  const before = read(file);
+  const result = f.apply('claude', '--select', 'claude.skill.simplify');
+  const { recoveryGuide } = f.cli('status', '--host', 'claude');
+  assert.equal(read(file), before);
+  assert.equal(result.recoveryGuide, recoveryGuide);
+  assert.notEqual(recoveryGuide, file);
+  assert.equal(path.dirname(recoveryGuide), f.paths.recovery);
+  assert.match(read(recoveryGuide), /skillOverrides\.simplify: Delete this newly added key/);
+  assert.doesNotMatch(read(recoveryGuide), /PRIVATE_TOKEN|Keep my recovery notes/);
+  assert.equal(f.cli('restore', '--host', 'claude').status, 'applied-pending-session');
+  assert.equal(read(file), before);
+  assert.doesNotMatch(read(f.cli('status', '--host', 'claude').recoveryGuide), /skillOverrides\.simplify/);
+});
+
 test('after uninstall, the guide restores an exact original Codex path without touching a profile, comments or credentials', t => {
   const f = installedSetup(t);
   const previous = path.join(f.home, '기존 instructions.md');

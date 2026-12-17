@@ -19,13 +19,13 @@ function definition() {
     approved('skills/setup/assets/antigravity.md', bodyHash), ''].join('\n');
 }
 
-function discover({ root, env, evidence }) {
+function discover({ root, env }) {
+  return { version: env.ANTIGRAVITY_VERSION, pluginDir: path.join(root, 'plugins', 'emeth-discipline') };
+}
+
+function enabled({ root, evidence }) {
   const settings = readText(path.join(root, 'config.json'));
-  const enabled = readKey(settings, 'json', ['plugins', 'emeth-discipline', 'enabled']).value;
-  return {
-    version: env.ANTIGRAVITY_VERSION, pluginDir: path.join(root, 'plugins', 'emeth-discipline'),
-    enabled: enabled !== false && evidence.enabled !== false,
-  };
+  return readKey(settings, 'json', ['plugins', 'emeth-discipline', 'enabled']).value !== false && evidence.enabled !== false;
 }
 
 function inspect(ctx) {
@@ -70,4 +70,4 @@ function verify(ctx) {
   };
 }
 
-module.exports = defineHost('antigravity', { command: 'agy', discover, inspect, propose, verify });
+module.exports = defineHost('antigravity', { command: 'agy', discover, enabled, inspect, propose, verify });

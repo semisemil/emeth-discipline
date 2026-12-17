@@ -3,13 +3,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { refresh } = require('../plugins/emeth-discipline/lib/setup/refresh');
 const { applyPlan, readState, withSetupLock } = require('../plugins/emeth-discipline/lib/setup/state');
-const { hostKey, hostRoot } = require('../plugins/emeth-discipline/lib/setup/contracts');
+const { hostKey, hostRoot, sha256 } = require('../plugins/emeth-discipline/lib/setup/contracts');
 
 const start = { hook_event_name: 'SessionStart', source: 'startup' };
 const read = file => fs.readFileSync(file, 'utf8');
@@ -138,6 +138,69 @@ function hook(f, event) {
     child.stdin.end(JSON.stringify({ cwd: f.home, ...event }));
   });
 }
+
+test('P2 Codex startup ignores an inherited Antigravity directory; only the Antigravity hook updates its agent', async t => {
+  const f = installedSetup(t, 'all');
+  f.apply('antigravity', '--select', 'antigravity.agent');
+  const file = f.targets('antigravity').definition[0].file;
+  const distributed = read(file);
+  const state = readState(f.options);
+  const entry = Object.values(state.hosts)[0];
+  const record = Object.values(entry.targets)[0];
+  fs.writeFileSync(file, 'previous agent body');
+  record.lastAppliedHash = sha256(read(file));
+  record.pluginVersion = entry.lastPluginVersion = '0.32.0';
+  fs.writeFileSync(f.paths.state, JSON.stringify(state));
+  f.env.CODEX_THREAD_ID = 'active-codex';
+  const event = { ...start, session_id: 'active-codex', model: 'gpt-6.3-astra' };
+  const expected = await hook(f, event);
+  f.env.ANTIGRAVITY_APP_DATA_DIR = f.antigravityAppDataDir;
+  const before = snapshot(file, f.paths.state);
+  const context = await hook(f, event);
+  assert.deepEqual(snapshot(file, f.paths.state), before);
+  assert.equal(context, expected);
+  await hook(f, { hookEventName: 'SessionStart', conversationId: 'active-agy' });
+  assert.equal(read(file), distributed);
+  assert.notEqual(Object.values(readState(f.options).hosts)[0].lastPluginVersion, '0.32.0');
+});
+
+test('P2 directory hints alone cannot authorize a refresh', t => {
+  const f = fixture(t);
+  f.apply('antigravity', 'antigravity.agent');
+  const file = f.targets('antigravity').definition[0].file;
+  const before = snapshot(file, f.paths.state);
+  delete f.env.CODEX_THREAD_ID;
+  f.env.ANTIGRAVITY_APP_DATA_DIR = f.antigravityAppDataDir;
+  refresh(start, f.next);
+  assert.deepEqual(snapshot(file, f.paths.state), before);
+  assert.deepEqual(f.calls, []);
+});
+
+for (const host of ['codex', 'antigravity']) test('P3 ' + host + ' needs Rules to refresh, never refresh to deliver Rules', async t => {
+  const f = installedSetup(t, host);
+  const agy = host === 'antigravity';
+  const event = agy ? { hookEventName: 'SessionStart', conversationId: 'main' } : start;
+  f.apply(host, '--select', agy ? 'antigravity.agent' : 'codex.prompt');
+  const expected = await hook(f, event);
+  assert.match(expected, /# Rules/);
+  const file = agy ? f.targets(host).definition[0].file : f.targets(host).prompt[0].file;
+  fs.writeFileSync(file, 'intervening user edit');
+  const before = snapshot(file, f.paths.state);
+  const runtime = path.join(f.plugin, 'lib/rules-runtime.js');
+  const original = read(runtime);
+  fs.writeFileSync(runtime, 'throw Error("Rules unavailable");');
+  const failed = spawnSync(process.execPath, [path.join(f.plugin, agy ? 'hooks/antigravity.js' : 'hooks/run.js')], {
+    cwd: f.home, env: f.env, input: JSON.stringify({ cwd: f.home, ...event }), encoding: 'utf8', windowsHide: true,
+  });
+  assert.match(failed.stderr, /Rules unavailable/);
+  assert.deepEqual(snapshot(file, f.paths.state), before);
+  assert.equal(failed.status, 1);
+  assert.doesNotMatch(failed.stdout, /setup status/);
+  fs.writeFileSync(runtime, original);
+  fs.writeFileSync(path.join(f.plugin, 'lib/setup/refresh.js'), 'throw Error("Setup unavailable");');
+  assert.equal(await hook(f, event), expected);
+  assert.deepEqual(snapshot(file, f.paths.state), before);
+});
 
 for (const [host, id, invalid] of [
   ['codex', 'codex.prompt', 'model_instructions_file = 123\n'],

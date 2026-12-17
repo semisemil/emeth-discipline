@@ -3,15 +3,21 @@
 const os = require('node:os');
 const path = require('node:path');
 
-function name(env = process.env, { fallback = 'codex' } = {}) {
-  if (env.ANTIGRAVITY_AGENT === '1' || Boolean(env.ANTIGRAVITY_CONVERSATION_ID || env.ANTIGRAVITY_APP_DATA_DIR)) return 'antigravity';
+function activeHost(env = process.env) {
+  if (env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_CONVERSATION_ID) return 'antigravity';
   // Codex also supplies CLAUDE_PLUGIN_* compatibility variables.
   if (env.PLUGIN_DATA || env.PLUGIN_ROOT) return 'codex';
   if (env.CLAUDE_PLUGIN_DATA || env.CLAUDE_PLUGIN_ROOT) return 'claude';
   const codexSession = Boolean(env.CODEX_THREAD_ID);
   const claudeSession = env.CLAUDECODE === '1';
   if (codexSession !== claudeSession) return codexSession ? 'codex' : 'claude';
-  return fallback; // Existing standalone callers retain the Codex fallback.
+  return null;
+}
+
+function name(env = process.env, { fallback = 'codex' } = {}) {
+  // Standalone callers may infer a workspace from a directory. Setup needs an active session.
+  if (env.ANTIGRAVITY_APP_DATA_DIR) return 'antigravity';
+  return activeHost(env) ?? fallback;
 }
 
 function dataDir(options = {}) {
@@ -45,4 +51,4 @@ function displayPath(value) {
   return /^[A-Za-z]:\\/.test(value) ? value.replaceAll('\\','/') : value;
 }
 
-module.exports = { name, dataDir, logDir, commandQuoter, displayPath };
+module.exports = { name, activeHost, dataDir, logDir, commandQuoter, displayPath };

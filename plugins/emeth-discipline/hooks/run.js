@@ -10,12 +10,12 @@ async function run(input) {
   if (!['SessionStart', 'SubagentStart', 'UserPromptSubmit'].includes(event)) return {};
   const contexts = [];
   const response = {};
-  let failure;
+  let rules, failure;
 
   try {
     const runtime = require('../lib/rules-runtime');
-    const context = event !== 'UserPromptSubmit' ? runtime.load(input) : runtime.reload(input);
-    if (context) contexts.push(context);
+    rules = event !== 'UserPromptSubmit' ? runtime.load(input) : runtime.reload(input);
+    if (rules) contexts.push(rules);
   } catch (error) {
     logDiagnostic({
       hook: 'load-emeth',
@@ -25,7 +25,7 @@ async function run(input) {
     failure = error;
   }
 
-  if (event === 'SessionStart') {
+  if (event === 'SessionStart' && rules) {
     try {
       const { notice } = require('../lib/setup/refresh').refresh(input);
       if (notice) contexts.push(notice);
@@ -64,6 +64,8 @@ async function run(input) {
 }
 
 async function main() {
+  // Only Codex and Claude launch run.js directly. Antigravity calls run() from its own entrypoint.
+  delete process.env.ANTIGRAVITY_APP_DATA_DIR;
   const raw = fs.readFileSync(0, 'utf8');
   const input = raw.trim() ? JSON.parse(raw) : {};
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a hook event object.');

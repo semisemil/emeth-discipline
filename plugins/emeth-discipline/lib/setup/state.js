@@ -7,8 +7,8 @@ const {
 } = require('./contracts');
 const { buildPlan } = require('./plan');
 const { readText, fileHash } = require('./patch');
-const { readState, pendingJournal, writeJson, withSetupLock } = require('./storage');
-const { recoverLocked, writeRecoveryGuide, journalEntries, applyEntry } = require('./recovery');
+const { readState, transactionPaths, writeJson, withSetupLock } = require('./storage');
+const { recoverLocked, prepareGuide, transactionTemps, journalEntries, applyEntry } = require('./recovery');
 
 function commit(paths, state, stateHash, prepared, options) {
   const { result, key, entry, operations } = prepared;
@@ -22,20 +22,32 @@ function commit(paths, state, stateHash, prepared, options) {
   const entries = journalEntries(operations);
   const transactionId = crypto.randomUUID();
   if (stateHash !== fileHash(readText(paths.state))) return { status: 'conflict', host, reason: 'replan' };
-  next.transactionId = transactionId;
+  // Commit markers belong to journal slots. A second host must not replace
+  // the marker for an outstanding journal, including one from an older install.
+  if (paths.scoped) (next.hostTransactions ??= {})[host] = transactionId;
+  else next.transactionId = transactionId;
+  const guide = prepareGuide(paths, host, next, transactionId);
+  (next.guides ??= {})[host] = guide.record;
+  const journal = { schemaVersion: SCHEMA_VERSION, transactionId, host, root, entries,
+    ids: prepared.touched, guide: guide.record, temps: transactionTemps(paths, entries, transactionId) };
   const retained = [];
+  const completed = { ...result, status: 'applied-pending-session', recoveryGuide: guide.file, retained };
   try {
-    writeJson(paths.journal, { schemaVersion: SCHEMA_VERSION, transactionId, host, root, entries }, null);
+    writeJson(paths.journal, journal, null, transactionId);
+    // A first install needs manual instructions before any host setting can change.
+    // During restore keep the old instructions until references have been removed.
+    if (!state.hosts[key]) guide.write();
     for (const [i, entry] of entries.entries()) {
-      if (applyEntry(entry, operations[i].value, host, options) === 'retained') retained.push(entry.file);
+      if (applyEntry(entry, operations[i].value, journal, options) === 'retained') retained.push(entry.file);
     }
-    writeRecoveryGuide(host, next, options);
-    writeJson(paths.state, next, stateHash);
+    if (state.hosts[key]) guide.write();
+    writeJson(paths.state, next, stateHash, transactionId);
     fs.unlinkSync(paths.journal);
-    return { ...result, status: 'applied-pending-session', retained };
+    return completed;
   } catch {
     if (!fs.existsSync(paths.journal)) return { status: 'conflict', host, reason: 'check-write-access' };
-    return recoverLocked(paths, options);
+    const recovery = recoverLocked(paths, options);
+    return recovery.status === 'unchanged' ? completed : recovery;
   }
 }
 
@@ -45,7 +57,6 @@ function transact(request, options, restoring) {
   let journal;
   try {
     const paths = setupPaths(options);
-    journal = paths.journal;
     const key = hostKey(host, hostRoot(host, options));
     const initial = readState(options);
     if (initial.schemaVersion !== SCHEMA_VERSION) return { status: 'unsupported', host, reason: 'state-schema' };
@@ -61,18 +72,24 @@ function transact(request, options, restoring) {
       if (!result.planDigest) return result;
       if (request.expect !== result.planDigest) return { ...result, status: 'conflict', reason: 'replan' };
     }
-    return withSetupLock(paths => {
+    return withSetupLock(storage => {
+      const paths = transactionPaths(storage, host);
+      journal = paths.journal;
       const stateHash = fileHash(readText(paths.state));
       const state = readState(options);
       if (state.schemaVersion !== SCHEMA_VERSION) return { status: 'unsupported', host, reason: 'state-schema' };
-      const pending = pendingJournal(paths);
+      const { pending } = paths;
       if (pending) {
         if (options.refresh || pending.interruptedHost !== host) return { host, ...pending };
-        return recoverLocked(paths, options);
+        const recovered = recoverLocked(paths, options, restoring ? request : undefined);
+        if (recovered.status !== 'unchanged') {
+          if (!recovered.released) return recovered;
+          if (!state.hosts[key]) return { status: 'applied-pending-session', host, selectedIds: [] };
+        }
       }
       if (restoring) {
         const deselect = request.select === undefined ? state.hosts[key]?.selectedIds ?? [] : request.select;
-        request = { host, deselect, release: request.release, expect: request.expect };
+        request = { host, deselect, release: request.release === true ? deselect : request.release, expect: request.expect };
       }
       const prepared = buildPlan(request, options, state);
       const { result } = prepared;
@@ -110,7 +127,7 @@ function updateConflict({ host, id, active }, options = {}) {
   return withSetupLock(paths => {
     const state = readState(options);
     if (state.schemaVersion !== SCHEMA_VERSION) return { status: 'unsupported', notify: false };
-    if (fs.existsSync(paths.journal)) return { status: 'recovery-needed', notify: false };
+    if (transactionPaths(paths, host).pending) return { status: 'recovery-needed', notify: false };
     const root = normalizePath(hostRoot(host, options));
     const entry = state.hosts[hostKey(host, root)];
     const key = conflictKey(host, root, id);

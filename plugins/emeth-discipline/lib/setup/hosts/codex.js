@@ -30,13 +30,14 @@ function cache(root) {
 }
 
 function discover({ root, env }) {
+  return { version: env.CODEX_VERSION, pluginDir: cache(root) };
+}
+
+function enabled({ root }) {
   const flag = switches(readText(path.join(root, 'config.toml')));
-  const enabled = flag('plugins', pluginId, 'enabled') === true;
-  return {
-    version: env.CODEX_VERSION, pluginDir: cache(root),
-    enabled: enabled && flag('features', 'hooks') !== false && flag('features', 'codex_hooks') !== false &&
-      flag('hooks', 'state', pluginId + ':hooks/codex-hooks.json:session_start:0:0', 'enabled') !== false,
-  };
+  return flag('plugins', pluginId, 'enabled') === true && flag('features', 'hooks') !== false &&
+    flag('features', 'codex_hooks') !== false &&
+    flag('hooks', 'state', pluginId + ':hooks/codex-hooks.json:session_start:0:0', 'enabled') !== false;
 }
 
 function inspect(ctx) {
@@ -80,4 +81,4 @@ function verify(ctx) {
   };
 }
 
-module.exports = defineHost('codex', { command: 'codex', discover, inspect, propose, verify });
+module.exports = defineHost('codex', { command: 'codex', discover, enabled, inspect, propose, verify });

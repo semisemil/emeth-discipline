@@ -4,6 +4,15 @@ const { isDeepStrictEqual } = require('node:util');
 const { hostRoot, normalizePath, PASEO_PROVIDER } = require('../contracts');
 const { ownership, current, executable, normalizeHostOptions } = require('./index');
 
+function referencesAgent(target) {
+  const { value: providers } = current({ ...target, key: ['agents', 'providers'] });
+  return Object.values(providers || {}).some(provider => {
+    const args = provider?.command;
+    return Array.isArray(args) && args.some((arg, i) => arg === '--agent=emeth' ||
+      (arg === '--agent' && args[i + 1] === 'emeth'));
+  });
+}
+
 function inspect(ctx) {
   let state;
   try { state = ownership(ctx, ctx.targets.provider[0]); }
@@ -70,4 +79,4 @@ function verify(ctx) {
   };
 }
 
-module.exports = { inspect, propose, verify };
+module.exports = { inspect, propose, verify, referencesAgent };
