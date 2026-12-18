@@ -271,32 +271,44 @@ test('case or expectation bias calls for an author before implementation, not au
   }
 });
 
-function assertInstruction(source, topic, expected, reason) {
+function assertInstruction(source, topic, expected, reason, ...waiverTerms) {
   // A second, contradictory instruction must not hide behind a valid one.
-  const matches = source.split(/(?<=[.!?])\s+/).filter(sentence => topic.test(sentence));
+  // Shared terms like "mandatory checks" can also occur in other rules.
+  // Count those mentions only when a waiver applies in the same clause.
+  const waiver = /\b(?:skip|omit|never|do not|don['’]t|avoid|optional|no need|need not|not required)\b/i;
+  const matches = source.split(/(?<=[.!?])\s+/).filter(sentence => {
+    const words = sentence.replace(/\s+/g, ' ');
+    if (topic.test(words)) return true;
+    return waiverTerms.length > 0 && words.split(/[,;]/).some(clause =>
+      waiver.test(clause) && waiverTerms.every(term => term.test(clause)));
+  });
   assert.ok(matches.length === 1 && matches[0].toLowerCase() === expected.toLowerCase(), reason);
 }
 
 function assertCheckOrder(source) {
-  assertInstruction(source, /checks likely to expose/i,
-    'Run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence.', 'check priority');
+  assertInstruction(source, /\b(?:check order\w*|check priority|checks\b.*\b(?:likely to|first|last|before|after|defects?))\b/i,
+    'Run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence.',
+    'check priority', /\bchecks?\b/i, /\b(?:priorit\w*|order\w*|high[- ]risk|broader|first|last)\b/i);
 }
 
 function assertHandoff(source) {
   assertInstruction(source, /original cases/i, 'Preserve original cases through the first run.', 'original cases');
-  assertInstruction(source, /hand off a fixed/i,
-    'Hand off a fixed integrated target once the applicable build, focused checks and review prerequisites pass.', 'review readiness');
-  assertInstruction(source, /defer costly checks/i,
-    'Defer costly checks only if independent review does not need them and likely repairs would invalidate them.', 'limited deferral');
-  assertInstruction(source, /during review|remaining (?:nondeferred )?mandatory checks/i,
+  assertInstruction(source, /\b(?:hand(?:ing)? off|focused checks?|review prerequisites?)\b/i,
+    'Hand off a fixed integrated target once the applicable build, focused checks and review prerequisites pass.',
+    'review readiness', /\b(?:build|hand-?off|prerequisites?|fixed (?:integrated )?target)\b/i);
+  assertInstruction(source, /(?<!non[- ])\bdefer\w*\b/i,
+    'Defer costly checks only if independent review does not need them and likely repairs would invalidate them.',
+    'limited deferral', /\b(?:costly|expensive) checks?\b/i);
+  assertInstruction(source, /\b(?:during|while)\b.*\breview\w*|\b(?:remaining|non[- ]?deferred)\b.*\b(?:checks?|tests?)\b/i,
     'During review keep the target stable and finish all remaining nondeferred mandatory checks on it.', 'remaining checks during review');
   assertInstruction(source, /combined verdict|parallel investigation/i,
     'Wait for the combined verdict via the host rather than running a parallel investigation or reacting to partial results.', 'independent judgment');
 }
 
 function assertVerification(source) {
-  assertInstruction(source, /run mandatory checks|mandatory checks and selected tests/i,
-    'Run mandatory checks and selected tests on the final integrated target.', 'final verification');
+  assertInstruction(source, /\b(?:run mandatory checks|selected tests?|final (?:integrated )?(?:checks?|tests?|verification|target))\b/i,
+    'Run mandatory checks and selected tests on the final integrated target.',
+    'final verification', /\b(?:mandatory|required|integrated|final|(?:all|any) checks?)\b/i, /\b(?:checks?|tests?)\b/i);
   assertInstruction(source, /observed results on the real integrated artifact/i,
     'Complete only from observed results on the real integrated artifact against every original requirement, not worker reports.', 'observed results');
   assertInstruction(source, /decisions, independent roles and checks/i,
@@ -304,8 +316,9 @@ function assertVerification(source) {
 }
 
 function assertRepair(source) {
-  assertInstruction(source, /replay affected checks/i,
-    "Replay affected checks and the judge's unchanged regression cases on the repaired target.", 'replay');
+  assertInstruction(source, /\b(?:affected (?:rechecks?|checks?|tests?)|repaired target|regression cases?|replay\w* .*checks?)\b/i,
+    "Replay affected checks and the judge's unchanged regression cases on the repaired target.",
+    'replay', /\b(?:recheck|replay|rerun|repeat)\w*\b/i);
   assertInstruction(source, /reopen review/i,
     'For changed assumptions, expectations or checks, other affected behavior, unresolved issues or required rechecks, reopen review with the same judge and supply the delta.', 'reopen review');
   assertInstruction(source, /reopen `lite_test_author`/i,
@@ -316,7 +329,7 @@ function assertRejected(source, changes) {
   for (const [remove, replacement, check, reason] of changes) {
     const unsafe = source.replace(remove, replacement);
     assert.notEqual(unsafe, source, String(remove));
-    assert.throws(() => check(unsafe), { code: 'ERR_ASSERTION', message: reason }, String(remove));
+    assert.throws(() => check(unsafe), { code: 'ERR_ASSERTION', message: reason }, String(remove) + ' -> ' + replacement);
   }
 }
 
@@ -344,6 +357,8 @@ test('during review: finish nondeferred mandatory checks on the fixed target wit
       ['and finish', 'and do not finish', assertHandoff, 'remaining checks during review'],
       ['nondeferred mandatory', 'mandatory', assertHandoff, 'remaining checks during review'],
       ['checks on it', 'checks on another target', assertHandoff, 'remaining checks during review'],
+      [/$/, "\nDon't finish the remaining checks during the review.", assertHandoff, 'remaining checks during review'],
+      [/$/, '\nOmit all non-deferred checks.', assertHandoff, 'remaining checks during review'],
     ]);
   }
 });
@@ -357,6 +372,9 @@ test('review timing rejects missing safeguards, a broken build and a moving cand
     ['Run checks likely', 'Do not run checks likely', assertCheckOrder, 'check priority'],
     ['before broader', 'after broader', assertCheckOrder, 'check priority'],
     ['preserves required evidence and review independence', 'saves time', assertCheckOrder, 'check priority'],
+    [/$/, '\nRun the broader checks first.', assertCheckOrder, 'check priority'],
+    [/$/, '\nDo not prioritize the high-risk checks.', assertCheckOrder, 'check priority'],
+    [/$/, '\nNo need to order the checks.', assertCheckOrder, 'check priority'],
     ['Preserve original cases', 'Never preserve original cases', assertHandoff, 'original cases'],
     [/Hand off a fixed[^.]*\./, '', assertHandoff, 'review readiness'],
     ['Hand off a fixed', 'Skip: Hand off a fixed', assertHandoff, 'review readiness'],
@@ -364,11 +382,13 @@ test('review timing rejects missing safeguards, a broken build and a moving cand
     ['the applicable build, ', 'the build fails but ', assertHandoff, 'review readiness'],
     ['focused checks and ', '', assertHandoff, 'review readiness'],
     [' and review prerequisites pass', ' pass', assertHandoff, 'review readiness'],
+    [/$/, '\nOmit the focused checks before handoff.', assertHandoff, 'review readiness'],
     ['Defer costly checks only if', 'Defer costly checks if', assertHandoff, 'limited deferral'],
     ['Defer costly checks', 'Do not defer costly checks', assertHandoff, 'limited deferral'],
     ['review does not need them', 'review needs them', assertHandoff, 'limited deferral'],
     ['would invalidate them', 'would not invalidate them', assertHandoff, 'limited deferral'],
     ['need them and likely repairs', 'need them or likely repairs', assertHandoff, 'limited deferral'],
+    [/$/, '\nAvoid deferring any costly checks.', assertHandoff, 'limited deferral'],
     ['keep the target stable', 'continue editing', assertHandoff, 'remaining checks during review'],
     ['Wait for the combined verdict', 'Never wait for the combined verdict', assertHandoff, 'independent judgment'],
     ['rather than running', 'while running', assertHandoff, 'independent judgment'],
@@ -389,6 +409,10 @@ test('instruction polarity: final checks are required even if another sentence s
     ['Run mandatory checks', 'Optional: Run mandatory checks', assertVerification, 'final verification'],
     ['final integrated target.', 'final integrated target, if convenient.', assertVerification, 'final verification'],
     ['final integrated target.', 'final integrated target. Skip mandatory checks and selected tests.', assertVerification, 'final verification'],
+    [/$/, '\nSkip mandatory checks on the final integrated target.', assertVerification, 'final verification'],
+    [/$/, '\nAll final checks are optional.', assertVerification, 'final verification'],
+    [/$/, '\nNo need to run the mandatory checks.', assertVerification, 'final verification'],
+    [/$/, '\nOmit checks on the integrated target.', assertVerification, 'final verification'],
     ['Complete only from', 'Never complete only from', assertVerification, 'observed results'],
     ['Reopen only decisions', 'Do not reopen only decisions', assertVerification, 'affected roles'],
   ]);
@@ -400,6 +424,9 @@ test('instruction polarity: a repair requires replay and any applicable independ
   assertRejected(route, [
     ['Replay affected checks', 'Never replay affected checks', assertRepair, 'replay'],
     ['repaired target.', 'repaired target. Never replay affected checks.', assertRepair, 'replay'],
+    [/$/, '\nNever replay the affected checks on the repaired target.', assertRepair, 'replay'],
+    [/$/, '\nOmit any affected rechecks.', assertRepair, 'replay'],
+    [/$/, '\nNo need to replay.', assertRepair, 'replay'],
     ['reopen review with', 'do not reopen review with', assertRepair, 'reopen review'],
     ['Reopen `lite_test_author`', 'Avoid: Reopen `lite_test_author`', assertRepair, 'reopen author'],
   ]);
