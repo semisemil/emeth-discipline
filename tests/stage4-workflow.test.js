@@ -271,26 +271,58 @@ test('case or expectation bias calls for an author before implementation, not au
   }
 });
 
+function assertInstruction(source, topic, expected, reason) {
+  // A second, contradictory instruction must not hide behind a valid one.
+  const matches = source.split(/(?<=[.!?])\s+/).filter(sentence => topic.test(sentence));
+  assert.ok(matches.length === 1 && matches[0].toLowerCase() === expected.toLowerCase(), reason);
+}
+
 function assertCheckOrder(source) {
-  assert.match(source,
-    /run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence/i, 'check priority');
+  assertInstruction(source, /checks likely to expose/i,
+    'Run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence.', 'check priority');
 }
 
 function assertHandoff(source) {
-  assert.match(source,
-    /hand off a fixed integrated target once the applicable build, focused checks and review prerequisites pass/i, 'review readiness');
-  assert.match(source,
-    /defer costly checks only if independent review does not need them and likely repairs would invalidate them/i, 'limited deferral');
-  assert.match(source, /during review keep the target stable/i, 'stable review target');
-  assert.match(source, /wait for the combined verdict.*rather than running a parallel investigation/i, 'independent judgment');
+  assertInstruction(source, /original cases/i, 'Preserve original cases through the first run.', 'original cases');
+  assertInstruction(source, /hand off a fixed/i,
+    'Hand off a fixed integrated target once the applicable build, focused checks and review prerequisites pass.', 'review readiness');
+  assertInstruction(source, /defer costly checks/i,
+    'Defer costly checks only if independent review does not need them and likely repairs would invalidate them.', 'limited deferral');
+  assertInstruction(source, /during review|remaining (?:nondeferred )?mandatory checks/i,
+    'During review keep the target stable and finish all remaining nondeferred mandatory checks on it.', 'remaining checks during review');
+  assertInstruction(source, /combined verdict|parallel investigation/i,
+    'Wait for the combined verdict via the host rather than running a parallel investigation or reacting to partial results.', 'independent judgment');
+}
+
+function assertVerification(source) {
+  assertInstruction(source, /run mandatory checks|mandatory checks and selected tests/i,
+    'Run mandatory checks and selected tests on the final integrated target.', 'final verification');
+  assertInstruction(source, /observed results on the real integrated artifact/i,
+    'Complete only from observed results on the real integrated artifact against every original requirement, not worker reports.', 'observed results');
+  assertInstruction(source, /decisions, independent roles and checks/i,
+    'Reopen only decisions, independent roles and checks affected by new evidence, changed expectations or repairs.', 'affected roles');
+}
+
+function assertRepair(source) {
+  assertInstruction(source, /replay affected checks/i,
+    "Replay affected checks and the judge's unchanged regression cases on the repaired target.", 'replay');
+  assertInstruction(source, /reopen review/i,
+    'For changed assumptions, expectations or checks, other affected behavior, unresolved issues or required rechecks, reopen review with the same judge and supply the delta.', 'reopen review');
+  assertInstruction(source, /reopen `lite_test_author`/i,
+    'Reopen `lite_test_author` if new evidence or changed expectations require independent judgment about cases or expected outcomes.', 'reopen author');
+}
+
+function assertRejected(source, changes) {
+  for (const [remove, replacement, check, reason] of changes) {
+    const unsafe = source.replace(remove, replacement);
+    assert.notEqual(unsafe, source, String(remove));
+    assert.throws(() => check(unsafe), { code: 'ERR_ASSERTION', message: reason }, String(remove));
+  }
 }
 
 test('fast suite: finish focused checks on a fixed target before handing it off', () => {
   const route = output(guide, ['route', 'feature']);
-  for (const source of [roles, route]) {
-    assert.match(source, /preserve original cases through the first run/i);
-    assertHandoff(source);
-  }
+  for (const source of [roles, route]) assertHandoff(source);
   for (const source of [workflow, route]) assertCheckOrder(source);
 });
 
@@ -299,40 +331,78 @@ test('costly suite: review can precede checks that repairs would invalidate, not
   assert.doesNotMatch(route, /finish (?:all |the )?integrated checks[^.]*before handing off/i, 'no unconditional full-suite gate');
   assertCheckOrder(route);
   assertHandoff(route);
-  assert.match(workflow, /run mandatory checks and selected tests on the final integrated target/i);
-  assert.match(route, /complete only from observed results on the real integrated artifact/i);
+  for (const source of [workflow, route]) assertVerification(source);
+});
+
+test('during review: finish nondeferred mandatory checks on the fixed target without duplicating the judge', () => {
+  const route = output(guide, ['route', 'feature', '--coupled']);
+  for (const source of [roles, route]) {
+    assertHandoff(source);
+    assertRejected(source, [
+      [/ and finish all remaining[^.]+/, '', assertHandoff, 'remaining checks during review'],
+      ['During review', 'After review', assertHandoff, 'remaining checks during review'],
+      ['and finish', 'and do not finish', assertHandoff, 'remaining checks during review'],
+      ['nondeferred mandatory', 'mandatory', assertHandoff, 'remaining checks during review'],
+      ['checks on it', 'checks on another target', assertHandoff, 'remaining checks during review'],
+    ]);
+  }
 });
 
 test('review timing rejects missing safeguards, a broken build and a moving candidate', () => {
   const route = output(guide, ['route', 'tailored']);
   assertCheckOrder(route);
   assertHandoff(route);
-  for (const [remove, replacement, check, reason] of [
+  assertRejected(route, [
     [/Run checks likely[^.]*\./, '', assertCheckOrder, 'check priority'],
+    ['Run checks likely', 'Do not run checks likely', assertCheckOrder, 'check priority'],
+    ['before broader', 'after broader', assertCheckOrder, 'check priority'],
     ['preserves required evidence and review independence', 'saves time', assertCheckOrder, 'check priority'],
+    ['Preserve original cases', 'Never preserve original cases', assertHandoff, 'original cases'],
     [/Hand off a fixed[^.]*\./, '', assertHandoff, 'review readiness'],
+    ['Hand off a fixed', 'Skip: Hand off a fixed', assertHandoff, 'review readiness'],
     ['fixed integrated target', 'moving candidate', assertHandoff, 'review readiness'],
     ['the applicable build, ', 'the build fails but ', assertHandoff, 'review readiness'],
     ['focused checks and ', '', assertHandoff, 'review readiness'],
     [' and review prerequisites pass', ' pass', assertHandoff, 'review readiness'],
     ['Defer costly checks only if', 'Defer costly checks if', assertHandoff, 'limited deferral'],
+    ['Defer costly checks', 'Do not defer costly checks', assertHandoff, 'limited deferral'],
+    ['review does not need them', 'review needs them', assertHandoff, 'limited deferral'],
+    ['would invalidate them', 'would not invalidate them', assertHandoff, 'limited deferral'],
     ['need them and likely repairs', 'need them or likely repairs', assertHandoff, 'limited deferral'],
-    ['keep the target stable', 'continue editing', assertHandoff, 'stable review target'],
+    ['keep the target stable', 'continue editing', assertHandoff, 'remaining checks during review'],
+    ['Wait for the combined verdict', 'Never wait for the combined verdict', assertHandoff, 'independent judgment'],
     ['rather than running', 'while running', assertHandoff, 'independent judgment'],
-  ]) {
-    const unsafe = route.replace(remove, replacement);
-    assert.notEqual(unsafe, route, String(remove));
-    assert.throws(() => check(unsafe), { code: 'ERR_ASSERTION', message: reason }, String(remove));
-  }
+  ]);
 });
 
 test('late integration failure: replay affected checks and reopen affected judgments after repair', () => {
   const route = output(guide, ['route', 'bug-fix', '--large']);
-  assert.match(route, /run mandatory checks and selected tests on the final integrated target/i, 'final verification');
-  assert.match(route, /reopen only decisions, independent roles and checks affected by new evidence, changed expectations or repairs/i);
-  assert.match(route, /replay affected checks and the judge's unchanged regression cases on the repaired target/i);
-  assert.match(route, /changed assumptions, expectations or checks, other affected behavior.*reopen review with the same judge.*delta/i);
-  assert.match(route, /reopen .*lite_test_author.*new evidence.*independent judgment about cases or expected outcomes/i);
+  assertVerification(route);
+  for (const source of [roles, route]) assertRepair(source);
+});
+
+test('instruction polarity: final checks are required even if another sentence says otherwise', () => {
+  const route = output(guide, ['route', 'feature']);
+  assertVerification(route);
+  assertRejected(route, [
+    ['Run mandatory checks', 'Do not run mandatory checks', assertVerification, 'final verification'],
+    ['Run mandatory checks', 'Optional: Run mandatory checks', assertVerification, 'final verification'],
+    ['final integrated target.', 'final integrated target, if convenient.', assertVerification, 'final verification'],
+    ['final integrated target.', 'final integrated target. Skip mandatory checks and selected tests.', assertVerification, 'final verification'],
+    ['Complete only from', 'Never complete only from', assertVerification, 'observed results'],
+    ['Reopen only decisions', 'Do not reopen only decisions', assertVerification, 'affected roles'],
+  ]);
+});
+
+test('instruction polarity: a repair requires replay and any applicable independent rechecks', () => {
+  const route = output(guide, ['route', 'bug-fix', '--large']);
+  assertRepair(route);
+  assertRejected(route, [
+    ['Replay affected checks', 'Never replay affected checks', assertRepair, 'replay'],
+    ['repaired target.', 'repaired target. Never replay affected checks.', assertRepair, 'replay'],
+    ['reopen review with', 'do not reopen review with', assertRepair, 'reopen review'],
+    ['Reopen `lite_test_author`', 'Avoid: Reopen `lite_test_author`', assertRepair, 'reopen author'],
+  ]);
 });
 
 test('packaged prompts exclude local runs and published task identifiers', () => {
