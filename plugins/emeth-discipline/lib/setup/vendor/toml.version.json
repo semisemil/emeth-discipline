@@ -1,9 +1,0 @@
-{
-  "name": "toml-eslint-parser",
-  "version": "1.0.3",
-  "source": "https://www.npmjs.com/package/toml-eslint-parser/v/1.0.3",
-  "license": "MIT",
-  "integrity": "sha512-A5F0cM6+mDleacLIEUkmfpkBbnHJFV1d2rprHU2MXNk7mlxHq2zGojA+SRvQD1RoMo9gqjZPWEaKG4v1BQ48lw==",
-  "subset": "lib/index.mjs from //#region src/internal-utils/index.ts to before //#region src/visitor-keys.ts, with a CommonJS export of TOMLParser.",
-  "sha256": "f15b17d1d41e4abe3d8b8bc58162da9b6821021d7ad8b6f2d973545e8404f4a9"
-}

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const { activeHost } = require('../host');
 const {
-  ITEMS, SCHEMA_VERSION, pluginVersion, compareVersions, hostKey, hostRoot, setupPaths,
+  HOSTS, ITEMS, SCHEMA_VERSION, pluginVersion, compareVersions, hostKey, hostRoot, setupPaths,
   targetsFor, targetKey, conflictKey,
 } = require('./contracts');
 const { readState, applyPlan, updateConflict } = require('./state');
@@ -16,7 +16,7 @@ function refresh(input, options = {}) {
       ['resume', 'compact'].includes(input.session_source || input.source)) return unchanged;
   const env = options.env || process.env;
   const host = activeHost(env);
-  if (!host) return unchanged;
+  if (!HOSTS.includes(host)) return unchanged;
   const paths = setupPaths(options);
   if (!fs.existsSync(paths.state)) return unchanged;
   const state = readState(options);
@@ -27,7 +27,7 @@ function refresh(input, options = {}) {
   if (!entry?.selectedIds.length || compareVersions(version, entry.lastPluginVersion) < 0) return unchanged;
   if (transactionPaths(paths, host).pending) return unchanged;
   const targets = targetsFor(host, options);
-  const hostVersion = { codex: env.CODEX_VERSION, claude: env.CLAUDE_CODE_VERSION, antigravity: env.ANTIGRAVITY_VERSION }[host];
+  const hostVersion = { claude: env.CLAUDE_CODE_VERSION, antigravity: env.ANTIGRAVITY_VERSION }[host];
   const maintenance = { ...options, refresh: true, adapter: options.adapter || createHostPlanAdapter(host, options) };
   const notices = [];
   const results = [];

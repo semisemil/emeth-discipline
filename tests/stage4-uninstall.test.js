@@ -60,41 +60,30 @@ for (const existing of ['unowned', 'edited']) test('P5 preserve ' + existing + '
   assert.doesNotMatch(read(f.cli('status', '--host', 'claude').recoveryGuide), /skillOverrides\.simplify/);
 });
 
-test('after uninstall, the guide restores an exact original Codex path without touching a profile, comments or credentials', t => {
-  const f = installedSetup(t);
-  const previous = path.join(f.home, '기존 instructions.md');
-  fs.writeFileSync(previous, 'private instructions');
-  const original = 'model_instructions_file = ' + JSON.stringify(previous) + ' # my file\r\n' +
-    'api_key = "PRIVATE_TOKEN"\r\n' + read(f.config) + '[profiles.other]\nmodel_instructions_file = "profile.md"\n';
-  fs.writeFileSync(f.config, original);
-  f.apply('codex', '--select', 'codex.prompt', '--replace');
-  const guide = uninstall(f, 'codex');
-  const [, config, value, installed] = /^- (.+) → model_instructions_file: Restore the previous value (.+)\. Installed: (.+)\.$/m.exec(guide);
-  const [, file, expected] = /^- (.+) — ([a-f0-9]{64})$/m.exec(guide);
-  assert.equal(JSON.parse(installed), file);
-  assert.equal(JSON.parse(value), previous);
-  const reference = 'model_instructions_file = ' + installed;
-  assert.ok(read(config).startsWith(reference));
-  fs.writeFileSync(config, read(config).replace(reference, 'model_instructions_file = ' + value));
-  assert.equal(read(config), original);
-  assert.equal(hash(file), expected);
-  fs.unlinkSync(file);
-  assert.equal(read(previous), 'private instructions');
-  assert.equal(fs.existsSync(file), false);
-});
+for (const previous of ['개인 에이전트', undefined]) {
+  test('after uninstall, restore the ' + (previous ? 'previous' : 'absent') + ' Claude agent using only the guide', t => {
+    const f = installedSetup(t, 'claude');
+    const original = { ...JSON.parse(read(f.settings)), ...(previous && { agent: previous }), other: { agent: 'untouched' } };
+    fs.writeFileSync(f.settings, JSON.stringify(original));
+    f.apply('claude', '--select', 'claude.agent', ...(previous ? ['--replace'] : []));
+    const guide = uninstall(f, 'claude');
+    const [, config, key, action, installed] = /^- (.+) → (\w+): (.+)\. Installed: (.+)\.$/m.exec(guide);
+    const current = JSON.parse(read(config));
+    assert.equal(current[key], JSON.parse(installed));
+    if (action === 'Delete this newly added key') delete current[key];
+    else current[key] = JSON.parse(/^Restore the previous value (.+)$/.exec(action)[1]);
+    fs.writeFileSync(config, JSON.stringify(current));
+    assert.deepEqual(JSON.parse(read(f.settings)), original);
+  });
+}
 
-test('an originally absent top-level key is deleted, but the edited managed file is kept', t => {
-  const f = installedSetup(t);
-  const original = read(f.config);
-  f.apply('codex', '--select', 'codex.prompt');
-  const guide = uninstall(f, 'codex');
-  const [, config, key, installed] = /^- (.+) → (\w+): Delete this newly added key\. Installed: (.+)\.$/m.exec(guide);
+test('an edited agent survives manual cleanup after uninstall', t => {
+  const f = installedSetup(t, 'antigravity');
+  f.apply('antigravity', '--select', 'antigravity.agent');
+  const guide = uninstall(f, 'antigravity');
   const [, file, expected] = /^- (.+) — ([a-f0-9]{64})$/m.exec(guide);
+  assert.equal(hash(file), expected);
   fs.writeFileSync(file, 'keep my changes');
-  const reference = key + ' = ' + installed + '\n';
-  assert.ok(read(config).startsWith(reference));
-  fs.writeFileSync(config, read(config).slice(reference.length));
-  assert.equal(read(config), original);
   assert.notEqual(hash(file), expected);
   assert.equal(read(file), 'keep my changes');
 });

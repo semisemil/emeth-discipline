@@ -1,7 +1,7 @@
 {
   "shared": {
     "dashboard/registry.js": "0d226f99f0d1940e63a64081863a81f730e6f34c6f76ff04a922009c44092620",
-    "hooks/run.js": "a98729511fb368767ac85786bd56fc66a0e1b75ac6fd47e9dc59e82d37310705",
+    "hooks/run.js": "a721d661c54c8e41cafc3ca2fd5562cf395e0baa72e9e09da0d123d7baf1b63f",
     "lib/document-roots.js": "b64c3eb0cccbb45f5c8a1d3e5913db73750c9f5b0cdb051811d2a6daab3b1e0a",
     "lib/file-lock.js": "4d9617c972764cd07919c4f59c233a37567445d70450d31900cea4021141b38d",
     "lib/host.js": "6ea1422fdb4a8a418ee016fd4769d01f4a5e494357dc17441c88857b131c3f11",
@@ -9,7 +9,7 @@
     "lib/rules-runtime.js": "a3a8334b4701fdba2c414bbb8b7ce22f235a9b9a8676ed3a7862dd747cc4e924",
     "lib/rules-state.js": "636afa25b49dc5c7f475405db37546a60fb1adb2278798089c4e585b64e6c3e0",
     "lib/settings.js": "80e14975f9c8a1184ad72ebf7a5b979e2d4b6e590bf8f453aa7a71afcfbebd3a",
-    "lib/work-records-policy.js": "f04eb942f13545066d8d911ee3ffc976ed031ba089a1f16e8dbeeec2857c3d8c",
+    "lib/work-records-policy.js": "8ef350b8b1bb6c4f4ba118eb046ad97398a79179b9bc56adb7252505f55d0ed4",
     "skills/architecture-memory/scripts/storage.js": "8770814205d6c370f06aae9d13a4d71b1dafbe0e27151c1c74e1a6609fddf3bc",
     "skills/issue-ledger/lib/issue-model.js": "475490ad3248d80f2a5208ae09f0a96e7df497ca3200afbaaf5944c3bdd815fe"
   },

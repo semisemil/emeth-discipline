@@ -5,9 +5,9 @@ const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const {
-  SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, targetsFor, targetKey, hostKey, hostRoot, normalizePath, physicalRoot, setupPaths, redact,
+  SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, targetsFor, targetKey, hostKey, hostRoot, normalizePath, setupPaths, redact,
 } = require('./contracts');
-const { readText, patchKey, visitTomlValues, fileHash, temporaryPath, atomicWrite, assertHash } = require('./patch');
+const { readText, patchKey, fileHash, temporaryPath, atomicWrite, assertHash } = require('./patch');
 const { readState, ownedGuide, journalGuide, transactionPaths, withSetupLock, writeJson } = require('./storage');
 const { observe } = require('./plan');
 
@@ -34,7 +34,6 @@ function guideContent(host, state, entries = []) {
     ...(pending.size ? ['During an interrupted update, either the installed or pending value can be present.'] : []),
     'Remove configuration references first. Keep unrelated settings and credentials intact.',
     'Values below use JSON quoting.',
-    ...(host === 'codex' ? ['For TOML, edit only the top-level key, not a profile or table.'] : []),
     ...(host === 'antigravity' ? ['For a provider, check the complete object, not just its command. Keep the default provider.'] : []), '',
   ];
   for (const target of targets.filter(t => t.kind !== 'managed')) {
@@ -87,25 +86,6 @@ function transactionTemps(paths, entries, transactionId) {
   return [...dirs].map(dir => temporaryPath(dir, transactionId));
 }
 
-// A restored original setting, a profile, or a user-created Paseo provider
-// can still reference an owned file. Ambiguity is not permission to delete.
-function retainedReference(target, host, options, paseoRoots) {
-  if (host === 'codex') {
-    const config = targetsFor(host, options).prompt[1];
-    const managed = normalizePath(physicalRoot(target.file));
-    let retained = false;
-    visitTomlValues(readText(config.file), (key, value) => {
-      if (retained || key.at(-1) !== config.key[0] || typeof value !== 'string') return;
-      if (key.length !== 1 && !(key.length === 3 && key[0] === 'profiles')) return;
-      const resolved = path.resolve(path.dirname(config.file), value);
-      retained = normalizePath(physicalRoot(resolved)) === managed;
-    });
-    return retained ? { retained: target.file } : undefined;
-  }
-  const notice = require('./hosts/paseo').retentionNotice(options, paseoRoots);
-  if (notice) return { retained: target.file, notice };
-}
-
 function matches(current, wanted) {
   return current.exists === wanted.exists && isDeepStrictEqual(current.value, wanted.value);
 }
@@ -130,7 +110,7 @@ function journalEntries(operations) {
   return entries;
 }
 
-function applyEntry(entry, value, { host, transactionId, paseoRoots }, options, inverse = false) {
+function applyEntry(entry, value, { transactionId, paseoRoots }, options, inverse = false) {
   const { file, kind, key, before, after } = entry;
   if (inverse && matches(before, after)) return;
   const text = readText(file);
@@ -149,8 +129,9 @@ function applyEntry(entry, value, { host, transactionId, paseoRoots }, options, 
     return;
   }
   if (kind === 'managed' && !desired.exists) {
-    const retained = retainedReference(entry, host, options, paseoRoots);
-    if (retained) return retained;
+    // A user provider may still select the agent after our own provider is removed.
+    const notice = require('./hosts/paseo').retentionNotice(options, paseoRoots);
+    if (notice) return { retained: file, notice };
     assertHash(file, expected.value);
     fs.unlinkSync(file);
     return;
@@ -215,8 +196,7 @@ function recoverLocked(paths, options, restore = {}) {
     try {
       // Restore the dependency before its reference, even if only the
       // provider was deselected and the file has no journal entry.
-      if (managed && entry.kind !== 'managed' &&
-          isDeepStrictEqual(entry.before.value, host === 'codex' ? managed.file : PASEO_PROVIDER)) {
+      if (managed && entry.kind !== 'managed' && isDeepStrictEqual(entry.before.value, PASEO_PROVIDER)) {
         const hash = prior?.targets[targetKey(managed)]?.lastAppliedHash;
         if (!hash || fileHash(readText(managed.file)) !== hash) {
           if (!release) unresolved.push(entry.key);

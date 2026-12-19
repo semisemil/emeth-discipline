@@ -6,6 +6,10 @@ const { withFileLock } = require('../file-lock');
 const { SCHEMA_VERSION, HOSTS, ITEMS, hostKey, targetKey, setupPaths, redact } = require('./contracts');
 const { readText, atomicWrite, fileHash } = require('./patch');
 
+// A previous Setup may have left Codex ownership or a journal. Preserve
+// those records without letting them authorize writes or block other hosts.
+const recordedHost = host => HOSTS.includes(host) || host === 'codex';
+
 function readState(options = {}) {
   const text = readText(setupPaths(options).state);
   if (text === null) return { schemaVersion: SCHEMA_VERSION, hosts: {}, conflicts: {} };
@@ -17,8 +21,9 @@ function readState(options = {}) {
     throw new Error('Invalid Setup state');
   }
   for (const [key, entry] of Object.entries(state.hosts)) {
-    if (!HOSTS.includes(entry.host) || key !== hostKey(entry.host, entry.root)
-        || !Array.isArray(entry.selectedIds) || !entry.selectedIds.every(id => ITEMS[id]?.host === entry.host)
+    if (!recordedHost(entry.host) || key !== hostKey(entry.host, entry.root)
+        || !Array.isArray(entry.selectedIds)
+        || (entry.host !== 'codex' && !entry.selectedIds.every(id => ITEMS[id]?.host === entry.host))
         || !entry.targets || !Object.entries(entry.targets).every(([target, record]) =>
           targetKey(record) === target && record.ids.length && record.ids.every(id => entry.selectedIds.includes(id))
           && typeof record.originallyExisted === 'boolean'
@@ -55,7 +60,7 @@ function transactionPaths(paths, host) {
   if (!fs.existsSync(journal)) return paths;
   let data;
   try { data = JSON.parse(readText(journal)); } catch { /* never expose malformed recovery data */ }
-  const interruptedHost = HOSTS.includes(data?.host) ? data.host : null;
+  const interruptedHost = recordedHost(data?.host) ? data.host : null;
   if (journal === paths.journal && data?.schemaVersion === SCHEMA_VERSION && interruptedHost && interruptedHost !== host) {
     return { ...paths, journal: alternate, scoped: true };
   }

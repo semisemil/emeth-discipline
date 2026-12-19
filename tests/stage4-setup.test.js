@@ -10,7 +10,7 @@ const { discover, status } = require('../plugins/emeth-discipline/lib/setup/insp
 
 const read = file => fs.readFileSync(file, 'utf8');
 const simplify = 'claude.skill.simplify';
-const prompt = ['--host', 'codex', '--select', 'codex.prompt'];
+const selectAgent = ['--host', 'claude', '--select', 'claude.agent'];
 
 test('all three hosts recognize the installed records policy and reject an unreviewed replacement', t => {
   const f = installedSetup(t, 'all');
@@ -23,7 +23,7 @@ test('all three hosts recognize the installed records policy and reject an unrev
   assert.deepEqual(hooks(), [false, false, false]);
 });
 
-for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'], ['antigravity', 'antigravity.agent']]) {
+for (const [host, id] of [['claude', 'claude.agent'], ['antigravity', 'antigravity.agent']]) {
   test('B3 ' + host + ' requires the installed Rules runtime before planning and again at apply', t => {
     const f = installedSetup(t, host);
     const choice = ['--host', host, '--select', id];
@@ -31,7 +31,7 @@ for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'],
     assert.ok(approved.planDigest);
     const dependencies = ['lib/rules-runtime.js', 'lib/rules-state.js', 'lib/rules-prompt.js',
       'skills/architecture-memory/scripts/storage.js', 'skills/rules/SKILL.md'];
-    if (host === 'codex') dependencies.push('skills/rules/codex-gpt-6.3-astra.md');
+    dependencies.push('skills/rules/' + (host === 'claude' ? 'claude-code.md' : 'antigravity.md'));
     for (const relative of dependencies) {
       const file = path.join(f.plugin, relative);
       const original = fs.readFileSync(file);
@@ -48,8 +48,8 @@ for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'],
 
 test('P6 a broken installed Rules module prevents inspection eligibility, planning and previously approved apply', t => {
   const f = installedSetup(t);
-  const original = read(f.config);
-  const approved = f.cli('plan', ...prompt);
+  const original = read(f.settings);
+  const approved = f.cli('plan', ...selectAgent);
   assert.ok(approved.planDigest);
   for (const relative of ['lib/rules-runtime.js', 'lib/rules-state.js', 'hooks/run.js']) {
     const file = path.join(f.plugin, relative);
@@ -61,12 +61,12 @@ test('P6 a broken installed Rules module prevents inspection eligibility, planni
     });
     assert.equal(startup.status, 1);
     assert.doesNotMatch(startup.stdout, /# Rules/);
-    const inspection = f.cli('inspect', '--host', 'codex');
-    const plan = f.cli('plan', ...prompt);
-    const applied = f.cli('apply', ...prompt, '--expect', approved.planDigest);
+    const inspection = f.cli('inspect', '--host', 'claude');
+    const plan = f.cli('plan', ...selectAgent);
+    const applied = f.cli('apply', ...selectAgent, '--expect', approved.planDigest);
     assert.deepEqual([inspection.supported, plan.status, plan.planDigest, applied.status],
       [false, 'unsupported', undefined, 'unsupported'], relative);
-    assert.equal(read(f.config), original);
+    assert.equal(read(f.settings), original);
     assert.deepEqual(fs.readdirSync(f.paths.dir), []);
     fs.writeFileSync(file, source);
   }
@@ -80,34 +80,33 @@ for (const [failure, source] of [
   ['empty startup', 'exports.load = exports.reload = () => "";'],
 ]) test('R2 inspect and plan reject a syntactically valid Rules runtime: ' + failure, t => {
   const f = installedSetup(t);
-  const before = read(f.config);
+  const before = read(f.settings);
   fs.writeFileSync(path.join(f.plugin, 'lib/rules-runtime.js'), source);
-  const report = f.cli('inspect', '--host', 'codex');
-  const plan = f.cli('plan', ...prompt);
+  const report = f.cli('inspect', '--host', 'claude');
+  const plan = f.cli('plan', ...selectAgent);
   assert.deepEqual([report.supported, report.hooks, plan.status, plan.planDigest], [false, false, 'unsupported', undefined]);
-  assert.equal(read(f.config), before);
+  assert.equal(read(f.settings), before);
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
 for (const file of ['lib/lite-fork-rules.js', 'lib/request-source.js']) {
   test('R2 Codex rejects a missing SubagentStart dependency: ' + file, t => {
-    const f = installedSetup(t);
+    const f = installedSetup(t, 'codex');
     fs.unlinkSync(path.join(f.plugin, file));
     const report = f.cli('inspect', '--host', 'codex');
     assert.equal(report.hooks, false);
-    assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
   });
 }
 
 test('R2 a nonempty Rules source must render instructions for every Codex startup variant', t => {
-  const f = installedSetup(t);
+  const f = installedSetup(t, 'codex');
   const rules = path.join(f.plugin, 'skills/rules');
   fs.writeFileSync(path.join(rules, 'SKILL.md'), 'Apply the rules for the host running this conversation: Codex\n');
   for (const file of ['codex.md', 'codex-gpt-6.2.md', 'codex-gpt-6.3-astra.md']) {
     const source = path.join(rules, file);
     const original = read(source);
     fs.writeFileSync(source, '<!-- subagent-only -->\nOnly worker rules\n<!-- /subagent-only -->\n');
-    assert.equal(f.cli('plan', ...prompt).status, 'unsupported', file);
+    assert.equal(f.cli('inspect', '--host', 'codex').hooks, false, file);
     fs.writeFileSync(source, original);
   }
 });
@@ -126,11 +125,11 @@ for (const file of ['lib/rules-prompt.js', 'lib/rules-runtime', 'hooks/package.j
 
 test('R2 a throwing runtime installed after approval blocks apply without any config or Setup writes', t => {
   const f = installedSetup(t);
-  const before = read(f.config);
-  const approved = f.cli('plan', ...prompt);
+  const before = read(f.settings);
+  const approved = f.cli('plan', ...selectAgent);
   assert.ok(approved.planDigest);
   fs.writeFileSync(path.join(f.plugin, 'lib/rules-runtime.js'), 'throw Error("Rules unavailable");');
-  const result = f.cli('apply', ...prompt, '--expect', approved.planDigest);
+  const result = f.cli('apply', ...selectAgent, '--expect', approved.planDigest);
   const startup = spawnSync(process.execPath, [path.join(f.plugin, 'hooks/run.js')], {
     cwd: f.home, env: f.env, input: JSON.stringify({ hook_event_name: 'SessionStart', cwd: f.home }),
     encoding: 'utf8', windowsHide: true,
@@ -138,21 +137,21 @@ test('R2 a throwing runtime installed after approval blocks apply without any co
   assert.equal(startup.status, 1);
   assert.doesNotMatch(startup.stdout, /# Rules/);
   assert.ok(['conflict', 'unsupported'].includes(result.status), result.status);
-  assert.equal(read(f.config), before);
+  assert.equal(read(f.settings), before);
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
 test('R2 approval binds the installed Rules even when changed content still renders successfully', t => {
   const f = installedSetup(t);
-  const before = read(f.config);
-  const approved = f.cli('plan', ...prompt);
+  const before = read(f.settings);
+  const approved = f.cli('plan', ...selectAgent);
   assert.ok(approved.planDigest);
-  fs.appendFileSync(path.join(f.plugin, 'skills/rules/codex-gpt-6.3-astra.md'), '\nNew model guidance\n');
-  const current = f.cli('plan', ...prompt);
+  fs.appendFileSync(path.join(f.plugin, 'skills/rules/claude-code.md'), '\nNew model guidance\n');
+  const current = f.cli('plan', ...selectAgent);
   assert.ok(current.planDigest);
-  const applied = f.cli('apply', ...prompt, '--expect', approved.planDigest);
+  const applied = f.cli('apply', ...selectAgent, '--expect', approved.planDigest);
   assert.deepEqual([current.planDigest !== approved.planDigest, applied.status, applied.reason], [true, 'conflict', 'replan']);
-  assert.equal(read(f.config), before);
+  assert.equal(read(f.settings), before);
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
@@ -161,13 +160,13 @@ test('B3 the installed shared Rules must compose with the configured language', 
   const rules = path.join(f.plugin, 'skills/rules/SKILL.md');
   const shared = read(rules);
   fs.writeFileSync(rules, '# Rules without a host slot\n');
-  assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  assert.equal(f.cli('plan', ...selectAgent).status, 'unsupported');
   fs.writeFileSync(rules, shared);
   fs.unlinkSync(path.join(f.plugin, 'skills/rules/references/language-ko.md'));
-  assert.ok(f.cli('plan', ...prompt).planDigest, 'the optional language is off');
+  assert.ok(f.cli('plan', ...selectAgent).planDigest, 'the optional language is off');
   require('../plugins/emeth-discipline/lib/settings').writeSetting('language', 'ko', f.options);
-  assert.equal(f.cli('inspect', '--host', 'codex').supported, false);
-  assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  assert.equal(f.cli('inspect', '--host', 'claude').supported, false);
+  assert.equal(f.cli('plan', ...selectAgent).status, 'unsupported');
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
@@ -190,12 +189,12 @@ test('P6 all-host discovery never reads host settings, Rules or skill bodies', t
   f.env.READS_LOG = log;
   f.env.NODE_OPTIONS = '--require "' + guard.split(path.sep).join('/') + '"';
   const hosts = f.cli('inspect', '--host', 'all', '--discover').hosts;
-  assert.deepEqual(hosts.filter(h => h.detected && h.installed).map(h => h.host), ['codex', 'claude', 'antigravity']);
+  assert.deepEqual(hosts.filter(h => h.detected && h.installed).map(h => h.host), ['claude', 'antigravity']);
   assert.equal(read(log), '');
-  assert.equal(f.cli('inspect', '--host', 'codex').supported, true);
-  assert.match(read(log), /config\.toml/);
+  assert.equal(f.cli('inspect', '--host', 'claude').supported, true);
+  assert.match(read(log), /settings\.json/);
   assert.match(read(log), /SKILL\.md/);
-  assert.doesNotMatch(read(log), /settings\.json|config\.json|claude-code\.md|antigravity\.md/);
+  assert.doesNotMatch(read(log), /config\.toml|config\.json|codex\.md|antigravity\.md/);
 });
 
 test('discovery is read-only, target inspection is local and neither starts a model', t => {
@@ -213,28 +212,27 @@ test('discovery is read-only, target inspection is local and neither starts a mo
     global.fetch = stop;
     const read = fs.readFileSync;
     fs.readFileSync = (file, ...args) => {
-      if (process.env.BLOCK_CLAUDE && String(file).startsWith(process.env.CLAUDE_CONFIG_DIR)) stop();
+      if (process.env.BLOCK_ANTIGRAVITY && String(file).startsWith(process.env.GEMINI_CONFIG_DIR)) stop();
       return read(file, ...args);
     };
   `);
   f.env.NODE_OPTIONS = '--require "' + guard.split(path.sep).join('/') + '"';
   const hosts = f.cli('inspect', '--host', 'all', '--discover').hosts;
-  assert.deepEqual(hosts.map(x => x.host), ['codex', 'claude', 'antigravity']);
+  assert.deepEqual(hosts.map(x => x.host), ['claude', 'antigravity']);
   assert.ok(hosts.every(x => x.supported && !x.items));
-  assert.deepEqual(discover({ env: f.env, hosts: ['codex'] }), hosts.slice(0, 1));
-  f.env.BLOCK_CLAUDE = '1';
-  const report = f.cli('inspect', '--host', 'codex');
-  assert.equal(report.items.length, 1);
-  assert.equal(report.items[0].id, 'codex.prompt');
+  assert.deepEqual(discover({ env: f.env, hosts: ['claude'] }), hosts.slice(0, 1));
+  f.env.BLOCK_ANTIGRAVITY = '1';
+  const report = f.cli('inspect', '--host', 'claude');
+  assert.ok(report.items.some(item => item.id === 'claude.agent' && item.supported));
   assert.equal(report.hooksTrusted, 'unconfirmed');
-  assert.doesNotMatch(JSON.stringify(report), /claude|antigravity/i);
-  fs.unlinkSync(path.join(f.plugin, 'hooks/run.js'));
-  const missing = f.cli('inspect', '--host', 'codex');
+  assert.doesNotMatch(JSON.stringify(report), /codex|antigravity/i);
+  fs.unlinkSync(path.join(f.packages.claude, 'hooks/run.js'));
+  const missing = f.cli('inspect', '--host', 'claude');
   assert.equal(missing.detected, true);
   assert.equal(missing.installed, true);
   assert.equal(missing.status, 'unsupported');
   assert.equal(missing.items[0].supported, false);
-  assert.equal(f.cli('plan', ...prompt).status, 'unsupported');
+  assert.equal(f.cli('plan', ...selectAgent).status, 'unsupported');
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
@@ -258,25 +256,25 @@ test('identical Claude facts support different purposes without scripted ranking
 test('cancellation, empty choice, paths, commands, foreign IDs and changed plans never acquire ownership', t => {
   const f = installedSetup(t);
   fs.rmdirSync(f.paths.dir);
-  const before = read(f.config);
-  const approved = f.cli('plan', ...prompt);
+  const before = read(f.settings);
+  const approved = f.cli('plan', ...selectAgent);
   assert.ok(approved.planDigest);
-  assert.equal(f.cli('plan', '--host', 'codex').status, 'unchanged');
+  assert.equal(f.cli('plan', '--host', 'claude').status, 'unchanged');
   for (const args of [
-    ['plan', ...prompt, '--path', f.settings], ['apply', ...prompt, '--expect', approved.planDigest, '--command', 'PRIVATE_TOKEN'],
-    ['restore', '--host', 'codex', '--select', '../file'], ['restore', '--host', 'codex', '--select'],
-    ['apply', ...prompt, '--expect', approved.planDigest, '--host', 'claude'],
-    ['plan', '--host', 'codex', '--select', 'claude.agent'], ['measure', '--host', 'codex', '--select', 'codex.mcp'],
-    ['apply', '--host', 'codex', '--select', 'codex.prompt; PRIVATE_TOKEN'],
+    ['plan', ...selectAgent, '--path', f.settings], ['apply', ...selectAgent, '--expect', approved.planDigest, '--command', 'PRIVATE_TOKEN'],
+    ['restore', '--host', 'claude', '--select', '../file'], ['restore', '--host', 'claude', '--select'],
+    ['apply', ...selectAgent, '--expect', approved.planDigest, '--host', 'claude'],
+    ['plan', '--host', 'claude', '--select', 'antigravity.agent'], ['measure', '--host', 'claude', '--select', 'claude.mcp'],
+    ['apply', '--host', 'claude', '--select', 'claude.agent; PRIVATE_TOKEN'],
   ]) {
     const result = f.cli(...args);
     assert.equal(result.status, 'unsupported');
     assert.ok(result.action);
   }
-  assert.equal(read(f.config), before);
-  fs.appendFileSync(f.config, '# changed\n');
-  assert.equal(f.cli('apply', ...prompt, '--expect', approved.planDigest).reason, 'replan');
-  assert.equal(read(f.config), before + '# changed\n');
+  assert.equal(read(f.settings), before);
+  fs.appendFileSync(f.settings, '\n ');
+  assert.equal(f.cli('apply', ...selectAgent, '--expect', approved.planDigest).reason, 'replan');
+  assert.equal(read(f.settings), before + '\n ');
   assert.equal(fs.existsSync(f.paths.dir), false);
 });
 
@@ -295,62 +293,49 @@ test('restore releases requested edits while preserving unselected and unrelated
 });
 
 for (const operation of ['restore', 'deselect']) test('P1 finalizing a committed apply still executes ' + operation, t => {
-  const f = installedSetup(t);
-  const original = read(f.config);
-  f.apply('codex', '--select', 'codex.prompt');
-  const managed = f.targets('codex').prompt[0].file;
-  const args = ['--host', 'codex', '--deselect', 'codex.prompt'];
+  const f = installedSetup(t, 'antigravity');
+  const { definition, provider } = f.targets('antigravity');
+  const managed = definition[0].file;
+  const config = provider[0].file;
+  const original = { agents: { defaultProvider: 'antigravity', providers: { custom: { label: 'PRIVATE_TOKEN' } } } };
+  fs.writeFileSync(config, JSON.stringify(original));
+  const ids = ['antigravity.agent', 'antigravity.paseo'];
+  f.apply('antigravity', '--select', ...ids);
+  assert.ok(JSON.parse(read(config)).agents.providers['emeth-agy']);
+  const args = ['--host', 'antigravity', '--deselect', ...ids];
   const approved = f.cli('plan', ...args);
   assert.ok(approved.planDigest && fs.existsSync(managed));
   const state = JSON.parse(read(f.paths.state));
   const entry = Object.values(state.hosts)[0];
-  const journal = JSON.stringify({ schemaVersion: 1, transactionId: state.transactionId, host: 'codex',
+  const journal = JSON.stringify({ schemaVersion: 1, transactionId: state.transactionId, host: 'antigravity',
     root: entry.root, entries: [], private: 'PRIVATE_TOKEN' });
   fs.writeFileSync(f.paths.journal, journal);
-  assert.equal(f.cli('status', '--host', 'codex').interruptedHost, 'codex');
+  assert.equal(f.cli('status', '--host', 'antigravity').interruptedHost, 'antigravity');
   assert.equal(read(f.paths.journal), journal);
-  const result = operation === 'restore' ? f.cli('restore', '--host', 'codex')
+  const result = operation === 'restore' ? f.cli('restore', '--host', 'antigravity')
     : f.cli('apply', ...args, '--expect', approved.planDigest);
   assert.equal(result.status, 'applied-pending-session');
-  assert.equal(read(f.config), original);
-  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+  assert.deepEqual(JSON.parse(read(config)), original);
+  assert.deepEqual(f.cli('status', '--host', 'antigravity').selectedIds, []);
   assert.deepEqual(JSON.parse(read(f.paths.state)).hosts, {});
   assert.equal(fs.existsSync(managed), false);
   assert.equal(fs.existsSync(f.paths.journal), false);
 });
 
-test('measurement failure, missing renderer and unsupported comparison do not report zero savings', t => {
-  const f = installedSetup(t);
-  const before = read(f.config);
-  const unsupported = f.cli('measure', '--host', 'claude', '--select', simplify);
-  const failed = f.cli('measure', ...prompt);
-  f.env.PATH = '';
-  const unknown = f.cli('measure', ...prompt);
-  assert.deepEqual([unsupported.status, failed.status, unknown.status], ['unsupported', 'failed', 'unknown']);
-  for (const value of [unsupported, failed, unknown]) assert.equal(value.savedCharacters, undefined);
-  assert.equal(read(f.config), before);
-  fs.writeFileSync(f.config, 'model_instructions_file = "private.md"\n' + before);
-  const custom = f.cli('measure', ...prompt);
-  assert.equal(custom.reason, 'custom-baseline-not-copied');
-  assert.equal(custom.savedCharacters, undefined);
-  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
-});
-
-if (process.env.EMETH_STAGE4_CODEX_BINARY) test('native Codex measurement renders matching isolated inputs without changing host config', t => {
-  const f = installedSetup(t);
-  f.env.PATH = path.dirname(process.env.EMETH_STAGE4_CODEX_BINARY);
-  const original = read(f.config);
-  const report = f.cli('measure', ...prompt);
-  assert.equal(report.status, 'measured', JSON.stringify(report));
-  assert.equal(report.model, 'gpt-6.3-astra');
-  assert.equal(report.after.characters, 1770);
-  assert.equal(report.after.hash, '6ecfd03ea1a54f260255f928f2c0038206dbdfc815da297f230a6eb56e08dda6');
-  assert.equal(report.savedCharacters, report.before.characters - 1770);
-  assert.equal(read(f.config), original);
-  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME).sort(), ['config.toml', 'plugins']);
-  assert.deepEqual(fs.readdirSync(f.paths.dir), []);
-  t.diagnostic(JSON.stringify(report));
-});
+for (const [host, id] of [['claude', simplify], ['antigravity', 'antigravity.agent']]) {
+  test(host + ' reports unavailable measurement without assuming zero savings or writing settings', t => {
+    const f = installedSetup(t, host);
+    const target = host === 'claude' ? f.settings : f.targets(host).definition[0].file;
+    const current = () => fs.existsSync(target) ? read(target) : null;
+    const before = current();
+    const result = f.cli('measure', '--host', host, '--select', id);
+    assert.equal(result.status, 'unsupported');
+    assert.equal(result.reason, 'no-isolated-renderer');
+    assert.equal(result.savedCharacters, undefined);
+    assert.equal(current(), before);
+    assert.deepEqual(fs.readdirSync(f.paths.dir), []);
+  });
+}
 
 test('selection adds, deselection restores only one item and status separates hook trust from static support', t => {
   const f = installedSetup(t, 'claude');

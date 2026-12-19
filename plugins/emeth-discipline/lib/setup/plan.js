@@ -32,12 +32,11 @@ function selection(request, previous) {
   return { groups, selectedIds };
 }
 
-function proposedValue(target, group, item, targets) {
+function proposedValue(target, group, item) {
   if (target.kind === 'managed') {
     if (typeof item.content !== 'string' || !item.content.trim()) throw new Error('Missing managed content');
     return item.content;
   }
-  if (group === 'prompt') return targets.prompt[0].file;
   if (group === 'provider') return PASEO_PROVIDER;
   if (group === 'agent' && typeof item.value === 'string' && /^emeth-discipline:emeth(?:-[a-z0-9-]+)?$/.test(item.value)) {
     return item.value;
@@ -59,7 +58,6 @@ function observe(target, text) {
 
 function plan(request, options, state) {
   const { host, select = [], deselect = [], replace = [], release = [] } = request;
-  if (!HOSTS.includes(host)) return reject('unsupported', 'unknown-host');
   if (state.schemaVersion !== SCHEMA_VERSION) return reject('unsupported', 'state-schema');
   const paths = setupPaths(options);
   const { pending } = transactionPaths(paths, host);
@@ -132,10 +130,10 @@ function plan(request, options, state) {
           return reject('conflict', 'ambiguous-value', owners);
         }
         if (!replace.includes(base)) {
-          return conflict('replacement-required', owners, target, before, proposedValue(target, group, item, targets));
+          return conflict('replacement-required', owners, target, before, proposedValue(target, group, item));
         }
       }
-      const value = owners.length ? proposedValue(target, group, item, targets)
+      const value = owners.length ? proposedValue(target, group, item)
         : old.originallyExisted ? old.originalValue : undefined;
       const after = value === undefined ? { exists: false } : { exists: true, value: managed ? sha256(value) : value };
       const compatibility = sha256(canonical(owners.map(id => items.get(id).compatibility ?? null)));
@@ -192,13 +190,14 @@ function plan(request, options, state) {
 }
 
 function buildPlan(request, options = {}, state) {
+  if (!HOSTS.includes(request?.host)) return reject('unsupported', 'unknown-host');
   try {
     const prepared = plan(request, options, state || readState(options));
-    if (HOSTS.includes(request.host)) prepared.result.host = request.host;
+    prepared.result.host = request.host;
     return prepared;
   } catch {
     const failure = reject('conflict', 'check-config-and-adapter');
-    if (HOSTS.includes(request?.host)) failure.result.host = request.host;
+    failure.result.host = request.host;
     return failure;
   }
 }

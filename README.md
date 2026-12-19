@@ -100,7 +100,7 @@ agy plugin install https://github.com/semisemil/emeth-discipline/tree/main/plugi
 
 ### 호스트별 스킬 호출 방식
 
-- **Codex · Claude Code**: `/emeth-discipline:<스킬명>` 형식 또는 자연어로 요청합니다.
+- **Codex와 Claude Code**: `/emeth-discipline:<스킬명>` 형식 또는 자연어로 요청합니다.
 - **Antigravity**: `/emeth-discipline:` 접두사 없이 스킬 이름이나 자연어로 요청합니다. 명시적 호출 전용 스킬은 스킬 이름을 직접 적어 요청하세요.
 
 ## 🚀 빠르게 사용하기
@@ -163,17 +163,16 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ### 호스트 전역 설정 선택과 원복
 
 설치만으로는 호스트 설정이 바뀌지 않습니다.
-`setup`을 직접 요청하면 설치된 호스트 중 원하는 대상만 진단하고, 각 변경의 효과와 잃을 수 있는 기능, 적용 시점과 원복 방법을 보여 줍니다.
+`setup`을 직접 요청하면 Claude Code와 Antigravity 중 원하는 대상만 진단하고, 각 변경의 효과와 잃을 수 있는 기능, 적용 시점과 원복 방법을 보여 줍니다.
 선택을 확정한 항목만 현재 사용자의 모든 프로젝트에 적용합니다.
-진단이나 선택 실측만으로는 실제 설정이 바뀌지 않습니다.
+Codex에서는 기본 지침과 Emeth 플러그인 훅을 그대로 사용하며, `setup`은 Codex 설정을 바꾸지 않습니다.
 
 ```text
-/emeth-discipline:setup Codex와 Claude Code에서 선택할 수 있는 항목을 비교해 줘
+/emeth-discipline:setup Claude Code에서 선택할 수 있는 항목을 보여 줘
 /emeth-discipline:setup status
-/emeth-discipline:setup restore Codex 공통 지침을 원래대로 돌려줘
+/emeth-discipline:setup restore Claude Code의 메인 에이전트를 원래대로 돌려줘
 ```
 
-- **Codex**: 모델을 바꿔도 같은 기본 지침을 사용합니다. 호출 환경에서 다른 지침이 우선할 수 있습니다.
 - **Claude Code**: 내장 Emeth 메인 에이전트를 선택할 수 있습니다. 기본 프로필은 도구를 그대로 사용합니다. 파일명 검색과 본문 검색 제외는 각각 선택합니다. 내장 스킬의 노출 변경도 항목별로 선택합니다.
 - **Antigravity**: 기본 공급자는 그대로 둡니다. 실험용 에이전트와 별도 Paseo 공급자를 선택하면 새 대화에서 사용할 수 있습니다. 일부 기본 도구와 명령이 보이지 않을 수 있습니다.
 
@@ -217,7 +216,7 @@ Setup CLI의 `applied-pending-session`은 설정 파일 반영만 확인했다�
 | `/emeth-discipline:correct` | 반복 실수 조사나 특정 사건의 재발 방지 | 원인별 근거와 방지 수단을 제안하고 승인 후 적용 및 검증 |
 | `/emeth-discipline:reflect` | 대화나 작업 경험을 바탕으로 스킬 개선 | 다음 실행에서 달라질 판단과 수정 위치를 제안하고 승인 후 반영 및 검증 |
 | `/emeth-discipline:issue-ledger` | 버그와 후속 작업 기록 | 상태와 다음 조치를 담은 이슈 |
-| `/emeth-discipline:setup` | 호스트 전역 환경을 관리할 때 | 선택 항목 진단, 적용 상태 확인과 원복 |
+| `/emeth-discipline:setup` | Claude Code 또는 Antigravity의 전역 설정 관리 | 선택 항목 진단, 적용 상태 확인과 원복 |
 | `/emeth-discipline:settings` | 설정 변경과 대시보드 이용 | 기록, 언어 설정과 대시보드 관리 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
 | `/emeth-discipline:adaptive-reasoning` | 추론 강도 조절, Codex 전용 | 현재 모델에서 작업에 맞는 추론 강도 |

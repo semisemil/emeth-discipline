@@ -37,7 +37,7 @@ function stage4Fixture(t) {
 }
 
 // Install under each selected host's user root, independently of the CLI session.
-function installedSetup(t, host = 'codex') {
+function installedSetup(t, host = 'claude') {
   const { spawnSync } = require('node:child_process');
   const assert = require('node:assert/strict');
   const f = stage4Fixture(t);
@@ -58,8 +58,8 @@ function installedSetup(t, host = 'codex') {
   fs.writeFileSync(registry, JSON.stringify({ plugins: { [id]: [{ scope: 'user', installPath: packages.claude }] } }));
   const settings = f.targets('claude').agent[0].file;
   fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { [id]: true }, env: { TOKEN: 'PRIVATE_TOKEN' } }));
-  const config = f.targets('codex').prompt[1].file;
-  fs.writeFileSync(config, '# preserve\n[plugins."' + id + '"]\nenabled = true\n');
+  const config = path.join(env.CODEX_HOME, 'config.toml');
+  if (host === 'all' || host === 'codex') fs.writeFileSync(config, '# preserve\n[plugins."' + id + '"]\nenabled = true\n');
   delete env.Path;
   env.PATH = path.join(f.home, 'bin');
   fs.mkdirSync(env.PATH);

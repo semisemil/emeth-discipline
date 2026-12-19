@@ -35,8 +35,6 @@ function occurrences(body, fragment) {
 }
 
 test('ordinary implementation reads matching playbooks; explicit coordination supplies the workflow instead', () => {
-  const minimal = read('skills/setup/assets/codex.md');
-  assert.match(minimal, /read the advertised entry point/i);
   for (const host of ['codex', 'claude', 'antigravity']) {
     const rules = composeEmethPrompt({ host, records: false });
     assert.match(rules, /injected skill bod(?:y|ies).*already read/i);
@@ -77,6 +75,7 @@ test('the judge waits without file access, then loads expectations before inspec
     assert.match(source, /no (?:suitable )?files.*role judge.*equivalent evidence/i);
     assert.match(source, /role judge --tests.*pre-change consumer guarantees.*before.*implementation or results/i);
     assert.doesNotMatch(source, /first action .*in the assignment/i);
+    assert.match(source, /send material disputes to the judge as open questions with cases and sources even after fixes/i);
     assertHandoff(source);
   }
 });
@@ -108,6 +107,9 @@ test('a coupled feature fits a long installation path and larger truncated route
   const bytes = Buffer.byteLength(route);
   t.diagnostic(bytes + ' coupled feature bytes');
   assert.ok(bytes <= 9700, 'leave room for the tool wrapper in the visible preview');
+  const wrapped = 'Command exited with code 0.\n\nCommand output:\n' + route;
+  assert.ok(Buffer.byteLength(wrapped) < 9824, 'Antigravity must show the entire assignment');
+  assert.match(wrapped, /material disputes to the judge as open questions/i);
   assert.equal(occurrences(route, installed.split(path.sep).join('/')), 1);
   assert.equal(occurrences(route, roles), 1);
   const blueprint = path.join(installed, procedures, 'blueprint.md');
@@ -182,6 +184,19 @@ function checkStartup(t, changed) {
       assert.match(prompt, /standards.*process.*topics/i);
       assert.match(prompt, /verify .*behavior.*code|verify .*behavior.*implementation/i);
       if (host !== 'codex') assert.match(prompt, /during discussion.*recurring or unresolved.*follow-up/i);
+      if (!model) {
+        const callback = JSON.parse(output(path.join(pluginRoot, 'hooks/work-records.js'), [], {
+          cwd, env: { ...f.env, ...overrides, ...(agy && { ANTIGRAVITY_AGENT: '1' }) },
+          input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd }),
+        })).hookSpecificOutput.additionalContext;
+        const profile = 'x'.repeat(83);
+        const entry = callback.replaceAll(prefix, profile).replaceAll(prefix.split(path.sep).join('/'), profile);
+        assert.equal(occurrences(entry, profile), 2, 'both plugin and project paths use the long profile');
+        assert.equal(entry.includes('--format codex-text'), host === 'codex');
+        assert.match(entry, /create, reopen or update matching issues even without code edits/i);
+        t.diagnostic(host + ': ' + entry.length + ' work-record callback chars at 83 bytes');
+        assert.ok(entry.length <= 800, host);
+      }
     }
     assert.match(prompt, /<plugin-root>\/references\/implementation\/workflow\.md/);
     assert.match(prompt, /playbook/i);

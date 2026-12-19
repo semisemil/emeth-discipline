@@ -1,7 +1,7 @@
 'use strict';
 
 const { HOSTS, ITEMS, SCHEMA_VERSION, hostKey, hostRoot, setupPaths, targetsFor, redact } = require('./contracts');
-const { getHostAdapter, ownershipConflict } = require('./hosts');
+const { getHostAdapter, inspectHost, ownershipConflict } = require('./hosts');
 const { readState, ownedGuide, transactionPaths } = require('./storage');
 const { activeHost } = require('../host');
 
@@ -10,12 +10,13 @@ function discover({ hosts = HOSTS, ...options } = {}) {
 }
 
 function inspect({ host, ...options }) {
-  const facts = getHostAdapter(host).inspect(options);
+  const facts = inspectHost(host, options);
   const active = activeHost(options.env);
   return { ...facts, client: active === host ? 'current-host' : 'unconfirmed' };
 }
 
 function status({ host, ...options }) {
+  if (host === 'codex') return inspect({ host, ...options });
   const paths = setupPaths(options);
   const state = readState(options);
   if (state.schemaVersion !== SCHEMA_VERSION) return { host, status: 'unsupported', reason: 'state-schema' };

@@ -1,7 +1,7 @@
 interface:
   display_name: "Emeth: Global Setup"
-  short_description: "Inspect, select or restore global host settings for Emeth"
-  default_prompt: "Use $setup to inspect my installed hosts and explain the options."
+  short_description: "Manage Claude Code or experimental Antigravity settings"
+  default_prompt: "Use $setup to inspect supported hosts and explain the options."
 
 policy:
   allow_implicit_invocation: false

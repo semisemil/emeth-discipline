@@ -7,7 +7,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
 const {
-  SCHEMA_VERSION, RESULT_STATES, setupPaths, hostRoot, hostKey, sha256,
+  SCHEMA_VERSION, RESULT_STATES, PASEO_PROVIDER, setupPaths, hostRoot, hostKey, sha256,
   compareVersions, observation, redact,
 } = require('../plugins/emeth-discipline/lib/setup/contracts');
 const { readText, readKey, patchKey, atomicWrite } = require('../plugins/emeth-discipline/lib/setup/patch');
@@ -15,16 +15,18 @@ const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { readState, withSetupLock, applyPlan, restoreSelections, updateConflict } = require('../plugins/emeth-discipline/lib/setup/state');
 const { recoverFromJournal } = require('../plugins/emeth-discipline/lib/setup/recovery');
 
-const codex = { host: 'codex', select: ['codex.prompt'] };
-const instruction = ['model_instructions_file'];
+const agent = 'antigravity.agent';
+const registration = 'antigravity.paseo';
+const experimental = { host: 'antigravity', select: [agent, registration] };
+const providerKey = ['agents', 'providers', 'emeth-agy'];
 const read = file => fs.readFileSync(file, 'utf8');
 const write = (file, text) => fs.writeFileSync(file, text, 'utf8');
-const keyValue = file => readKey(readText(file), 'toml', instruction).value;
+const keyValue = file => readKey(readText(file), 'json', providerKey).value;
 const setupDir = path.resolve(__dirname, '../plugins/emeth-discipline/lib/setup');
 
 function fixture(t) {
   const f = stage4Fixture(t);
-  const [managed, config] = f.targets('codex').prompt;
+  const { definition: [managed], provider: [config] } = f.targets('antigravity');
   const options = {
     ...f.options, pluginVersion: '1.0.0',
     adapter: {
@@ -40,13 +42,13 @@ function fixture(t) {
       },
     },
   };
-  const plan = (request = codex, opts = options) => createPlan(request, opts);
-  function apply(request = codex, opts = options) {
+  const plan = (request = experimental, opts = options) => createPlan(request, opts);
+  function apply(request = experimental, opts = options) {
     const approved = plan(request, opts);
     assert.ok(approved.planDigest, JSON.stringify(approved));
     return applyPlan({ ...request, expect: approved.planDigest }, opts);
   }
-  function entry(host = 'codex') {
+  function entry(host = 'antigravity') {
     return readState(options).hosts[hostKey(host, hostRoot(host, options))];
   }
   return { ...f, managed: managed.file, config: config.file, options, plan, apply, entry };
@@ -70,47 +72,12 @@ test('contracts share the dashboard parent but not its registry; evidence and ve
   assert.ok(compareVersions('1.0.0-rc.9', '1.0.0-rc.10') < 0);
   assert.ok(compareVersions('1.0.0', '1.0.0-beta') > 0);
   assert.equal(compareVersions('1.0.0+first', '1.0.0+second'), 0);
-  const facts = { id: 'codex.prompt', host: 'codex', source: 'config', current: 'mine',
-    supported: true, evidence: 'listed', impact: 'base instructions', reversible: true, reason: 'visible' };
+  const facts = { id: agent, host: 'antigravity', source: 'config', current: 'mine',
+    supported: true, evidence: 'listed', impact: 'experimental agent', reversible: true, reason: 'visible' };
   assert.deepEqual(observation(facts), facts);
   assert.throws(() => observation({ ...facts, evidence: 'assumed' }));
   assert.equal(redact('Bearer abcdef'), '[redacted]');
   assert.equal(redact({ token: 'credential' }), '[redacted]');
-});
-
-test('TOML uses parsed top-level ranges, preserving BOM, CRLF, comments, literals, arrays and nested tables', () => {
-  const unrelated = [
-    '# keep', 'model = "원본"', 'notes = """', 'model_instructions_file = "fake"', '"""',
-    'array = [1, 2, # trailing', '  3]', '[profiles.alpha]', 'model_instructions_file = "profile"',
-    '[[servers]]', 'name = "one"', '[[servers]]', 'name = "two"', '',
-  ].join('\r\n');
-  const source = '\uFEFF' + unrelated;
-  assert.deepEqual(readKey(source, 'toml', instruction), { exists: false, missingAt: 0 });
-  const inserted = patchKey(source, 'toml', instruction, 'C:\\기존\\file.md');
-  assert.equal(inserted, '\uFEFFmodel_instructions_file = "C:\\\\기존\\\\file.md"\r\n' + unrelated);
-  assert.equal(patchKey(inserted, 'toml', instruction, undefined), source);
-  const quoted = '"model_instructions_file"  = \'before\'  # retained\n[profile]\nx=true\n';
-  assert.equal(patchKey(quoted, 'toml', instruction, 'after'), quoted.replace("'before'", '"after"'));
-  for (const bad of [
-    'a=1\na=2', 'a="open', '[table', 'arr=[1,,2]', 'a = true # x\n["a"]', 'a = 01',
-    'model_instructions_file.x = 1', '[model_instructions_file]', 'model_instructions_file = 42',
-    'model_instructions_file="x"\n"model_instructions_file"="y"', '[x]\na=1\na=2',
-  ]) assert.throws(() => patchKey(bad, 'toml', instruction, 'hidden'), /Malformed/, bad);
-});
-
-test('R3 TOML forbids bare CR even at EOF or in a comment', () => {
-  for (const text of ['model="x"\r', '# keep\rmodel="x"\n', 'note="""a\rb"""\n']) {
-    assert.throws(() => patchKey(text, 'toml', instruction, 'managed.md'), /Malformed/, JSON.stringify(text));
-  }
-});
-
-test('R3 TOML integers use exact signed 64-bit bounds in arrays, inline tables and scalar values', () => {
-  const valid = 'limits=[-9223372036854775808, 9_223_372_036_854_775_807, 0x7fff_ffff_ffff_ffff]\r\n';
-  const inserted = patchKey(valid, 'toml', instruction, 'managed.md');
-  assert.equal(patchKey(inserted, 'toml', instruction, undefined), valid);
-  for (const text of ['x=9223372036854775808', 'x=[-9_223_372_036_854_775_809]', 'x={nested=0x8000000000000000}']) {
-    assert.throws(() => patchKey(text, 'toml', instruction, 'managed.md'), /Malformed/, text);
-  }
 });
 
 test('strict JSON rejects duplicate decoded names and ambiguous paths, preserving unrelated lexemes', () => {
@@ -142,7 +109,7 @@ test('a rejected temp or a changed destination cannot replace the old file; a su
   let checks = 0;
   atomicWrite(f.config, 'accepted', text => { checks++; assert.equal(text, 'accepted'); });
   assert.equal(checks, 2);
-  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), ['config.toml']);
+  assert.deepEqual(fs.readdirSync(f.env.PASEO_DIR), ['config.json']);
   fs.writeFileSync(f.config, Buffer.from([0xff, 0xfe, 0x41]));
   assert.throws(() => readText(f.config));
 });
@@ -150,36 +117,36 @@ test('a rejected temp or a changed destination cannot replace the old file; a su
 test('planner accepts only registered IDs and dependencies, refuses arbitrary paths or commands and writes nothing', t => {
   const f = fixture(t);
   for (const invalid of [
-    { host: 'paseo', select: ['antigravity.paseo'] }, { ...codex, select: ['claude.agent'] },
-    { ...codex, select: ['toString'] }, { ...codex, command: 'not a patch' }, { ...codex, file: f.config },
+    { host: 'paseo', select: ['antigravity.paseo'] }, { ...experimental, select: ['claude.agent'] },
+    { ...experimental, select: ['toString'] }, { ...experimental, command: 'not a patch' }, { ...experimental, file: f.config },
   ]) assert.equal(f.plan(invalid).status, 'unsupported');
   assert.equal(f.plan({ host: 'claude', select: ['claude.no-glob'] }).reason, 'missing-dependency');
   assert.equal(f.plan({ host: 'antigravity', select: ['antigravity.paseo'] }).reason, 'missing-dependency');
-  assert.equal(f.plan(codex, { ...f.options, adapter: { propose: () => ({ items: [{ id: 'codex.prompt', supported: false }] }) } }).status, 'unsupported');
-  assert.equal(f.plan(codex, { ...f.options, adapter: { propose: () => { throw new Error('token=credentials'); } } }).status, 'conflict');
-  assert.equal(applyPlan({ host: 'codex', select: [] }, f.options).status, 'unchanged');
+  assert.equal(f.plan(experimental, { ...f.options, adapter: { propose: () => ({ items: [{ id: agent, supported: false }] }) } }).status, 'unsupported');
+  assert.equal(f.plan(experimental, { ...f.options, adapter: { propose: () => { throw new Error('token=credentials'); } } }).status, 'conflict');
+  assert.equal(applyPlan({ host: 'antigravity', select: [] }, f.options).status, 'unchanged');
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
-  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), []);
+  assert.deepEqual(fs.readdirSync(f.env.PASEO_DIR), []);
 });
 
 test('plan digest binds exact config bytes, installed content and normalized root; tampering never mutates files', t => {
   const f = fixture(t);
-  write(f.config, 'api_key="do-not-expose"\n');
+  write(f.config, '{"api_key":"do-not-expose"}\n');
   fs.rmdirSync(f.paths.dir);
   const plan = f.plan();
   assert.match(plan.planDigest, /^[a-f0-9]{64}$/);
   assert.equal(plan.planDigest, f.plan().planDigest);
   assert.doesNotMatch(JSON.stringify(plan), /do-not-expose|managed instructions/);
   const changed = { ...f.options, adapter: { propose: () => ({
-    hostVersion: 'host-1', items: [{ id: 'codex.prompt', supported: true, content: 'replacement' }],
+    hostVersion: 'host-1', items: [{ id: agent, supported: true, content: 'replacement' }, { id: registration, supported: true }],
   }) } };
-  assert.notEqual(f.plan(codex, changed).planDigest, plan.planDigest);
-  assert.equal(applyPlan({ ...codex, expect: plan.planDigest }, changed).reason, 'replan');
-  assert.equal(applyPlan({ ...codex, expect: 'fake' }, f.options).status, 'conflict');
-  assert.equal(applyPlan(codex, f.options).status, 'conflict');
-  const updated = '# unrelated edit\n' + read(f.config);
+  assert.notEqual(f.plan(experimental, changed).planDigest, plan.planDigest);
+  assert.equal(applyPlan({ ...experimental, expect: plan.planDigest }, changed).reason, 'replan');
+  assert.equal(applyPlan({ ...experimental, expect: 'fake' }, f.options).status, 'conflict');
+  assert.equal(applyPlan(experimental, f.options).status, 'conflict');
+  const updated = ' ' + read(f.config);
   write(f.config, updated);
-  const result = applyPlan({ ...codex, expect: plan.planDigest }, f.options);
+  const result = applyPlan({ ...experimental, expect: plan.planDigest }, f.options);
   assert.equal(result.reason, 'replan');
   assert.notEqual(result.planDigest, plan.planDigest);
   assert.equal(read(f.config), updated);
@@ -188,65 +155,66 @@ test('plan digest binds exact config bytes, installed content and normalized roo
 
 test('apply is idempotent and restoring an absent key removes just that key and the unchanged managed file', t => {
   const f = fixture(t);
-  const source = '# existing\n[developer]\nflags = ["keep"]\n';
+  const source = '{"developer":{"flags":["keep"]}}\n';
   write(f.config, source);
   assert.equal(f.apply().status, 'applied-pending-session');
-  assert.equal(keyValue(f.config), f.managed);
+  assert.deepEqual(keyValue(f.config), PASEO_PROVIDER);
   assert.equal(read(f.managed), 'managed instructions\n');
   const backup = read(f.paths.state);
-  const guide = read(path.join(f.paths.recovery, 'codex.md'));
+  const guide = read(path.join(f.paths.recovery, 'antigravity.md'));
   assert.match(guide, /Delete this newly added key/);
   assert.ok(guide.includes(f.managed) && guide.includes(sha256(read(f.managed))));
   assert.equal(f.apply().status, 'unchanged');
-  assert.equal(restoreSelections({ host: 'codex', select: null }, f.options).status, 'unsupported');
+  assert.equal(restoreSelections({ host: 'antigravity', select: null }, f.options).status, 'unsupported');
   assert.equal(read(f.paths.state), backup);
-  assert.equal(restoreSelections({ host: 'codex' }, f.options).status, 'applied-pending-session');
+  assert.equal(restoreSelections({ host: 'antigravity' }, f.options).status, 'applied-pending-session');
   assert.equal(read(f.config), source);
   assert.equal(fs.existsSync(f.managed), false);
   assert.equal(f.entry(), undefined);
-  assert.equal(applyPlan(codex, { ...f.options, refresh: true }).status, 'unchanged');
+  assert.equal(applyPlan(experimental, { ...f.options, refresh: true }).status, 'unchanged');
   assert.equal(read(f.config), source);
 });
 
-test('explicit replacement preserves a single original across upgrades, ignores old caches and leaves safe manual instructions', t => {
+test('explicit replacement preserves the original Claude agent across upgrades and ignores old caches', t => {
   const f = fixture(t);
-  write(f.config, 'model_instructions_file = "custom.md" # note\napi_key="private"\n');
-  assert.equal(f.plan().reason, 'replacement-required');
-  const replacement = { ...codex, replace: codex.select };
-  f.apply(replacement);
+  const file = f.targets('claude').agent[0].file;
+  const choice = { host: 'claude', select: ['claude.agent'] };
+  const original = '{"agent":"custom","api_key":"private"}\n';
+  write(file, original);
+  assert.equal(f.plan(choice).reason, 'replacement-required');
+  f.apply({ ...choice, replace: choice.select });
   const updated = { ...f.options, pluginVersion: '1.1.0', refresh: true, adapter: {
-    propose: () => ({ hostVersion: 'host-2', items: [{ id: 'codex.prompt', supported: true, content: 'updated' }] }),
+    propose: () => ({ hostVersion: 'host-2', items: [{ id: 'claude.agent', supported: true, value: 'emeth-discipline:emeth' }] }),
   } };
-  assert.equal(applyPlan(codex, updated).status, 'applied-pending-session');
-  assert.equal(f.entry().lastHostVersion, 'host-2');
-  assert.equal(f.entry().lastPluginVersion, '1.1.0');
+  assert.equal(applyPlan(choice, updated).status, 'applied-pending-session');
+  assert.equal(f.entry('claude').lastHostVersion, 'host-2');
+  assert.equal(f.entry('claude').lastPluginVersion, '1.1.0');
   const state = read(f.paths.state);
-  assert.equal(applyPlan(codex, { ...f.options, refresh: true }).reason, 'older-plugin');
-  assert.equal(read(f.managed), 'updated');
+  assert.equal(applyPlan(choice, { ...f.options, refresh: true }).reason, 'older-plugin');
+  assert.equal(JSON.parse(read(file)).agent, 'emeth-discipline:emeth');
   assert.equal(read(f.paths.state), state);
-  const guide = read(path.join(f.paths.recovery, 'codex.md'));
-  assert.ok(guide.includes(f.config));
-  assert.match(guide, /model_instructions_file.*Restore the previous value "custom.md"/);
+  const guide = read(path.join(f.paths.recovery, 'claude.md'));
+  assert.ok(guide.includes(file));
+  assert.match(guide, /agent.*Restore the previous value "custom"/);
   assert.match(guide, /Keep later user edits/);
-  assert.match(guide, /Only after all references are removed/);
   assert.doesNotMatch(guide + state, /api_key|private|node_modules|plugins[\\/]cache/);
-  assert.deepEqual(fs.readdirSync(f.paths.recovery), ['codex.md']);
-  assert.equal(restoreSelections({ host: 'codex' }, { ...updated, refresh: false }).status, 'applied-pending-session');
-  assert.equal(read(f.config), 'model_instructions_file = "custom.md" # note\napi_key="private"\n');
+  assert.deepEqual(fs.readdirSync(f.paths.recovery), ['claude.md']);
+  assert.equal(restoreSelections({ host: 'claude' }, { ...updated, refresh: false }).status, 'applied-pending-session');
+  assert.equal(read(file), original);
 });
 
 test('restore keeps a user-edited reference until explicit release, and never erases edited managed content', t => {
   for (const edited of ['config', 'managed']) {
     const f = fixture(t);
     f.apply();
-    const changed = edited === 'config' ? 'model_instructions_file="user.md"\n' : 'user content';
+    const changed = edited === 'config' ? patchKey(read(f.config), 'json', providerKey, 'custom') : 'user content';
     write(f[edited], changed);
     const state = read(f.paths.state);
-    assert.equal(restoreSelections({ host: 'codex' }, f.options).status, 'conflict');
-    assert.equal(restoreSelections({ host: 'codex', release: [] }, f.options).status, 'conflict');
+    assert.equal(restoreSelections({ host: 'antigravity' }, f.options).status, 'conflict');
+    assert.equal(restoreSelections({ host: 'antigravity', release: [] }, f.options).status, 'conflict');
     assert.equal(read(f.paths.state), state);
     assert.equal(read(f[edited]), changed);
-    assert.equal(restoreSelections({ ...codex, release: codex.select }, f.options).status, 'applied-pending-session');
+    assert.equal(restoreSelections({ ...experimental, release: experimental.select }, f.options).status, 'applied-pending-session');
     assert.equal(read(f[edited]), changed);
     assert.equal(f.entry(), undefined);
   }
@@ -259,8 +227,8 @@ function interrupt(f, destination, phase = 'after', command = 'apply') {
     "const fs = require('node:fs');",
     "const { createPlan } = require('./plan');",
     "const { applyPlan, restoreSelections } = require('./state');",
-    "const options = { adapter: { propose: () => ({ items: [{ id: 'codex.prompt', supported: true, content: 'pending' }] }) } };",
-    "const request = { host: 'codex', select: ['codex.prompt'] };",
+    "const options = { adapter: { propose: ({ ids }) => ({ items: ids.map(id => ({ id, supported: true, content: 'pending' })) }) } };",
+    'const request = ' + JSON.stringify(experimental) + ';',
     'const expect = createPlan(request, options).planDigest;',
     'const rename = fs.renameSync;',
     'fs.renameSync = (from, to) => {',
@@ -303,43 +271,45 @@ for (const note of ['published', 'legacy', 'user-edited']) test('R4 Claude addit
 });
 
 test('P1 an interrupted restore cannot reconnect a reference to subsequently edited instructions', t => {
-  const f = installedSetup(t);
-  const original = read(f.config);
-  f.apply('codex', '--select', 'codex.prompt');
-  interrupt(f, f.config, 'after', 'restore');
-  assert.equal(read(f.config), original);
-  const file = f.targets('codex').prompt[0].file;
+  const f = installedSetup(t, 'antigravity');
+  const config = f.targets('antigravity').provider[0].file;
+  const original = '{"agents":{"providers":{}}}';
+  write(config, original);
+  f.apply('antigravity', '--select', agent, registration);
+  interrupt(f, config, 'after', 'restore');
+  assert.equal(read(config), original);
+  const file = f.targets('antigravity').definition[0].file;
   write(file, 'new private content');
   assert.equal(recoverFromJournal(f.options).status, 'recovery-needed');
-  assert.equal(read(f.config), original);
+  assert.equal(read(config), original);
   assert.equal(read(file), 'new private content');
-  assert.equal(f.cli('restore', '--host', 'codex').status, 'recovery-needed');
-  assert.equal(read(f.config), original);
-  assert.equal(f.cli('restore', '--host', 'codex', '--release').status, 'applied-pending-session');
-  assert.equal(read(f.config), original);
+  assert.equal(f.cli('restore', '--host', 'antigravity').status, 'recovery-needed');
+  assert.equal(read(config), original);
+  assert.equal(f.cli('restore', '--host', 'antigravity', '--release').status, 'applied-pending-session');
+  assert.equal(read(config), original);
   assert.equal(read(file), 'new private content');
-  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+  assert.deepEqual(f.cli('status', '--host', 'antigravity').selectedIds, []);
 });
 
 for (const step of ['apply', 'rollback']) test('P4 recovery removes only the credential-bearing temp from ' + step, t => {
   const f = fixture(t);
-  const original = 'api_key="SYNTHETIC_SECRET"\n';
+  const original = '{"api_key":"SYNTHETIC_SECRET"}\n';
   write(f.config, original);
-  const unrelated = path.join(f.env.CODEX_HOME, '.emeth-unrelated.tmp');
+  const unrelated = path.join(f.env.PASEO_DIR, '.emeth-unrelated.tmp');
   if (step === 'rollback') write(unrelated, 'not owned');
-  const before = fs.readdirSync(f.env.CODEX_HOME);
+  const before = fs.readdirSync(f.env.PASEO_DIR);
   if (step === 'rollback') interrupt(f, f.config);
   interrupt(f, f.config, 'before', step === 'rollback' ? 'restore' : 'apply');
-  const extra = fs.readdirSync(f.env.CODEX_HOME).filter(name => !before.includes(name));
+  const extra = fs.readdirSync(f.env.PASEO_DIR).filter(name => !before.includes(name));
   assert.equal(extra.length, 1);
-  assert.match(read(path.join(f.env.CODEX_HOME, extra[0])), /SYNTHETIC_SECRET/);
+  assert.match(read(path.join(f.env.PASEO_DIR, extra[0])), /SYNTHETIC_SECRET/);
   const journal = read(f.paths.journal);
   assert.doesNotMatch(journal, /SYNTHETIC_SECRET/);
   assert.equal(recoverFromJournal(f.options).status, 'rolled-back');
   assert.equal(read(f.config), original);
-  assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), before);
+  assert.deepEqual(fs.readdirSync(f.env.PASEO_DIR), before);
   if (step === 'rollback') assert.equal(read(unrelated), 'not owned');
-  else assert.deepEqual(fs.readdirSync(f.env.CODEX_HOME), ['config.toml']);
+  else assert.deepEqual(fs.readdirSync(f.env.PASEO_DIR), ['config.json']);
   assert.ok(journal.includes(extra[0]), 'persist the transaction temp path before the write');
 });
 
@@ -358,30 +328,34 @@ for (const legacy of [false, true]) test('P5 independent commits preserve anothe
   assert.equal(f.apply(claude).status, 'applied-pending-session');
   assert.equal(read(f.paths.journal), journal);
   assert.equal(recoverFromJournal(f.options).status, 'unchanged');
-  assert.equal(keyValue(f.config), f.managed);
+  assert.deepEqual(keyValue(f.config), PASEO_PROVIDER);
   assert.equal(read(f.managed), 'pending');
   assert.deepEqual(f.entry('claude').selectedIds, ['claude.agent']);
 });
 
 test('P5 releasing an interrupted first install preserves the edited body without selecting or reconnecting it', t => {
-  const f = installedSetup(t);
-  const original = read(f.config);
-  interrupt(f, f.config);
-  const file = f.targets('codex').prompt[0].file;
+  const f = installedSetup(t, 'antigravity');
+  const config = f.targets('antigravity').provider[0].file;
+  const original = '{"agents":{"providers":{}}}';
+  write(config, original);
+  interrupt(f, config);
+  const file = f.targets('antigravity').definition[0].file;
   write(file, 'user-owned');
-  const released = f.cli('restore', '--host', 'codex', '--release', 'codex.prompt');
+  const released = f.cli('restore', '--host', 'antigravity', '--release', agent, registration);
   assert.equal(released.status, 'applied-pending-session');
-  assert.equal(read(f.config), original);
+  assert.equal(read(config), original);
   assert.equal(read(file), 'user-owned');
   assert.equal(fs.existsSync(f.paths.journal), false);
-  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
+  assert.deepEqual(f.cli('status', '--host', 'antigravity').selectedIds, []);
 });
 
 for (const guide of ['installed', 'edited', 'legacy']) test('P5 a blocked first install allows other hosts and release: ' + guide, t => {
   const f = installedSetup(t, 'all');
-  const original = read(f.config);
-  interrupt(f, f.config);
-  const note = path.join(f.paths.recovery, 'codex.md');
+  const config = f.targets('antigravity').provider[0].file;
+  const original = '{"agents":{"providers":{}}}';
+  write(config, original);
+  interrupt(f, config);
+  const note = path.join(f.paths.recovery, 'antigravity.md');
   if (guide === 'edited') {
     fs.mkdirSync(f.paths.recovery, { recursive: true });
     write(note, 'my own recovery instructions');
@@ -391,14 +365,14 @@ for (const guide of ['installed', 'edited', 'legacy']) test('P5 a blocked first 
     write(f.paths.journal, JSON.stringify({ schemaVersion, transactionId, host, root, entries }));
     if (fs.existsSync(note)) fs.unlinkSync(note);
   }
-  const edited = 'model_instructions_file="intervening.md"\n' + original;
-  write(f.config, edited);
-  const blocked = f.cli('restore', '--host', 'codex');
+  const edited = patchKey(read(config), 'json', providerKey, { label: 'personal' });
+  write(config, edited);
+  const blocked = f.cli('restore', '--host', 'antigravity');
   assert.equal(blocked.status, 'recovery-needed');
-  const status = f.cli('status', '--host', 'codex');
-  assert.equal(status.interruptedHost, 'codex');
+  const status = f.cli('status', '--host', 'antigravity');
+  assert.equal(status.interruptedHost, 'antigravity');
   assert.ok(status.recoveryGuide, 'an interrupted first install needs a manual recovery guide');
-  assert.match(read(status.recoveryGuide), /model_instructions_file: Delete this newly added key/);
+  assert.match(read(status.recoveryGuide), /agents\.providers\.emeth-agy: Delete this newly added key/);
   assert.equal(blocked.recoveryGuide, status.recoveryGuide);
   if (guide === 'edited') assert.notEqual(status.recoveryGuide, note);
   assert.match(blocked.action, /--release/);
@@ -406,31 +380,31 @@ for (const guide of ['installed', 'edited', 'legacy']) test('P5 a blocked first 
   f.apply('claude', '--select', 'claude.agent');
   assert.deepEqual(f.cli('status', '--host', 'claude').selectedIds, ['claude.agent']);
   assert.equal(read(f.paths.journal), journal);
-  assert.equal(read(f.config), edited);
-  const released = f.cli('restore', '--host', 'codex', '--release', ...(guide === 'legacy' ? ['codex.prompt'] : []));
+  assert.equal(read(config), edited);
+  const released = f.cli('restore', '--host', 'antigravity', '--release', ...(guide === 'legacy' ? [agent, registration] : []));
   assert.equal(released.status, 'applied-pending-session');
-  assert.equal(read(f.config), edited);
+  assert.equal(read(config), edited);
   if (guide === 'edited') assert.equal(read(note), 'my own recovery instructions');
   assert.equal(fs.existsSync(f.paths.journal), false);
-  assert.deepEqual(f.cli('status', '--host', 'codex').selectedIds, []);
-  assert.equal(f.cli('plan', '--host', 'codex', '--select', 'codex.prompt').reason, 'replacement-required');
+  assert.deepEqual(f.cli('status', '--host', 'antigravity').selectedIds, []);
+  assert.equal(f.cli('plan', '--host', 'antigravity', '--select', agent, registration).reason, 'user-owned');
   assert.equal(f.cli('restore', '--host', 'claude').status, 'applied-pending-session');
 });
 
 test('recovery reverses only intended changes after a crash, retaining unrelated user edits and no raw config backup', t => {
   const f = fixture(t);
-  const before = 'token="private"\n';
+  const before = '{"token":"private"}\n';
   write(f.config, before);
   interrupt(f, f.config);
-  assert.equal(keyValue(f.config), f.managed);
+  assert.deepEqual(keyValue(f.config), PASEO_PROVIDER);
   const journal = JSON.parse(read(f.paths.journal));
-  assert.deepEqual(journal.entries.map(e => e.kind), ['managed', 'toml']);
+  assert.deepEqual(journal.entries.map(e => e.kind), ['managed', 'json']);
   assert.equal(journal.entries[1].preHash, sha256(before));
   assert.equal(journal.entries[1].postHash, sha256(read(f.config)));
   assert.doesNotMatch(read(f.paths.journal), /token|private/);
-  fs.appendFileSync(f.config, 'unrelated=true\n');
+  write(f.config, patchKey(read(f.config), 'json', ['unrelated'], true));
   assert.equal(recoverFromJournal(f.options).status, 'rolled-back');
-  assert.equal(read(f.config), before + 'unrelated=true\n');
+  assert.deepEqual(JSON.parse(read(f.config)), { token: 'private', unrelated: true });
   for (const file of [f.paths.lock, f.paths.journal, f.managed, f.paths.state]) assert.equal(fs.existsSync(file), false);
   assert.equal(recoverFromJournal(f.options).status, 'unchanged');
 });
@@ -444,7 +418,7 @@ test('a crash before the config rename rolls back only the managed file; after s
   const late = fixture(t);
   interrupt(late, late.paths.state);
   assert.equal(recoverFromJournal(late.options).status, 'unchanged');
-  assert.equal(keyValue(late.config), late.managed);
+  assert.deepEqual(keyValue(late.config), PASEO_PROVIDER);
   assert.equal(read(late.managed), 'pending');
   assert.equal(fs.existsSync(late.paths.journal), false);
 });
@@ -452,15 +426,15 @@ test('a crash before the config rename rolls back only the managed file; after s
 test('recovery retains an intervening user edit and leaves the journal unresolved', t => {
   const f = fixture(t);
   interrupt(f, f.config);
-  write(f.config, 'model_instructions_file="intervening.md"\n');
+  write(f.config, patchKey(read(f.config), 'json', providerKey, 'personal'));
   const result = recoverFromJournal(f.options);
   assert.equal(result.status, 'recovery-needed');
-  assert.deepEqual(result.unresolved, [instruction]);
-  assert.equal(keyValue(f.config), 'intervening.md');
+  assert.deepEqual(result.unresolved, [providerKey]);
+  assert.equal(keyValue(f.config), 'personal');
   assert.ok(fs.existsSync(f.paths.journal));
   assert.equal(f.plan().status, 'recovery-needed');
-  assert.equal(restoreSelections({ host: 'codex' }, f.options).status, 'recovery-needed');
-  assert.equal(keyValue(f.config), 'intervening.md');
+  assert.equal(restoreSelections({ host: 'antigravity' }, f.options).status, 'recovery-needed');
+  assert.equal(keyValue(f.config), 'personal');
 });
 
 test('unsupported future state or journal is strictly read-only', t => {
@@ -468,8 +442,8 @@ test('unsupported future state or journal is strictly read-only', t => {
   const future = '{"schemaVersion":99,"untouched":true}';
   write(f.paths.state, future);
   assert.equal(f.plan().status, 'unsupported');
-  assert.equal(applyPlan(codex, f.options).status, 'unsupported');
-  assert.equal(restoreSelections({ host: 'codex' }, f.options).status, 'unsupported');
+  assert.equal(applyPlan(experimental, f.options).status, 'unsupported');
+  assert.equal(restoreSelections({ host: 'antigravity' }, f.options).status, 'unsupported');
   assert.deepEqual(fs.readdirSync(f.paths.dir), ['state.json']);
   assert.equal(read(f.paths.state), future);
   write(f.paths.journal, future);
@@ -483,7 +457,7 @@ test('global lock defers startup immediately, with no nested writes or adapter c
   f.apply();
   const state = read(f.paths.state);
   let observed = false;
-  const result = withSetupLock(() => applyPlan(codex, {
+  const result = withSetupLock(() => applyPlan(experimental, {
     ...f.options, refresh: true, adapter: { propose() { observed = true; } },
   }), f.options);
   assert.deepEqual(result, { status: 'unchanged', deferred: true });
@@ -496,7 +470,7 @@ test('unresolved conflicts notify exactly once across processes, restarts and up
   const f = fixture(t);
   f.apply();
   write(f.managed, 'user change');
-  const conflict = { host: 'codex', id: 'codex.prompt', active: true };
+  const conflict = { host: 'antigravity', id: agent, active: true };
   assert.equal(updateConflict(conflict, { ...f.options, pluginVersion: '0.9.0' }).notify, false);
   assert.deepEqual(readState(f.options).conflicts, {});
   function notify() {
@@ -567,25 +541,25 @@ test('unowned and aliased managed destinations cannot be commandeered, including
   const f = fixture(t);
   const outside = path.join(f.root, 'outside');
   fs.mkdirSync(outside);
-  fs.symlinkSync(outside, f.paths.managed, process.platform === 'win32' ? 'junction' : 'dir');
+  fs.symlinkSync(outside, path.dirname(f.managed), process.platform === 'win32' ? 'junction' : 'dir');
   assert.equal(f.plan().status, 'conflict');
   assert.deepEqual(fs.readdirSync(outside), []);
-  fs.unlinkSync(f.paths.managed);
-  fs.mkdirSync(f.paths.managed);
+  fs.unlinkSync(path.dirname(f.managed));
+  fs.mkdirSync(path.dirname(f.managed));
   write(f.managed, 'not ours');
-  assert.equal(f.plan({ ...codex, replace: codex.select }).reason, 'user-owned');
+  assert.equal(f.plan({ ...experimental, replace: experimental.select }).reason, 'user-owned');
   assert.equal(read(f.managed), 'not ours');
   assert.equal(fs.existsSync(f.config), false);
 });
 
-test('restoration retains an unchanged file while a separate host profile still references it', t => {
+test('restoration retains an unchanged agent while another Paseo provider still references it', t => {
   const f = fixture(t);
   f.apply();
-  fs.appendFileSync(f.config, '\n[profiles.personal]\nmodel_instructions_file = ' + JSON.stringify(f.managed) + '\n');
-  const result = restoreSelections({ host: 'codex' }, f.options);
+  write(f.config, patchKey(read(f.config), 'json', ['agents', 'providers', 'personal'], { command: [...PASEO_PROVIDER.command] }));
+  const result = restoreSelections({ host: 'antigravity' }, f.options);
   assert.deepEqual(result.retained, [f.managed]);
   assert.equal(keyValue(f.config), undefined);
-  assert.ok(read(f.config).includes('profiles.personal'));
+  assert.deepEqual(JSON.parse(read(f.config)).agents.providers.personal.command, PASEO_PROVIDER.command);
   assert.equal(read(f.managed), 'managed instructions\n');
   assert.equal(f.entry(), undefined);
 });
@@ -596,12 +570,12 @@ test('startup rejects new capabilities and changed destinations while keeping in
   const claude = { host: 'claude', select: ['claude.agent', 'claude.skill.simplify'] };
   f.apply(claude);
   const changed = { ...f.options, refresh: true, pluginVersion: '1.1.0',
-    adapter: { propose: () => ({ items: [{ id: 'codex.prompt', supported: true,
-      content: 'other', compatibility: { tools: ['extra'] } }] }) } };
+    adapter: { propose: () => ({ items: [{ id: agent, supported: true,
+      content: 'other', compatibility: { tools: ['extra'] } }, { id: registration, supported: true }] }) } };
   const state = read(f.paths.state);
-  assert.equal(applyPlan(codex, changed).reason, 'approval-required');
+  assert.equal(applyPlan(experimental, changed).reason, 'approval-required');
   assert.equal(read(f.managed), 'managed instructions\n');
-  assert.equal(applyPlan(codex, { ...changed, env: { ...f.env, CODEX_HOME: path.join(f.home, 'other') } }).status, 'unchanged');
+  assert.equal(applyPlan(experimental, { ...changed, env: { ...f.env, GEMINI_CONFIG_DIR: path.join(f.home, 'other') } }).status, 'unchanged');
   assert.equal(read(f.paths.state), state);
   const settings = f.targets('claude').agent[0].file;
   write(settings, patchKey(read(settings), 'json', ['agent'], 'custom'));
@@ -636,7 +610,7 @@ test('manual guide alone identifies the previous value or new key for a survivin
     const original = { unrelated: 'untouched' };
     if (prior) original.agent = prior;
     write(file, JSON.stringify(original));
-    const plugin = path.join(f.env.CODEX_HOME, 'plugins/cache/emeth/0.0.1');
+    const plugin = path.join(f.env.CLAUDE_CONFIG_DIR, 'plugins/cache/emeth/0.0.1');
     fs.cpSync(path.resolve(setupDir, '../..'), plugin, { recursive: true });
     const applyInstalled = [
       "const { createPlan } = require('./lib/setup/plan');",

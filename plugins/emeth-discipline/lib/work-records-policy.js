@@ -52,14 +52,14 @@ function notice(cwd) {
     const policy = policyFor(cwd);
     if (!policy.enabled) return '';
     const guidance = 'Project automatic work records: enabled\n'
-      + 'During discussion or implementation, track recurring or unresolved user problems, follow-up work and durable out-of-scope findings. Track repeats even if fixed; skip one-off quick fixes unless asked.\n'
-      + 'Create, reopen or update matching Issues even without code edits. Issues only: --records issues; omit --query and --code-context.\n';
+      + 'During discussion or implementation, track recurring or unresolved user problems, follow-ups and durable out-of-scope findings. Track repeats even if fixed; skip one-off quick fixes unless asked.\n'
+      + 'Create, reopen or update matching Issues even without code edits. For --records issues omit --query and --code-context.\n';
     if (require('./host').name() === 'codex') {
       const { commandQuoter, displayPath } = require('./host');
       const quote = commandQuoter();
       const cli = displayPath(path.resolve(__dirname, '../writers/document-writer.js'));
       return guidance
-        + 'Before edits, first search by task identifier (else find one):\n'
+        + 'Before edits, find a task identifier and search:\n'
         + `node ${quote(cli)} context --records both --project-root ${quote(displayPath(policy.root))} --query '<identifier>' --code-context 8 --format codex-text\n`
         + 'Read output directly. Reuse full files; fill gaps. Explicit scope wins.';
     }
@@ -74,7 +74,7 @@ function notice(cwd) {
     return guidance
       + `Issue store: ${state}\n`
       + `Before edits: node "${cli}" context --records both --project-root "${policy.root}" --query "<identifier>"\n`
-      + 'JSON; literal OR; policy/save API. Group first reads with --code-context 8 and --file PATH. Scope: --records issues|designs.';
+      + 'JSON; literal OR; policy/save API. Batch first reads: --code-context 8 --file PATH. Scope: --records issues|designs.';
   } catch (error) {
     process.stderr.write(`Automatic work records disabled: ${error.message}\n`);
     return '';

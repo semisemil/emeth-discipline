@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const rulesIntegrity = require('./rules-integrity.json');
-const { HOSTS, ITEMS, hostRoot, targetsFor, hostKey, targetKey, sha256, redact, observation } = require('../contracts');
+const { HOSTS, ITEMS, pluginVersion, homeDir, hostRoot, targetsFor, hostKey, targetKey, sha256, redact, observation } = require('../contracts');
 const { readKey, readText } = require('../patch');
 const { readState } = require('../storage');
 const { activeHost } = require('../../host');
@@ -152,7 +152,7 @@ function defineHost(host, implementation) {
     const { installed, hooks, runtimeDigest } = installation(host, found.pluginDir, normalized, discoveryOnly);
     // A session can establish host presence, never global registration.
     const session = host === 'antigravity' ? env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_CONVERSATION_ID
-      : host === 'codex' ? env.CODEX_THREAD_ID || env.PLUGIN_ROOT : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
+      : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
     const detected = Boolean(active && session) || executable(env, implementation.command) || evidence.executable === true;
     const enabled = !discoveryOnly && Boolean(installed && implementation.enabled(ctx));
     const usable = Boolean(hooks && enabled && evidence.hooksTrusted !== false);
@@ -227,8 +227,19 @@ function discoverAllHosts(options) {
   return listHostAdapters().map(adapter => adapter.discover(options));
 }
 
-function inspectHost(host, options) {
-  return getHostAdapter(host).inspect(options);
+function inspectHost(host, options = {}) {
+  if (host !== 'codex') return getHostAdapter(host).inspect(options);
+  // Only the matching installed package is checked. Registration and hook
+  // execution cannot be inferred from its files; never inspect Codex settings.
+  const env = options.env || process.env;
+  const root = env.CODEX_HOME || path.join(homeDir(options, env), '.codex');
+  const dir = path.join(root, 'plugins/cache', pluginName, pluginName, pluginVersion);
+  let facts = {};
+  try { facts = installation(host, dir, options); }
+  catch { /* a missing or damaged package is not evidence of working hooks */ }
+  const { installed = false, hooks = false } = facts;
+  return { host, installed, hooks, hooksTrusted: 'unconfirmed', supported: false,
+    status: 'unsupported', reason: 'codex-not-managed', maintenance: 'not-managed', items: [], selectedIds: [] };
 }
 
 function createHostPlanAdapter(host, options = {}) {

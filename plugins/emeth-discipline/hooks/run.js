@@ -25,7 +25,7 @@ async function run(input) {
     failure = error;
   }
 
-  if (event === 'SessionStart' && rules) {
+  if (event === 'SessionStart' && rules && require('../lib/host').activeHost() !== 'codex') {
     try {
       const { notice } = require('../lib/setup/refresh').refresh(input);
       if (notice) contexts.push(notice);

@@ -6,6 +6,9 @@ const { discover, inspect, status } = require('../../../lib/setup/inspect');
 const { createHostPlanAdapter } = require('../../../lib/setup/hosts');
 const { createPlan } = require('../../../lib/setup/plan');
 const { applyPlan, restoreSelections } = require('../../../lib/setup/state');
+const { activeHost } = require('../../../lib/host');
+
+const codexNotice = 'Global Setup does not manage Codex. Codex uses its native instructions and Emeth Rules through plugin hooks.';
 
 const flags = {
   inspect: ['host', 'discover'], measure: ['host', 'select'],
@@ -32,6 +35,7 @@ function parse(command, args) {
   }
   if (command === 'status' && !Object.hasOwn(input, 'host')) return input;
   if (input.discover && input.host === 'all') return input;
+  if (input.host === 'codex') return { host: input.host };
   if (!HOSTS.includes(input.host)) return;
   if (command === 'apply' && !/^[a-f0-9]{64}$/.test(input.expect)) return;
   if (command === 'measure' && !input.select) return;
@@ -45,10 +49,14 @@ function parse(command, args) {
 
 function run(command, input) {
   const { host } = input;
+  if (host === 'codex') return inspect(input);
   if (input.discover) return { hosts: discover({ hosts: host === 'all' ? HOSTS : [host] }) };
   if (command === 'inspect') return inspect(input);
-  if (command === 'status') return host ? status(input) : { hosts: HOSTS.map(host => status({ host })) };
-  if (command === 'measure') return require('../../../lib/setup/measure').measure(input);
+  if (command === 'status') return host ? status(input) : {
+    hosts: HOSTS.map(host => status({ host })),
+    ...(activeHost() === 'codex' && { notice: codexNotice }),
+  };
+  if (command === 'measure') return { host, status: 'unsupported', reason: 'no-isolated-renderer' };
   const options = { adapter: createHostPlanAdapter(host) };
   if (command === 'restore') {
     if (input.release?.length === 0) input.release = true;
@@ -58,7 +66,8 @@ function run(command, input) {
   return createPlan(input, options);
 }
 
-const [command, ...args] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const command = !args.length || args[0].startsWith('--') ? 'status' : args.shift();
 const hostArg = args[args.indexOf('--host') + 1];
 const input = parse(command, [...args]);
 let output;
@@ -70,7 +79,9 @@ try {
 if (['conflict', 'unsupported', 'recovery-needed', 'rolled-back', 'failed'].includes(output.status) || output.deferred) {
   output.host ??= HOSTS.includes(hostArg) ? hostArg : null;
   if (!output.ids?.length) output.ids = [...new Set(args.filter(id => Object.hasOwn(ITEMS, id)))];
-  output.action = output.reason === 'invalid-command-or-selection' ? 'Use a supported command and only IDs from inspect.'
+  output.action = output.reason === 'codex-not-managed' ? codexNotice
+    : output.reason === 'no-isolated-renderer' ? 'No isolated comparison is available for this host. Savings are unknown.'
+    : output.reason === 'invalid-command-or-selection' ? 'Use a supported command and only IDs from inspect.'
     : output.reason === 'pending-journal' ? 'Check the recovery guide and use restore on the interrupted host.'
     : output.reason === 'preserve-user-edits' ? 'Check the recovery guide. Use restore --host ' + output.host + ' --release to keep edits and give up ownership.'
     : output.status === 'rolled-back' ? 'The interrupted change was rolled back. Retry the requested operation.'
