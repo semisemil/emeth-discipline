@@ -131,9 +131,9 @@ test('indistinguishable sessions deduplicate host version and hashes; older plug
   assert.equal(f.calls.length, 2);
 });
 
-function hook(f, event, args = []) {
+function hook(f, event, args = [], entry = 'run.js') {
   const agy = Boolean(event.hookEventName);
-  const script = path.join(f.plugin, agy ? 'hooks/antigravity.js' : 'hooks/run.js');
+  const script = path.join(f.plugin, 'hooks', agy ? 'antigravity.js' : entry);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, ...args], { cwd: f.home, env: f.env, windowsHide: true });
     let output = '', error = '';
@@ -148,6 +148,34 @@ function hook(f, event, args = []) {
       } catch (err) { reject(err); }
     });
     child.stdin.end(JSON.stringify({ cwd: f.home, ...event }));
+  });
+}
+
+function codexStartup(f, event, entry) {
+  const groups = JSON.parse(read(path.join(f.plugin, 'hooks/codex-hooks.json'))).hooks.SessionStart;
+  const prefix = 'node "${PLUGIN_ROOT}/hooks/' + entry + '"';
+  const handler = groups.filter(group => group.matcher.split('|').includes('startup'))
+    .flatMap(group => group.hooks).find(h => h.command.startsWith(prefix));
+  assert.ok(handler, 'registered Codex startup callback: ' + entry);
+  assert.equal(handler.commandWindows, handler.command.replace('${PLUGIN_ROOT}/hooks/', '$env:PLUGIN_ROOT\\hooks\\'));
+  const args = handler.command.slice(prefix.length).trim().split(/\s+/);
+  assert.deepEqual(args, ['--host', 'codex']);
+  return hook(f, event, args, entry);
+}
+
+for (const marker of ['ANTIGRAVITY_APP_DATA_DIR', 'ANTIGRAVITY_CONVERSATION_ID']) {
+  test('registered Codex Rules and work-record callbacks ignore inherited ' + marker, async t => {
+    const f = installedSetup(t, 'codex');
+    f.env[marker] = marker === 'ANTIGRAVITY_APP_DATA_DIR' ? f.antigravityAppDataDir : 'parent-conversation';
+    fs.mkdirSync(path.join(f.home, '.emeth'));
+    fs.writeFileSync(path.join(f.home, '.emeth/work-records.json'), '{"schema_version":1,"enabled":true}');
+    const event = { ...start, session_id: 'codex' };
+    const rules = await codexStartup(f, event, 'run.js');
+    const records = await codexStartup(f, event, 'work-records.js');
+    assert.match(rules, /codex-reports\.md/);
+    assert.doesNotMatch(rules, /Project automatic work records: enabled/);
+    assert.match(records, /--code-context 8 --format codex-text/);
+    assert.doesNotMatch(records, /Issue store:/);
   });
 }
 
@@ -184,6 +212,7 @@ for (const [host, marker] of [
   const before = snapshot(file, f.paths.state);
   const context = await hook(f, event);
   assert.deepEqual({ rules: context === expected, files: snapshot(file, f.paths.state) }, { rules: true, files: before });
+  if (host === 'claude') assert.equal(fs.existsSync(path.join(f.env.PLUGIN_DATA, 'rules-files')), false);
   delete f.env.ANTIGRAVITY_APP_DATA_DIR;
   if (marker) delete f.env[marker];
   const agy = await hook(f, { hookEventName: 'SessionStart', conversationId: 'active-agy' });
@@ -201,6 +230,12 @@ test('R1 Claude startup ignores inherited Codex variables, while Codex leaves th
   assert.match(codex, /codex-reports\.md/);
   assert.doesNotMatch(codex, /setup status/);
   assert.deepEqual(snapshot(f.settings, f.config, f.paths.state), before);
+  const cache = path.join(f.env.PLUGIN_DATA, 'rules-files');
+  const entries = fs.readdirSync(cache);
+  assert.equal(entries.length, 1);
+  const file = path.join(cache, entries[0]);
+  assert.equal(JSON.parse(read(file)).rules, 'codex.md');
+  const cached = snapshot(file);
   const claude = { ...f, plugin: f.packages.claude, env: {
     ...f.env, CLAUDE_PLUGIN_ROOT: f.packages.claude, CLAUDE_PLUGIN_DATA: path.join(f.home, 'claude-data'),
     CLAUDECODE: '1', CODEX_THREAD_ID: 'parent',
@@ -212,6 +247,8 @@ test('R1 Claude startup ignores inherited Codex variables, while Codex leaves th
     assert.match(context, /<rules-refs>\/ui-design\.md/);
     assert.doesNotMatch(context, /codex-reports\.md/);
     assert.deepEqual(snapshot(f.settings, f.config), before.slice(0, 2));
+    assert.deepEqual(fs.readdirSync(cache), entries);
+    assert.deepEqual(snapshot(file), cached);
   }
 });
 
@@ -235,9 +272,7 @@ test('R1 an ambiguous direct hook cannot claim a conflict or refresh either host
   assert.match(claude, /claude\.agent.*setup status/);
   assert.doesNotMatch(claude, /antigravity\.agent/);
   const afterClaude = snapshot(managed, f.settings, f.paths.state);
-  const codex = JSON.parse(read(path.join(f.plugin, 'hooks/codex-hooks.json'))).hooks.SessionStart[0].hooks[0];
-  const args = codex.command.split('/hooks/run.js"')[1].trim().split(/\s+/);
-  const context = await hook(f, start, args);
+  const context = await codexStartup(f, start, 'run.js');
   assert.doesNotMatch(context, /setup status/);
   assert.deepEqual(snapshot(managed, f.settings, f.paths.state), afterClaude);
   const agy = await hook(f, { hookEventName: 'SessionStart', conversationId: 'main' });

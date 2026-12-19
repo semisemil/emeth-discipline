@@ -13,6 +13,9 @@ function run(input) {
 
 if (require.main === module) {
   try {
+    // Only Codex registers a separate callback. Keep host inference for standalone calls.
+    const args = process.argv.slice(2);
+    if (args.length) require('../lib/host').bindDirectHook(args);
     const raw = fs.readFileSync(0, 'utf8');
     const input = raw.trim() ? JSON.parse(raw) : {};
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a hook event object.');

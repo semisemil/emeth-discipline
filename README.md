@@ -297,16 +297,6 @@ PL-0012의 진행 상황과 확인 근거를 갱신해줘.
 대시보드 데이터는 프로젝트 밖의 사용자별 공용 폴더에 저장합니다.
 프로젝트 등록 중 권한 오류가 나면 [상세 설정 절차](plugins/emeth-discipline/skills/settings/references/sandbox-setup.md)를 참고하세요.
 
-## ✅ 개발 검증
-
-저장소 루트에서 전체 테스트를 실행합니다. 별도 패키지 설치는 필요하지 않습니다.
-
-```bash
-npm test
-```
-
-Codex의 실제 로더, 훅, 요청 전달, 대시보드 경로를 검증하는 명령은 [호스트 검증](docs/host-validation.md)을 참고하세요.
-
 ## 라이선스
 
 [MIT](LICENSE)

@@ -232,6 +232,7 @@ try {
 
   if (probeEntries) {
     const workflow = skills.find(candidate => candidate.name === 'emeth-discipline:get-it-done');
+    const workflowText = readFileSync(workflow.path, 'utf8').trim();
     const { parse } = createRequire(import.meta.url)('yaml');
     const defaultPrompt = parse(readFileSync(join(installedRoot, 'skills/get-it-done/agents/openai.yaml'), 'utf8')).interface.default_prompt;
     for (const text of ['/emeth-discipline:get-it-done Inspect only.', '$get-it-done Inspect only.', defaultPrompt]) {
@@ -246,7 +247,8 @@ try {
       assert.equal(finished.params.turn.status, 'completed', JSON.stringify(finished.params.turn.error));
       assert.equal(requests.length, before + 1);
       const delivered = JSON.stringify(requests[before]);
-      assert.ok(delivered.includes('Use this full workflow only when the user explicitly selects get-it-done.'), 'selected workflow reaches the provider');
+      assert.ok(workflowText && delivered.includes(JSON.stringify(workflowText).slice(1, -1)),
+        'the complete installed workflow reaches the provider');
       const input = readFileSync(hookTrace, 'utf8').trim().split('\n').map(line => JSON.parse(line))
         .findLast(event => event.hook_event_name === 'UserPromptSubmit' && event.session_id === probe.thread.id);
       assert.ok(input, 'native hook input was observed');
