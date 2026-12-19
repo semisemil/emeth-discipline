@@ -22,7 +22,7 @@ Phrasing: confident but clearly derived, citing each item. "The evidence points 
 
 A reasonable reading of the context that nothing explicitly supports. It is *your interpretation*, not a fact from the record. For example, the PR doesn't say why, but the error was happening in production (per the incident channel timing) and the fix was rushed (merged the same day), so it was likely a hotfix. Or the function name suggests retry logic, and its retry count of 3 matches the team's 3-retry convention elsewhere in the codebase.
 
-Phrasing: hedged, with the chain explicit. "Given A and B, C seems likely because D."
+Phrasing: hedged, with the chain explicit. "A and B suggest D, making C likely."
 
 ### 4. Speculative
 
@@ -42,13 +42,7 @@ Phrasing: "We searched X, Y, and Z and found no evidence of why." Be specific ab
 
 **Hedges** signal interpretation, not report. Use them liberally in What We Can Reasonably Infer: "appears to", "seems to", "likely", "suggests", "is consistent with", "one reading is", "plausibly", "may have been", "the evidence points toward".
 
-**Words to avoid:**
-
-- "obviously". If it were obvious, the user wouldn't be asking
-- "clearly". Almost always precedes a claim that isn't clear
-- "of course". Same
-- "just" (as in "it's just X for performance"). Dismissive and usually hides uncertainty
-- "I think" / "I believe". You're synthesizing evidence, not giving a personal opinion. Use "the evidence suggests" instead.
+Avoid "obviously", "clearly", "of course", dismissive "just" and personal belief ("I think" or "I believe"). Name the evidence instead.
 
 ## Avoid Rationalization
 

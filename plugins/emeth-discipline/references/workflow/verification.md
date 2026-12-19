@@ -4,11 +4,13 @@ Distinguish running existing checks, adding tests and verifying a real artifact 
 Use the project's existing commands, fixtures and control tools. Reuse the working verification command, directory and environment under matching conditions.
 Reuse proven shell and file-editing methods. Change a failed approach before retrying.
 Derive expected results from the requirements and existing public behavior, independently of the implementation being checked.
+For implausible or unexpectedly constant results, trace known passing and failing cases from raw output to verdict.
 
 For test authoring, add tests through the project's existing test interfaces and conventions.
 Keep test execution, test authoring and product fixes within the requested scope. Use the calling skill's implementation procedure for requested product fixes.
 
 Check the real target and resulting effects through the relevant public path.
+When discoverability matters, start at the normal entry point with only the goal and guidance users receive.
 Report the checks performed, their results and material coverage limits, including checks that could not run.
 Retain the requested proof artifacts.
 

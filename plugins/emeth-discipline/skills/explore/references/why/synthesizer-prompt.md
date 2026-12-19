@@ -5,7 +5,7 @@ Merge overlapping references and check uncertain citations against their sources
 
 ## Output Format
 
-Write for the user, in this exact structure:
+Use this section order. Adapt the detail to the question and omit sections only as noted.
 
 ---
 
@@ -23,8 +23,6 @@ Claims with textual evidence, each quoted or paraphrased and cited precisely:
 
 - **[Direct]** {Claim}. Source: PR #123 with URL / ticket ID / file:line. {Brief quote or paraphrase.}
 - **[Supported]** {Claim}. Evidence: {list of items and what each contributes}.
-
-`[Direct]` is single-source, explicit evidence. `[Supported]` is multiple indirect items converging on a conclusion.
 
 ### What We Can Reasonably Infer
 
@@ -59,8 +57,6 @@ One line per investigator: **{source}**: {queries, items and relevant time windo
 
 ### Confidence Summary
 
-One or two sentences on overall confidence, e.g.:
-
-> "The core rationale (A) is well-supported by direct PR and ticket evidence. The specific threshold value (100) is inferred from the surrounding context but not explicitly documented. The question of whether this was driven by a customer request could not be answered. No relevant issue tracker or long-form doc content surfaced, and real-time team chat search was unavailable."
+Summarize overall confidence in one or two sentences, distinguishing findings, inferences and gaps.
 
 ---

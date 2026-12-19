@@ -6,8 +6,6 @@ when_to_use: "Missing or unusable test infrastructure."
 
 # Test Harness Builder
 
-Build a runnable verification environment with real tests, setup, fixtures and commands. Choose only the strategies the project needs; each included test must give a repeatable verdict and demonstrate that it detects a violated criterion.
-
 ## Verification goal and survey
 
 When the behavior to verify, its purpose, scope or observable pass/fail criteria are unclear, use [clarify-request](../clarify-request/SKILL.md) to resolve those gaps in a brief scoped to the verification work.
@@ -18,7 +16,7 @@ Current output is an observation until accepted as intended behavior. Derive exp
 
 ## Strategies
 
-Select and combine strategies by the failures they can expose and the evidence available. Explain which strategies are needed, already covered, unnecessary or blocked, with reasons.
+Select only strategies justified by the failures they can expose and the available evidence. Combine them when needed.
 
 - **E2E** — Use when failures can occur across a user flow or integrated components and a real entry point, controlled dependencies and observable final effects exist. Define the user flow and its final output or state (lower-level tests cannot establish whole-flow correctness). Drive the selected entry point, assert final effects, and make controlled external dependencies explicit.
 - **Property-based** — Use when an input space is broad and a contract-derived invariant can be stated. Agree on the supported input domain and invariant, including relevant boundary cases. Constrain generators to the stated domain and shrink failures. Use fixed seeds and bounded case counts for routine verification, preserve discovered counterexamples as reproducible regression inputs, and keep fresh random exploration as a separate command outside the repeatable suite.
@@ -42,4 +40,4 @@ Changes to agreed expectations, property domains, invariants, reference versions
 
 Record test locations, setup, quick/full commands and any exploration command in the project's existing verification documentation. Add a pointer in `AGENTS.md` or `CLAUDE.md` only when authorized, pointing to reusable infrastructure rather than requiring this skill on every development change.
 
-Complete when the selected automated criteria have executable tests, the full run passes repeatedly, failure detection is demonstrated and another agent can run the documented commands. Report selected and omitted strategies with reasons, test results and detection evidence, and any excluded tests or criteria requiring human judgment or unavailable capabilities with their remaining gaps. When invoked from a calling workflow, return the documented commands, verification and detection evidence, and remaining gaps so the caller can resume verification.
+Complete when all selected automated criteria have executable tests, the full run passes repeatedly, each added test demonstrates failure detection and another agent can run the documented commands. For each strategy, report the decision (selected, already covered, unnecessary or blocked) and why. Report results, detection evidence, excluded tests and remaining gaps, including criteria requiring human judgment or unavailable capabilities. Return this report and the documented commands to any calling workflow.
