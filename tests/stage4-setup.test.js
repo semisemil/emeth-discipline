@@ -12,6 +12,17 @@ const read = file => fs.readFileSync(file, 'utf8');
 const simplify = 'claude.skill.simplify';
 const prompt = ['--host', 'codex', '--select', 'codex.prompt'];
 
+test('all three hosts recognize the installed records policy and reject an unreviewed replacement', t => {
+  const f = installedSetup(t, 'all');
+  const hosts = ['codex', 'claude', 'antigravity'];
+  const hooks = () => hosts.map(host => f.cli('inspect', '--host', host).hooks);
+  assert.deepEqual(hooks(), [true, true, true]);
+  for (const host of hosts) {
+    fs.appendFileSync(path.join(f.packages[host], 'lib/work-records-policy.js'), '\n// unreviewed\n');
+  }
+  assert.deepEqual(hooks(), [false, false, false]);
+});
+
 for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'], ['antigravity', 'antigravity.agent']]) {
   test('B3 ' + host + ' requires the installed Rules runtime before planning and again at apply', t => {
     const f = installedSetup(t, host);

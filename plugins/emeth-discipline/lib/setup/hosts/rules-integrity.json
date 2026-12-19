@@ -9,7 +9,7 @@
     "lib/rules-runtime.js": "a3a8334b4701fdba2c414bbb8b7ce22f235a9b9a8676ed3a7862dd747cc4e924",
     "lib/rules-state.js": "636afa25b49dc5c7f475405db37546a60fb1adb2278798089c4e585b64e6c3e0",
     "lib/settings.js": "80e14975f9c8a1184ad72ebf7a5b979e2d4b6e590bf8f453aa7a71afcfbebd3a",
-    "lib/work-records-policy.js": "c0ea6012919f1e2bfd464a49442506dffe3f5e0122766a131676e66586df4101",
+    "lib/work-records-policy.js": "f04eb942f13545066d8d911ee3ffc976ed031ba089a1f16e8dbeeec2857c3d8c",
     "skills/architecture-memory/scripts/storage.js": "8770814205d6c370f06aae9d13a4d71b1dafbe0e27151c1c74e1a6609fddf3bc",
     "skills/issue-ledger/lib/issue-model.js": "475490ad3248d80f2a5208ae09f0a96e7df497ca3200afbaaf5944c3bdd815fe"
   },
