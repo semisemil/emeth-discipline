@@ -23,9 +23,9 @@ const roles = {
   judge: [review + '/SKILL.md', root + '/references/tenet.md'],
 };
 
-function emit(file) {
+function emit(file, label = file) {
   const body = fs.readFileSync(file, 'utf8').trim();
-  process.stdout.write('\n' + file + '\n' + body + '\n');
+  process.stdout.write('\n' + label + '\n' + body + '\n');
 }
 
 // Read only the caller-selected text artifacts. No Git query or implicit file discovery.
@@ -58,16 +58,15 @@ if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.l
 } else if (stage === 'role' && Object.hasOwn(roles, selection) && !rest.length) {
   for (const file of roles[selection]) emit(file);
 } else if (stage === 'route' && args.every(item => routes.has(item))) {
-  // Emit complete sources, resolving each one's links from its own directory.
-  for (const file of [implementation + '/workflow.md', root + '/references/workflow/independent-work.md']) {
-    const guidance = fs.readFileSync(file, 'utf8').trim().replace(/\]\(([^)]+\.md)(#[^)]+)?\)/g,
-      (_, target, anchor = '') => '](' + path.resolve(path.dirname(file), target).replaceAll('\\', '/') + anchor + ')');
-    process.stdout.write(file + '\n' + guidance + '\n');
+  // Keep each complete source and its own link base, even when installed outside the workspace.
+  const files = new Set([implementation + '/workflow.md', root + '/references/workflow/independent-work.md']);
+  for (const item of args) {
+    const file = routes.get(item);
+    if (file) files.add(file);
   }
-  for (const procedure of new Set(args.map(item => routes.get(item)))) {
-    if (procedure) emit(procedure);
-  }
-  if (args.some(item => playbooks.has(item))) emit(review + '/references/quality/references/code.md');
+  if (args.some(item => playbooks.has(item))) files.add(review + '/references/quality/references/code.md');
+  process.stdout.write('Plugin root: ' + root + '\nFiles relative to root; links relative to each file.\n');
+  for (const file of files) emit(file, 'File: ' + file.slice(root.length + 1));
 } else if (Object.hasOwn(stages, stage) && !args.length) {
   process.stdout.write(stages[stage].join('\n') + '\n');
 } else {

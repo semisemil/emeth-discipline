@@ -6,6 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { parse } = require('yaml');
+const { routedSources } = require('./helpers/guide-route');
 
 const root = path.resolve(__dirname, '../plugins/emeth-discipline');
 const publicSkills = ['architecture-audit', 'architecture-memory', 'architecture-memory-manage', 'breakthrough', 'clarify-request', 'correct', 'design', 'explore', 'get-it-done', 'intent', 'issue-ledger', 'make-skill', 'reflect', 'review', 'settings', 'setup', 'sharpen', 'test-harness-builder'];
@@ -83,7 +84,9 @@ test('workflow guide emits existing procedure paths for every execution stage', 
   for (const stage of ['route', 'sketch', 'design', 'review', 'implement']) {
     const result = run(stage);
     assert.equal(result.status, 0, result.stderr);
-    const paths = [...result.stdout.matchAll(/(?:[A-Za-z]:\/|\/)[^\s,]+\.md/g)].map(match => match[0]);
+    const paths = stage === 'route'
+      ? routedSources(result.stdout, root).flatMap(({ file, links }) => [file, ...links.map(link => link.split('#')[0])])
+      : [...result.stdout.matchAll(/(?:[A-Za-z]:\/|\/)[^\s,]+\.md/g)].map(match => match[0]);
     assert.ok(paths.length, stage);
     for (const file of paths) assert.ok(fs.existsSync(file), `${stage}: ${file}`);
   }

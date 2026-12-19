@@ -13,17 +13,18 @@ For each deliverable identify what proves it and what depends on it. Use [outcom
 
 ## Implementation
 
-With the first relevant reads, run this command for the [shared decisions](../../references/implementation/workflow.md) and coordination:
+Run this with the first relevant reads. The route supplies `workflow.md`, coordination and selected procedures once; use it instead of separate reads.
 
 ```text
 node "<plugin-root>/skills/get-it-done/scripts/guide.js" route [feature|bug-fix|refactoring|tailored]... [--large|--coupled]
 ```
 
-Include each known change type and, independently, the applicable scale flag. Omit unknown selections and follow the returned links for missing procedures only.
+Choose change types and scale independently. Omit unknowns; use the links to read only missing procedures.
+If the preview is truncated, read the full saved output before proceeding. If unavailable, read the missing sources.
 
 ## Delivery
 
-Run selected independent work up to the next decision, permission boundary or failed prerequisite.
-Resume from verified outputs and open dependencies, retaining unaffected evidence.
+Pause only work blocked by a decision, permission or prerequisite. Resume it as soon as the block clears.
+Continue independent work. Resume from valid evidence and open dependencies. Preparation is not delivery.
 Integrate deliverables and check their interactions and combined result against the original request.
 Report remaining blockers, missing proof and their impact.

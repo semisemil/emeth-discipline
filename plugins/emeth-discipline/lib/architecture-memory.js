@@ -46,15 +46,15 @@ function notice(input, options = {}) {
   const cli = JSON.stringify(path.join(path.dirname(skill), 'scripts', 'memory.js').split(path.sep).join('/'));
   const projectArg = JSON.stringify(project.split(path.sep).join('/'));
   const retrieval = JSON.stringify(path.join(path.dirname(skill), "references", "retrieval.md").split(path.sep).join("/"));
-  const guidance = `For read-only context start here: node ${cli} lookup --project-root ${projectArg} --topic "<subject>"
-Repeat --topic for independent subjects in one command.
+  const guidance = `Read-only: node ${cli} lookup --project-root ${projectArg} --topic "<subject>"
+Repeat --topic per subject.
 Use --history for past decisions or missing rationale.
-Batch independent source reads with lookup.
-Reuse sufficient evidence; resolve gaps and conflicts at the source.
-Verify current behavior against implementation.
-For project practices, cover work standards and process across topics.
-Honor withdrawals and apply accepted decisions when their conditions hold.
-Incomplete or ambiguous results: see ${retrieval}.
+Batch independent reads with lookup.
+Reuse valid evidence; resolve gaps and conflicts at source.
+Verify behavior in code.
+Project practices: cover standards and process across topics.
+Honor withdrawals; apply accepted decisions when conditions hold.
+Incomplete or ambiguous: ${retrieval}.
 Record via the Architecture Memory skill.`;
   const checkpoint = checkpointNotice(project, linked);
   return `${connected}${checkpoint}\n${guidance}`;
@@ -62,7 +62,7 @@ Record via the Architecture Memory skill.`;
 function checkpointNotice(project, linked) {
   try {
     const changes = sourceChanges(project, linked.revision, 'HEAD', linked.root, { timeout: 3000 });
-    return changes?.length ? ' Changes since Git checkpoint: suggest architecture-memory-manage to reconcile if relevant.' : '';
+    return changes?.length ? ' Changes since Git checkpoint: suggest architecture-memory-manage if relevant.' : '';
   } catch {
     return '';
   }

@@ -2,7 +2,7 @@
 
 Own the assigned artifact and distinct paths through completion or a concrete blocker.
 Use the original requirements, accepted public contract and current source evidence supplied with the assignment.
-Retrieve additional context when a decision needs evidence those inputs do not provide.
+Batch independent reads for missing evidence; make dependent decisions in order.
 
 For code, deliver the assigned behavior, its integration constraints and affected verification.
 For independent tests, first read the original requirements, prior public behavior at its baseline revision and relevant test conventions.

@@ -3,9 +3,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { stage4Fixture } = require('./helpers/stage4-fixture');
+const { routedSources } = require('./helpers/guide-route');
 const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
 const { headingAnchors } = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/memory');
 
@@ -33,17 +34,120 @@ function occurrences(body, fragment) {
   return body.split(fragment).length - 1;
 }
 
-test('installed main routes ordinary work without invoking coordination, even with records and architecture connected', t => {
+test('ordinary implementation reads matching playbooks; explicit coordination supplies the workflow instead', () => {
+  const minimal = read('skills/setup/assets/codex.md');
+  assert.match(minimal, /read the advertised entry point/i);
+  for (const host of ['codex', 'claude', 'antigravity']) {
+    const rules = composeEmethPrompt({ host, records: false });
+    assert.match(rules, /injected skill bod(?:y|ies).*already read/i);
+    assert.match(rules, /ordinary implementation.*read.*workflow\.md.*each matching playbook.*feature.*new or changed behavior/i);
+    assert.match(rules, /explicit coordination.*route.*instead/i);
+  }
+  assert.match(workflow, /read.*matching playbook.*unless.*supplied/i);
+  assert.match(skill, /route.*supplies.*workflow\.md.*once/i);
+  assert.doesNotMatch(skill, /\]\([^)]*implementation\/workflow\.md\)/i);
+  assert.match(skill, /only missing procedures/i);
+});
+
+test('approval and preparation lead directly to authorized work, not a partial final answer', () => {
+  assert.doesNotMatch(skill, /run .*up to .*permission boundary/i);
+  assert.match(skill, /pause only.*blocked.*resume.*clears/i);
+  for (const source of [workflow, output(guide, ['route', 'feature', '--coupled'])]) {
+    assert.match(source, /^After approval or preparation, continue .*authorized implementation, verification and delivery\./im);
+    assert.match(source, /investigation.*explanation.*findings/i);
+    assert.match(source, /user-selected procedures.*checkpoints.*mandatory checks/i);
+  }
+});
+
+test('completion requires actual requested commits and artifacts plus closure of review findings', () => {
+  for (const source of [workflow, output(guide, ['route', 'feature'])]) {
+    assert.match(source, /^Before claiming completion, resolve .*review findings and verify every requested deliverable, including commits and artifacts\./im);
+    assertVerification(source);
+  }
+});
+
+test('the judge waits without file access, then loads expectations before inspecting the fixed target', () => {
+  for (const source of [roles, output(guide, ['route', 'feature'])]) {
+    const wait = source.match(/wait immediately .*ready notice.*without reading files/i);
+    const first = source.match(/only after .*ready notice.*first run .*role judge --tests.*alone/i);
+    const inspect = source.match(/then inspect the fixed target/i);
+    assert.ok(wait && first && inspect && wait.index < first.index && first.index < inspect.index);
+    assert.match(source, /start fresh when ready/i);
+    assert.match(source, /ready notice.*existing test paths/i);
+    assert.match(source, /no (?:suitable )?files.*role judge.*equivalent evidence/i);
+    assert.match(source, /role judge --tests.*pre-change consumer guarantees.*before.*implementation or results/i);
+    assert.doesNotMatch(source, /first action .*in the assignment/i);
+    assertHandoff(source);
+  }
+});
+
+test('review and verification reuse working commands and environment without sharing a diagnosis', () => {
+  for (const source of [roles, output(guide, ['route', 'feature'])]) {
+    assert.match(source, /test paths.*working verification command.*directory.*environment.*not .*diagnosis/i);
+    assert.match(source, /ready notice.*proven edit methods.*if needed/i);
+  }
+  assert.match(workflow, /reuse .*shell.*file.edit.*failed .*retry/i);
+  const verification = read('references/workflow/verification.md');
+  assert.match(verification, /reuse .*working .*command.*directory.*environment/i);
+  assert.match(verification, /reuse .*shell.*file.edit.*failed .*retry/i);
+});
+
+test('independent reads are batched, dependencies stay ordered and status waits for a reason', () => {
+  for (const source of [workflow, output(guide, ['route', 'tailored']), output(guide, ['role', 'lite_test_author'])]) {
+    assert.match(source, /batch independent reads.*dependent decisions.*order/i);
+  }
+  assert.match(workflow, /reuse .*status.*completion.*polling/i);
+});
+
+test('a coupled feature fits a long installation path and larger truncated routes have a recovery path', t => {
   const f = stage4Fixture(t);
-  const pluginRoot = path.join(f.root, 'installed');
+  const installed = path.join(f.root, 'plugin with spaces ' + 'x'.repeat(Math.max(1, 100 - f.root.length)));
+  fs.cpSync(root, installed, { recursive: true });
+  const script = path.join(installed, path.relative(root, guide));
+  const route = output(script, ['route', 'feature', '--coupled'], { cwd: f.home, env: f.env });
+  const bytes = Buffer.byteLength(route);
+  t.diagnostic(bytes + ' coupled feature bytes');
+  assert.ok(bytes <= 9700, 'leave room for the tool wrapper in the visible preview');
+  assert.equal(occurrences(route, installed.split(path.sep).join('/')), 1);
+  assert.equal(occurrences(route, roles), 1);
+  const blueprint = path.join(installed, procedures, 'blueprint.md');
+  assert.deepEqual(routedSources(route, installed).flatMap(row => row.links).filter(link => link === blueprint),
+    [blueprint], 'scale does not duplicate the shared structural guidance');
+  assert.match(skill, /truncated.*read the full saved output.*before proceeding/i);
+});
+
+test('installed main routes ordinary work without invoking coordination, even with records and architecture connected',
+  t => checkStartup(t, false));
+test('a longer profile with automatic records and changes since the architecture checkpoint fits every startup',
+  t => checkStartup(t, true));
+
+function checkStartup(t, changed) {
+  const f = stage4Fixture(t);
+  const prefix = changed ? path.join(f.root, 'longer profile') : f.root;
+  const pluginRoot = path.join(prefix, 'installed');
   fs.cpSync(root, pluginRoot, { recursive: true });
-  const cwd = path.join(f.root, 'project');
+  const cwd = path.join(prefix, 'project');
   fs.mkdirSync(path.join(cwd, '.emeth'), { recursive: true });
   const memory = path.join(cwd, 'docs/architecture/.architecture-memory');
   fs.mkdirSync(memory, { recursive: true });
+  let revision = null;
+  if (changed) {
+    // Git hooks can export the parent checkout's repository and index.
+    for (const key of Object.keys(f.env)) if (/^GIT_/i.test(key)) delete f.env[key];
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+      '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args],
+      { cwd, env: f.env, encoding: 'utf8', windowsHide: true }).trim();
+    git('init', '-q');
+    git('commit', '-qm', 'checkpoint', '--allow-empty');
+    revision = git('rev-parse', 'HEAD');
+    fs.writeFileSync(path.join(cwd, 'source.js'), 'module.exports = 1;\n');
+    git('add', 'source.js');
+    git('commit', '-qm', 'change');
+    fs.writeFileSync(path.join(cwd, '.emeth/work-records.json'), '{"schema_version":1,"enabled":true}');
+  }
   fs.writeFileSync(path.join(memory, 'manifest.json'), JSON.stringify({
     schema_version: 2, managed: true, language: 'en', documents: [],
-    git_checkpoint: { revision: null, branch_at_check: null, checked_at: null },
+    git_checkpoint: { revision, branch_at_check: null, checked_at: changed ? new Date().toISOString() : null },
   }));
   const listed = listExplicitOnlySkills(pluginRoot);
   assert.ok(listed.some(s => s.name === 'get-it-done'));
@@ -65,10 +169,20 @@ test('installed main routes ordinary work without invoking coordination, even wi
     t.diagnostic(`${model || host}: ${Buffer.byteLength(prompt)} startup bytes with fixture paths`);
     assert.ok(Buffer.byteLength(portable) <= 8000);
     assert.ok(Buffer.byteLength(prompt) <= 8000, model || host);
+    const longer = portable.replaceAll('<root>', 'x'.repeat(68));
+    assert.ok(Buffer.byteLength(longer) <= 8000, (model || host) + ' startup with a longer fixture path');
     assert.match(prompt, /agreed completion criteria/i);
     assert.match(prompt, /each requirement.*all matching paths/i);
     assert.match(prompt, /## Work records/);
     assert.match(prompt, /architecture-memory\/references\/retrieval\.md/);
+    if (changed) {
+      assert.match(prompt, /checkpoint.*architecture-memory-manage/i);
+      assert.match(prompt, /repeat --topic/i);
+      assert.match(prompt, /withdrawals.*decisions/i);
+      assert.match(prompt, /standards.*process.*topics/i);
+      assert.match(prompt, /verify .*behavior.*code|verify .*behavior.*implementation/i);
+      if (host !== 'codex') assert.match(prompt, /during discussion.*recurring or unresolved.*follow-up/i);
+    }
     assert.match(prompt, /<plugin-root>\/references\/implementation\/workflow\.md/);
     assert.match(prompt, /playbook/i);
     assert.match(prompt, /deliverable/i);
@@ -85,7 +199,7 @@ test('installed main routes ordinary work without invoking coordination, even wi
       assert.doesNotMatch(text, /binary.search|verbatim repro|reader load|migrate (all|every) caller/i);
     }
   }
-});
+}
 
 for (const [scenario, selections, extra] of [
   ['undecided', [], []],
@@ -101,6 +215,8 @@ for (const [scenario, selections, extra] of [
 ]) {
   test('route delivers all shared decisions and only selected bodies once: ' + scenario, () => {
     const result = output(guide, ['route', ...selections, ...extra]);
+    const files = routedSources(result, root).map(source => source.file);
+    assert.equal(files.length, new Set(files).size, 'one copy per routed file');
     const prose = text => text.replace(/\]\([^)]+\)/g, ']').replace(/\s+/g, ' ').trim();
     assert.equal(occurrences(prose(result), prose(workflow)), 1, 'complete decision source');
     assert.equal(occurrences(prose(result), prose(roles)), 1, 'complete coordination source');
@@ -149,11 +265,12 @@ test('moving decision headings in an installed copy cannot hide later guidance',
   const result = output(script, ['route'], { cwd: f.home, env: f.env });
   assert.equal(occurrences(result, 'Fixture decision at end of source.'), 1);
   assert.equal(occurrences(result, 'Final assignment rule.'), 1);
-  assert.ok(result.includes(installed.split(path.sep).join('/') + '/references/workflow/independent-work.md'));
-  const prefix = '](' + installed.split(path.sep).join('/');
-  assert.ok(result.includes(prefix + '/references/workflow/independent-work.md)'));
-  assert.ok(result.includes(prefix + '/references/implementation/references/subagents.md)'));
-  assert.ok(result.includes(prefix + '/references/workflow/verification.md#project-harness)'));
+  const sources = routedSources(result, installed);
+  assert.deepEqual(sources.map(row => row.file), [source, assignments]);
+  const links = sources.flatMap(row => row.links);
+  assert.ok(links.includes(assignments));
+  assert.ok(links.includes(path.join(installed, 'references/implementation/references/subagents.md')));
+  assert.ok(links.includes(path.join(installed, 'references/workflow/verification.md#project-harness')));
 });
 
 test('unknown route input fails before emitting a partial plan', () => {
@@ -191,9 +308,14 @@ test('workflow sources, execution guide and routed links resolve to existing fil
     for (const [, target] of body.matchAll(/<plugin-root>\/([\w.\/-]+\.(?:md|js))/g)) check(source, path.join(root, target));
     for (const [, target] of body.matchAll(/`(references\/[^\s`]+\.md)`/g)) check(source, target);
   }
-  for (const [, target] of output(guide, ['route']).matchAll(/\]\(([^)]+)\)/g)) {
-    assert.ok(path.isAbsolute(target), target);
-    check(guide, target);
+  for (const args of [[], [...playbooks, '--coupled']]) {
+    for (const { file, links } of routedSources(output(guide, ['route', ...args]), root)) {
+      assert.ok(path.isAbsolute(file), file);
+      for (const target of links) {
+        assert.ok(path.isAbsolute(target), target);
+        check(file, target);
+      }
+    }
   }
   for (const stage of ['sketch', 'design', 'review', 'implement']) {
     for (const line of output(guide, [stage]).trim().split(/\r?\n/)) check(guide, line.replace(/^(?:Caller|Judge): /, ''));
@@ -488,6 +610,7 @@ test('specialists own acceptance, causal discrimination, matching output and str
 
 test('independent checks remain separate and neither a passing test nor a worker verdict waives review', () => {
   assert.match(workflow, /independent designs.*different framing/i);
+  assert.match(workflow, /different framing.*materially/i);
   assert.match(workflow, /design review.*mistaken premise.*costly/i);
   assert.match(workflow, /independent tests.*repeat the implementer/i);
   assert.match(workflow, /review.*integrated.*misunderstanding.*omission.*survive/i);
@@ -495,6 +618,8 @@ test('independent checks remain separate and neither a passing test nor a worker
   for (const source of [roles, output(guide, ['route'])]) {
     assert.match(source, /Separate.*independent.*review.*before.*independent.*tests/);
     assert.match(source, /Combined.*independent.*review.*single component.*unchanged.*contracts.*verified.*unless required/);
+    assert.match(source, /each role a distinct agent.*owned paths/i);
+    assert.match(source, /independent review[^.]*optional only for a single component/i);
   }
   assert.match(roles, /distinct agent.*original request.*baseline/i);
   assert.match(roles, /neutral facts.*before.*solution/i);

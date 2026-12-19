@@ -1,7 +1,8 @@
 # Verification
 
 Distinguish running existing checks, adding tests and verifying a real artifact from the requested result.
-Use the project's existing commands, fixtures and control tools.
+Use the project's existing commands, fixtures and control tools. Reuse the working verification command, directory and environment under matching conditions.
+Reuse proven shell and file-editing methods. Change a failed approach before retrying.
 Derive expected results from the requirements and existing public behavior, independently of the implementation being checked.
 
 For test authoring, add tests through the project's existing test interfaces and conventions.
