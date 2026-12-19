@@ -26,7 +26,7 @@ Read [reviewer prompt](challenge/reviewer-prompt.md) and fill in the same templa
 
 ## Step 4, Synthesize
 
-As results come back, build a unified picture. Parse every reviewer's findings. Merge findings that describe the same issue differently, and note which reviewers raised each one. Findings two or more reviewers raised independently are the highest signal. Read a lone reviewer's finding, but weight it accordingly. Note disagreements. If one reviewer flags something and another reviewer explicitly says the opposite, that is context for the verdict.
+Merge equivalent findings and name every reviewer who raised each one. Give independent agreement the most weight, assess lone findings and record explicit disagreements.
 
 ## Step 5, Lead Judgment
 

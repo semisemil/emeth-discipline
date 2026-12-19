@@ -16,6 +16,7 @@ Apply [code-writing guidance](../../skills/review/references/quality/references/
 
 The coordinator owns coupled changes, integration and verification on the real artifact. Preserve requested procedures, independent roles, checkpoints and project checks.
 Use the first relevant reads to identify the affected behavior, what must stay true and which decisions still need evidence. Reuse valid decisions and checks. Choose design work per open decision and verification per outcome, not one package for the task.
+When integration is the main uncertainty, verify the smallest real end-to-end path across the affected boundary before expanding it.
 
 **Decisions.** Apply settled patterns and make low-impact local choices directly. Settle shared boundaries before dependent edits. Compare independent designs when requested or when a different framing of an open problem could materially improve the result, even if only one approach is apparent. Independently review a decision before dependent work when a mistaken premise or omission would undermine important outcomes or be costly to undo. A single viable design can still need review.
 Keep a persistent Design for required records, approval history or decisions that must survive the current context. Otherwise share the exact decision and its basis where needed.

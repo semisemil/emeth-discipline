@@ -17,6 +17,7 @@ The candidates develop their solutions independently.
 
 ## Compare and synthesize
 
+If a shared assumption or cost could change the decision, compare a viable approach that avoids it.
 Compare the completed candidates against the fixed criteria, then select a base and incorporate useful differences into one coherent artifact.
 For a design document, reconstruct the selected architecture using [Design document form](../../skills/design/references/document-form.md) before review.
 For an already supplied interface, synthesize its remaining implementation decisions; established behavior stays at its source.

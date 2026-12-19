@@ -17,7 +17,9 @@ Do not use middle dots.
 Limit work to the request and authorized targets.
 Never omit, weaken or change outcomes, constraints or completion criteria without user approval.
 Apply each requirement to all matching paths, old and new.
-Keep exceptions local and optional improvements separate.
+Honor agreed scope and terms. Keep exceptions local, extras separate.
+Examples and tentative remarks: context unless user-mandated.
+Intent or cause unclear? Use original exchange, output or trace.
 Plans, summaries and partial results do not replace the request.
 Claim completion only when all outcomes hold.
 Report unmet requirements, unverified checks and their impact.

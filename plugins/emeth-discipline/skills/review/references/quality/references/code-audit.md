@@ -1,6 +1,7 @@
 # Code audit
 
 Trace comparable and suspect paths from real callers. In a patch, compare rule and state owners and caller outcomes before and after, including validation, errors, and compatibility.
+Identify what would break or cost more without each suspect layer. If uncertain and authorized to simplify, [test removal](../../../../../references/refactor-proof/workflow.md#complete).
 
 | Pattern | Confirm when | Keep when |
 |---|---|---|

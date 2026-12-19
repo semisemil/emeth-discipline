@@ -6,10 +6,7 @@ Use the selected [implementation workflow](../../workflow.md#implementation-work
 
 If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route to Feature. Large or cross-cutting structural work belongs to the workflow in [large-change playbook](../large-change.md). This playbook is the focused-to-medium change.
 
-1. Pin the behavior contract first.
-   Reuse valid behavior evidence and use [How the code works](../../../../skills/explore/references/how.md) to fill gaps in the contract.
-   Write a characterization test, snapshot, or equivalence harness that captures current behavior before any structure moves.
-   If the area has no coverage, write the pin before touching structure.
+1. Use [How the code works](../../../../skills/explore/references/how.md) to fill contract gaps and [Refactor Proof](../../../refactor-proof/workflow.md#before) to pin behavior.
    Type check and lint are not a pin.
 2. Name the structure the code is missing per [Model the Domain](../../../pstack/guidance/model-the-domain.md). Boring code stays when the shape is already clear and local. The reshape must delete branches or invalid states, not add indirection.
 3. Name the target shape. State what the module layout, types, and call graph should be if built today ([Foundational Thinking](../../../pstack/guidance/foundational-thinking.md), [Redesign From First Principles](../../../pstack/guidance/redesign-from-first-principles.md)). Use [Blueprint](../blueprint.md) for unresolved structural choices before the move.

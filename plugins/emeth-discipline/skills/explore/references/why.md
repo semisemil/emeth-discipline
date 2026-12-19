@@ -28,28 +28,13 @@ Spawn every investigator as a general subagent with connected MCP tools availabl
 
 Before spawning investigators, list the MCP servers connected to your harness. Use the available-tools map when present. MCP tools usually appear in your tool list with the server name in the tool name (for example `mcp__<server>__<tool>` in Claude Code).
 
-Map each available MCP to one evidence category:
-
-1. Source control history
-2. Issue / ticket tracker
-3. Long-form documents
-4. Real-time team chat
-5. Infrastructure observability
-6. Error / exception tracking
-7. Product analytics warehouse
-
-Source control is always available through git and `gh`. For the other six, classify using the MCP name, server instructions, tool names, and resource descriptors. If an MCP could fit more than one category, choose the one matching its primary evidence. Record ambiguous cases in the coverage map.
+Match each MCP to one category below by its primary evidence using its name, instructions, tools and resource descriptors. Record ambiguous matches in the coverage map. Use local git for history and `gh` for PRs when available.
 
 Connected MCP servers are candidate sources, not a mandatory spawn list. Select only the one or two categories most likely to resolve the current evidence gap for the question, and run those independent inquiries concurrently.
 
-Each investigator's prompt is [investigator prompt](why/investigator-prompt.md) filled in, plus:
-- the category playbook selected and adapted from the [source playbook index](why/source-playbook.md)
-- [incident postmortem](why/sources/incident-postmortem.md) **if the target code looks defensive** (null checks, retry logic, timeout handling, rate limiting, feature flags, egress guards, OOM handlers)
-- the code anchor and the user's original question
+Assign one investigator per selected category using the [investigator prompt](why/investigator-prompt.md), original question, code anchor and applicable playbooks.
 
-### Investigator roster, one per available evidence category
-
-Use the categories below to pick only the source types relevant to the open evidence gap, to name a gap when a searched category returns empty, and to note unsearched sources that could change the conclusion. Do not spawn an investigator for a category merely because its MCP is connected.
+### Evidence categories
 
 1. **Source control** (git history, `gh` for PRs, code comments, tests). Available locally without a connected service. Best at *implementation-time rationale captured during review*.
 2. **Issue / ticket tracker** (e.g. Linear, Jira, GitHub Issues, Plane, Shortcut MCP). Best at *the product or business forcing function*. Strongest when the why is external to engineering.
@@ -66,20 +51,7 @@ Report searched sources and material coverage limits, including unavailable sour
 
 ## Step 4. Synthesize
 
-The calling conversation synthesizes:
-1. The investigator findings, including any null results and any categories skipped with justification
-2. The code anchor
-3. The user's original question
-4. The epistemics framework from [epistemics](why/epistemics.md)
-5. The synthesizer prompt template from [synthesizer prompt](why/synthesizer-prompt.md)
-
-## Step 5. Present
-
-Present the synthesis with its evidence tiers and uncertainty intact.
-
-## Output Format
-
-The structure is the one in [synthesizer prompt](why/synthesizer-prompt.md): The Question, The Code in Question, What We Found, What We Can Reasonably Infer, Competing Hypotheses, What We Don't Know, Sources Consulted, Confidence Summary. Adapt as needed, but keep the confidence separation intact, and keep Sources Consulted as one line per investigator, including empty searches and material source gaps.
+In the calling conversation, use the [synthesis contract](why/synthesizer-prompt.md) to answer the original question from the code anchor and findings. Preserve confidence tiers, empty results and reasons for skipped categories.
 
 After Sources Consulted, if the user's question about the code's rationale is a precursor to changing this code, convert the lineage findings into a Preserve / Change / Avoid / Risk constraint set for planning the change.
 

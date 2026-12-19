@@ -1,6 +1,7 @@
 # UI character and polish
 
-Make the screen's purpose and information density visible in its focal element, grouping, proportions and control placement.
+Make the screen's purpose, current state and main choices clear at a glance. Match the focal element, grouping, proportions and control placement to the task's information density.
+Keep essential comparisons visible, remove distractions and reveal secondary detail on demand.
 A palette or font swap alone does not make a distinct layout.
 
 Express character through necessary content and controls; omit atmospheric copy by default.
@@ -14,4 +15,5 @@ Show the outcome near its control and keep prerequisites visible where needed.
 Carry component styling through selected, pressed, disabled, loading, error and completed states, including open menus and panels.
 
 Inspect the initial and interactive states with real-language content at realistic lengths on narrow screens.
+Keep controls in use visible and stable without flicker through loading, updates and error recovery.
 Check wrapping, baselines, icon centering and button spacing; name the element and adjustment when reporting a defect.
