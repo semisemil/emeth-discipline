@@ -26,13 +26,15 @@ Questions state what to assess or provide, the criteria or sources and how to re
 
 For existing code, first explain the operation and its owning file or component's role in plain language.
 Give each relevant function or component's location and role on first mention.
+<!-- /main-only -->
 
 ## Reports
 
 Unless the user or caller sets a format, give reports and work summaries separate sections for purpose, method or work performed, results and conclusions.
+<!-- main-only -->
 In chat, lead with the conclusion; include purpose and method only when needed to judge it.
-For measurement or experiment reports and code reviews, read `references/reports.md`.
 <!-- /main-only -->
+For measurement or experiment reports and code reviews, read `references/reports.md`.
 
 ## Documents
 

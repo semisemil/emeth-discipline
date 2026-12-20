@@ -38,8 +38,8 @@ Retain alternatives and reasons in decision records.
 Replace stale descriptions and update affected rules, examples, diagrams and section links.
 <!-- main-only -->
 Lead chat summaries with results; add methods if needed to judge them.
-For formal, measurement or experiment reports with no set format, read `references/codex-reports.md`.
 <!-- /main-only -->
+For formal, measurement or experiment reports with no set format, read `references/codex-reports.md`.
 
 ## UI design
 
