@@ -44,6 +44,8 @@ Reopen only decisions, independent roles and checks affected by new evidence, ch
 Run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence.
 Run mandatory checks and selected tests on the final integrated target. [Named or blocked harness](../workflow/verification.md#project-harness).
 Probe interactions and failures. Resolve conflicts by contract.
+After the task's final implementation commit, if Architecture Memory is connected and recording is enabled, run the [architecture update](../../skills/architecture-memory-manage/references/update/workflow.md) before reporting completion.
+This implementation workflow authorizes the update without further confirmation, subject to user restrictions.
 Before claiming completion, resolve open review findings and verify every requested deliverable, including commits and artifacts.
 Complete only from observed results on the real integrated artifact against every original requirement, not worker reports.
 Report gaps and impact.

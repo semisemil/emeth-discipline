@@ -1,5 +1,5 @@
 Use the completed work's context to judge whether a commit requires architecture document changes.
-When document changes are needed, ask whether to update the affected topics unless the user has already requested or authorized the update.
+When document changes are needed, ask whether to update the affected topics unless the user or the [implementation workflow](../../../../references/implementation/workflow.md#integration) has already authorized the update.
 
 Resolve `<workflow>` to `<plugin-root>/skills/architecture-memory/scripts/workflow.js` from this file. Append `--project-root <project>` to each command.
 
