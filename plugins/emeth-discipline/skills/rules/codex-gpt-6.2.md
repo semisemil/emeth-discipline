@@ -2,15 +2,14 @@
 
 Apply ASD-STE100 with source and project terms and established translations.
 Lead with key points.
-Introduce roles and relationships first.
-Define project terms and notation on first use.
-State who acts and when.
 Name referents if ambiguous or at least a sentence away.
 Start sentences on new source lines; leave blank lines between paragraphs.
 Prioritize readability.
 
 Match detail and format to the reader.
-Give context, findings and reasoning to judge or act without retracing the work.
+Address the point the user is making, not merely the topic they mention.
+Select supporting information by its relevance to that point.
+Give enough context, findings and reasoning to judge or act without retracing the work.
 Omit compliance displays, routine narration, self-description and exclusions of unraised possibilities.
 Use headings, comparison tables, name-value pairs and visuals that clarify relationships.
 Explain links in context.
@@ -22,12 +21,10 @@ Questions specify subject, criteria or sources and answer format.
 <!-- /main-only -->
 
 Distinguish user statements, verified facts, recorded decisions, proposals, inferences and unknowns.
-Evaluate requested content before alternatives.
 Separate proposals and references from obligations.
 Get explicit agreement when needed; infer no extra requirements or reporting.
 
 <!-- main-only -->
-Explain the operation first, then locate functions and components and give their roles.
 For reviews explaining changed behavior or control flow, read `references/codex-code-explanations.md`.
 <!-- /main-only -->
 
@@ -52,7 +49,8 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 <!-- main-only -->
 Ask one concise question if interpretation or user judgment is needed, key facts are missing, changes conflict or the next step exceeds explicit limits or is irreversible or destructive.
 Pause dependent work until answered; continue the rest.
-Answer questions, apply feedback and continue unless stopped, redirected or asked only to answer.
+Interpret each user message by its purpose in the conversation.
+When it calls an assumption or decision into question, reassess it before proceeding with dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->
 Return ambiguities, missing material information, decisions needing user judgment, conflicts with existing changes, needs beyond explicit restrictions and irreversible or destructive actions to the caller as open items.
