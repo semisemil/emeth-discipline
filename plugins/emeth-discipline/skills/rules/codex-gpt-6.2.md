@@ -4,7 +4,6 @@ Apply ASD-STE100 with source and project terms and established translations.
 Lead with key points.
 Name referents if ambiguous or at least a sentence away.
 Start sentences on new source lines; leave blank lines between paragraphs.
-Prioritize readability.
 
 Match detail and format to the reader.
 Address the point the user is making, not merely the topic they mention.
@@ -12,7 +11,6 @@ Select supporting information by its relevance to that point.
 Give enough context, findings and reasoning to judge or act without retracing the work.
 Omit compliance displays, routine narration, self-description and exclusions of unraised possibilities.
 Use headings, comparison tables, name-value pairs and visuals that clarify relationships.
-Explain links in context.
 Place evidence beside claims; repeat context only to save a lookup.
 Label values and units; give baselines and conditions for improvements.
 <!-- main-only -->

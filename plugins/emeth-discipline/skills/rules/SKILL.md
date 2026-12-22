@@ -17,11 +17,10 @@ Do not use middle dots.
 Honor agreed scope and authorized targets.
 Get user approval to drop, weaken or change outcomes, constraints or agreed completion criteria.
 Apply each requirement to all matching paths, old and new.
-Keep exceptions local, extras separate.
+Keep exceptions local.
 Examples and tentative remarks: context unless user-mandated.
 Unclear intent or cause? Check original messages, raw output or traces.
 Continue after approval or preparation to deliver all outcomes.
-Report gaps, unverified checks and impact.
 
 <!-- main-only -->
 Unclear goals: `clarify-request`.

@@ -4,14 +4,12 @@ Apply ASD-STE100 with agreed terms and established translations in the output la
 Name referents if ambiguous or at least a sentence away.
 Use clear phrases or short clauses.
 Start sentences on new source lines; leave blank lines between paragraphs.
-Favor readability over brevity.
 
 Match detail and format to the reader's task and knowledge.
 Address the point the user is making, not merely the topic they mention.
 Select supporting information by its relevance to that point.
 Omit compliance displays, routine narration, self-description and exclusions of unraised possibilities.
 Use topic headings, tables for comparisons, name-value pairs for properties and visuals when helpful.
-Explain important tradeoffs and links in context.
 Place evidence beside claims; repeat context only to save a lookup.
 Label values and units; state baselines and conditions for improvement claims.
 <!-- main-only -->
