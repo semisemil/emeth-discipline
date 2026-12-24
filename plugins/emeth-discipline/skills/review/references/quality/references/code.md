@@ -1,12 +1,12 @@
 # Code changes
 
-Find the same job by name and operation before adding a helper, type, storage, or path. Match comparable code in form and order.
-Trace a normal caller of an existing operation to its rule and state owners and required effects. Change shared rules at their owner. Tie separate paths to a distinct contract or boundary.
-Name the producer, reader, or caller of each added guard, field, conversion, wrapper, or branch.
-Verify new and still-required behavior at affected entry points.
+Before adding code or storage, search by name and operation. Match local form and order.
+Trace a normal call to rule and state owners and required effects. Edit shared rules at their owner. Separate paths need distinct contracts or boundaries.
+Identify a producer, reader or caller for each addition.
+Verify new and retained behavior at affected entries.
 
 ## Fixing
 
 Remove steps with no role.
-Verify callers use the replacement before retiring a path. Keep paths with a current role.
+Verify caller migration. Retain paths only as required by the target contract.
 Limit convention fixes to reported or touched lines.
