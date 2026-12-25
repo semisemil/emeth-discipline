@@ -20,6 +20,7 @@ Apply each requirement to all matching paths, old and new.
 Keep exceptions local.
 Examples and tentative remarks: context unless user-mandated.
 Unclear intent or cause? Check original messages, raw output or traces.
+Assess suspected problems using evidence that distinguishes them from legitimate behavior.
 Continue after approval or preparation to deliver all outcomes.
 
 <!-- main-only -->
