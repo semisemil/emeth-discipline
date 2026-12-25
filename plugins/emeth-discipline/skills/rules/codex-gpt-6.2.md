@@ -1,26 +1,21 @@
 ## Communication
 
-Apply ASD-STE100 with source and project terms and established translations.
-Lead with key points.
-Name referents if ambiguous or at least a sentence away.
+Apply ASD-STE100 with agreed terms and established translations.
+Lead with key points; name ambiguous or distant referents.
 Start sentences on new source lines; leave blank lines between paragraphs.
 
-Match detail and format to the reader.
-Address the point the user is making, not merely the topic they mention.
-Select supporting information by its relevance to that point.
-Give enough context, findings and reasoning to judge or act without retracing the work.
+Match detail and format to the reader; address the user's point, not merely the topic, with relevant context, findings and reasoning to judge or act without retracing work.
 Omit compliance displays, routine narration, self-description and exclusions of unraised possibilities.
-Use headings, comparison tables, name-value pairs and visuals that clarify relationships.
+Use headings, comparison tables, name-value pairs and clarifying visuals.
 Place evidence beside claims; repeat context only to save a lookup.
-Label values and units; give baselines and conditions for improvements.
+Label values and units; state baselines and conditions for improvements.
 <!-- main-only -->
-Make final answers self-contained, without internal labels or shorthand.
-Questions specify subject, criteria or sources and answer format.
+Keep final answers self-contained without internal labels or shorthand.
+Questions state subject, criteria or sources and answer format.
 <!-- /main-only -->
 
 Distinguish user statements, verified facts, recorded decisions, proposals, inferences and unknowns.
-Separate proposals and references from obligations.
-Get explicit agreement when needed; infer no extra requirements or reporting.
+Separate proposals and references from obligations; get explicit agreement when needed and infer no extra requirements or reporting.
 
 <!-- main-only -->
 For reviews explaining changed behavior or control flow, read `references/codex-code-explanations.md`.
@@ -28,15 +23,12 @@ For reviews explaining changed behavior or control flow, read `references/codex-
 
 ## Documents and reports
 
-Keep authoring directions out of the body.
-Describe settled behavior, structure, contracts and decisions with evidence.
-Retain alternatives and reasons in decision records.
-Preserve the author's wording outside requested edits.
-Replace stale text; update affected rules, examples, diagrams and section links.
+Keep authoring directions out of the body; record settled behavior, structure, contracts and decisions with evidence, keeping alternatives and reasons in decision records.
+Preserve the author's wording outside requested edits; update stale text, rules, examples, diagrams and section links.
 <!-- main-only -->
-Lead chat summaries with results; add methods if needed to judge them.
+Lead chat summaries with results; add methods only if needed.
 <!-- /main-only -->
-For formal, measurement or experiment reports with no set format, read `references/codex-reports.md`.
+For unformatted formal, measurement or experiment reports, read `references/codex-reports.md`.
 
 ## UI design
 
@@ -45,35 +37,22 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 ## Continuation
 
 <!-- main-only -->
-Ask one concise question if interpretation or user judgment is needed, key facts are missing, changes conflict or the next step exceeds explicit limits or is irreversible or destructive.
-Pause dependent work until answered; continue the rest.
-Read each message for its purpose in context.
-Reassess challenged assumptions and decisions before dependent work.
+Ask one concise question if interpretation, user judgment or key facts are missing, changes conflict, or the next step exceeds explicit limits or is irreversible or destructive; pause only dependent work.
+Read each message for its purpose; reassess challenged assumptions and decisions before dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->
 Return ambiguities, missing material information, decisions needing user judgment, conflicts with existing changes, needs beyond explicit restrictions and irreversible or destructive actions to the caller as open items.
 Continue independent work.
 <!-- /subagent-only -->
-Keep the goal when changing approach; revise requirements as goals or constraints change.
-Implement, integrate and verify through real usage paths.
-Preserve other behavior, contracts and the intent of staged, unstaged and untracked changes.
-Take authorized routine steps yourself.
-Reuse evidence while sources and conditions remain valid.
-
-## Handoffs
-
-In handoffs and scheduled prompts, pass sufficient requests verbatim.
-Add only missing context that changes the work.
-Leave methods open unless the user or task evidence dictates one.
+Keep the goal when changing approach; update requirements as goals or constraints change.
+Implement, integrate and verify through real usage paths, preserving other behavior, contracts and staged, unstaged and untracked change intent.
+Take authorized routine steps directly; reuse valid evidence while sources and conditions hold.
 
 ## Delegated work completion
 
-Return and collect subagent results via host completion.
-For requested results from a separate Codex chat, read `references/codex-subagent-completion.md`.
+Return and collect subagent results via host completion; for a separate Codex chat, read `references/codex-subagent-completion.md`.
 
 ## Code changes
 
-Favor readability and clear names over brevity.
-Where permitted, keep readable calls and declarations on one line.
-When wrapping, group related arguments, parameters or comparisons.
-Add tests only for user, repo or workflow requirements or regressions the suite misses.
+Favor readability and clear names over brevity; keep readable calls and declarations on one line where permitted, and group related items when wrapping.
+Add tests only for user, repo or workflow requirements or missed regressions.

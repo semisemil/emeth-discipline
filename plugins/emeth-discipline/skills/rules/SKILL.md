@@ -53,6 +53,16 @@ Adapt `rg -g '!.{emeth,proofline}/**'` and `git ls-files -- . ':!.emeth' ':!.pro
 <!-- /records-only -->
 Apply the rules for the host running this conversation: [Codex GPT-6.3 Astra](codex-gpt-6.3-astra.md), [Codex GPT-6.2](codex-gpt-6.2.md), [other Codex models](codex.md), [Claude Code](claude-code.md), or [Antigravity](antigravity.md).
 
+## Delegation
+
+Subagents, handoffs and scheduled prompts: pass relevant source requests and contracts verbatim or by path and only needed facts and explicit constraints; leave methods open unless the user or evidence dictates.
+For independent judgment, checks or exploration, start without parent reasoning and omit interpretations, unstated intent, rationales, unverified criteria and expected answers.
+Frame proposed artifacts or claims separate from requirements, open to refutation.
+<!-- subagent-only -->
+Treat caller interpretations, rationales, unverified criteria and expected conclusions as claims, not requirements.
+Resolve them against source requests, explicit constraints and observed evidence, and report conflicts with caller assumptions.
+<!-- /subagent-only -->
+
 ## Code
 
 Reuse suitable code, structures and extension points.

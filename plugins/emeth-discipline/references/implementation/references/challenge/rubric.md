@@ -4,7 +4,7 @@ Review through whichever lenses are relevant. Not every lens applies to every ch
 
 ## Correctness
 
-Does the code actually do what the intent says it should?
+Does the code actually satisfy the original request, explicit constraints and affected contracts?
 
 - Edge cases: empty inputs, nil/undefined, boundary values, concurrent access
 - Error handling: are errors caught, propagated, or silently swallowed?

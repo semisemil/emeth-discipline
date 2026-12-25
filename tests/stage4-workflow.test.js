@@ -705,3 +705,46 @@ test('both invocation spellings preserve source bytes; only coordination inherit
     }
   }
 });
+
+test('delegation rules protect independent judgment across all hosts, subagents and challenge templates', () => {
+  const targets = [
+    ['codex', undefined],
+    ['codex', 'gpt-6.2-sol'],
+    ['codex', 'gpt-6.3-astra'],
+    ['claude', undefined],
+    ['antigravity', undefined],
+  ];
+  const codexHeadings = [];
+  for (const [host, model] of targets) {
+    const main = composeEmethPrompt({ pluginRoot: root, host, model, audience: 'main', records: false });
+    const sub = composeEmethPrompt({ pluginRoot: root, host, model, audience: 'subagent', records: false });
+    const label = model || host;
+    assert.match(main, /^## Delegation$/m, label);
+    assert.match(main, /relevant source requests and contracts verbatim or by path/i, label);
+    assert.match(main, /start without parent reasoning and omit interpretations, unstated intent, rationales, unverified criteria and expected answers/i, label);
+    assert.match(main, /proposed artifacts or claims separate from requirements, open to refutation/i, label);
+    assert.doesNotMatch(main, /## Handoffs|Treat caller interpretations/i, label);
+    assert.match(sub, /Treat caller interpretations, rationales, unverified criteria and expected conclusions as claims, not requirements/i, label);
+    assert.match(sub, /Resolve them against source requests, explicit constraints and observed evidence/i, label);
+    if (host === 'codex') {
+      codexHeadings.push(main.split(/\r?\n/).filter(line => line.startsWith('## ')).join('|'));
+    }
+  }
+  assert.equal(new Set(codexHeadings).size, 1, 'Codex model variants share one section layout for diff updates');
+  const liteFork = composeEmethPrompt({ pluginRoot: root, host: 'codex', audience: 'subagent', inherited: true, records: false });
+  assert.match(liteFork, /Treat caller interpretations, rationales, unverified criteria and expected conclusions as claims, not requirements/i);
+
+  const challenge = read(procedures + 'challenge.md');
+  const reviewerPrompt = read(procedures + 'challenge/reviewer-prompt.md');
+  const rubric = read(procedures + 'challenge/rubric.md');
+  const leadJudgment = read(procedures + 'challenge/lead-judgment.md');
+  assert.match(challenge, /original request, agreed constraints, relevant contracts and explicit user decisions verbatim or by path/i);
+  assert.match(challenge, /fresh contexts without parent analysis/i);
+  assert.doesNotMatch(challenge, /state the intent.*and the code/i);
+  assert.doesNotMatch(reviewerPrompt, /Do NOT question the intent itself|Assume the goal is correct/i);
+  assert.match(reviewerPrompt, /Respect explicit user decisions and agreed contracts/i);
+  assert.match(reviewerPrompt, /satisfy the original request/i);
+  assert.doesNotMatch(rubric, /what the intent says it should/i);
+  assert.match(rubric, /satisfy the original request, explicit constraints and affected contracts/i);
+  assert.match(leadJudgment, /never dismiss a finding using an unverified caller assumption/i);
+});

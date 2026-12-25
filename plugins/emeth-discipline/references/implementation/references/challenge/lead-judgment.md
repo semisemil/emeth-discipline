@@ -23,7 +23,7 @@ This is the most common false positive in code review. A finding that amounts to
 Watch for findings that reveal the reviewer didn't understand the context:
 - Suggesting changes to code the author didn't write or modify
 - Flagging patterns that are consistent with the rest of the codebase (the reviewer just doesn't know that)
-- Recommending approaches that conflict with constraints you know about
+- Recommending approaches that conflict with explicit constraints outside the diff (if an explicit constraint was omitted from the prompt, note it; never dismiss a finding using an unverified caller assumption)
 
 These are honest mistakes from reviewers working with limited information. Dismiss them gracefully.
 

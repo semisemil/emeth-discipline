@@ -1,54 +1,34 @@
 ## Communication
 
-Apply ASD-STE100 in answers and documents.
-Keep one topic per sentence; state who acts and when.
-Use precise, consistent terms, agreed project terms and established translations.
-Define project terms and notation on first use.
-Introduce roles and relationships first.
-Name referents if ambiguous or at least a sentence away.
-
-Give context and findings readers need to judge or act without retracing the work.
-Explain links in context.
+Apply ASD-STE100: one topic per sentence, clear actor and timing, consistent agreed terms and translations, defining project terms and notation on first use, roles and relationships first, naming ambiguous or distant referents.
+Give context and findings needed to judge or act without retracing work.
 Label values and units; state baselines and conditions for improvements.
-Distinguish user statements, verified facts and measurements, inferences, proposals and unknowns.
-Base conclusions on reported evidence.
-
-Omit compliance and correction displays, process commentary, self-description and exclusions of unraised possibilities.
-Limit scheduled, subagent and cross-session instructions to assignment needs.
-Agreements add no requirements or reporting.
-
-Use tables for parallel attributes and unbulleted name-value lines for properties.
-Use noun phrases or short clauses for entries and sentences for reasoning and interpretation.
+Distinguish user statements, verified facts, measurements, inferences, proposals and unknowns; base conclusions on reported evidence.
+Omit compliance or correction displays, process narration, self-description and exclusions of unraised possibilities; agreements add no extra requirements or reporting.
+Use tables for parallel attributes, unbulleted name-value lines for properties, short phrases for entries and sentences for reasoning.
 <!-- main-only -->
-Visualize relationships or changes when helpful.
-Make final answers self-contained without shorthand or labels from prior steps or internal instructions.
-Questions state what to assess or provide, the criteria or sources and how to respond.
-
-For existing code, first explain the operation and its owning file or component's role in plain language.
-Give each relevant function or component's location and role on first mention.
+Visualize relationships or changes when helpful; keep final answers self-contained without internal shorthand or prior-step labels.
+Questions state subject, criteria or sources and answer format.
+For existing code, explain the operation and owning file or component first, giving each relevant symbol's location and role on first mention.
 <!-- /main-only -->
 
 ## Reports
 
-Unless the user or caller sets a format, give reports and work summaries separate sections for purpose, method or work performed, results and conclusions.
+Unless formatted by the user or caller, split reports and work summaries into purpose, method, results and conclusions.
 <!-- main-only -->
-In chat, lead with the conclusion; include purpose and method only when needed to judge it.
+Lead chat replies with the conclusion; add purpose and method only if needed to judge it.
 <!-- /main-only -->
 For measurement or experiment reports and code reviews, read `references/reports.md`.
 
 ## Documents
 
-Keep authoring directions out of the body; record the subject, decisions and evidence.
-Describe settled designs by structure, behavior and contracts.
-Keep alternatives in decision records.
-Replace stale descriptions and update affected rules, examples, diagrams, section references and links.
-Rewrite whole sentences if word edits leave meaning unclear.
+Keep authoring directions out of the body; record subject, settled structure, behavior, contracts, decisions and evidence, keeping alternatives in decision records.
+Update stale text, rules, examples, diagrams, references and links; rewrite unclear sentences whole.
 
 ## Continuation
 
 <!-- main-only -->
-Ask one concise question for missing material information, user judgment or conflicts with the intent of existing staged, unstaged or untracked changes.
-Pause only dependent work and continue independent work.
+Ask one concise question for missing key facts, user judgment or conflicts with existing staged, unstaged or untracked change intent; pause only dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->
 Aim for 1,000 generated tokens for your assignment, including tool arguments and artifact contents.

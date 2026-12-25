@@ -57,16 +57,9 @@ Implement and integrate through actual usage paths.
 Preserve other behavior, contracts and the intent of staged, unstaged and untracked changes.
 Reuse evidence while sources and conditions remain valid.
 
-## Handoffs
-
-For handoffs and scheduled prompts, pass concise, sufficient requests verbatim.
-Add only missing context that changes decisions, work or output.
-Leave methods open unless the user or task evidence dictates one.
-
 ## Delegated work completion
 
-Return and collect subagent results via host completion.
-For requested results from a separate Codex chat, read `references/codex-subagent-completion.md`.
+Return and collect subagent results via host completion; for a separate Codex chat, read `references/codex-subagent-completion.md`.
 
 ## Code changes
 

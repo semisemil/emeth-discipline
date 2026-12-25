@@ -12,17 +12,18 @@ Identify what to review from context:
 
 Package the diff or file contents with any surrounding context files the reviewers need to understand the code.
 
-## Step 2, Intent
+## Step 2, Grounding
 
-Before spawning reviewers, state the intent in one clear paragraph from the user's message, commit messages, the PR description if one exists, and the code. If the intent is unclear, state the best-supported reading as an assumption and proceed; ask the user first only when competing readings would change what reviewers check.
+Before spawning reviewers, gather the original request, agreed constraints, relevant contracts and explicit user decisions verbatim or by path, without rewriting them into author rationale or expected conclusions.
+If a requirement is disputed or ambiguous, list the competing readings as open questions rather than choosing one for the reviewers; ask the user first only when the ambiguity would block useful review.
 
 ## Step 3, Spawn Reviewers
 
-Launch both reviewers in a single message with the host's subagent tool, labeled Reviewer A and Reviewer B.
+Launch both reviewers in fresh contexts without parent analysis in a single message with the host's subagent tool, labeled Reviewer A and Reviewer B.
 
 Each reviewer is read-only. Use reviewer settings and unsupported-setting handling in [subagents.md — Subagents](subagents.md#subagents), with the host mapping in [subagents.md — Harness](subagents.md#harness).
 
-Read [reviewer prompt](challenge/reviewer-prompt.md) and fill in the same template for every reviewer with the stated intent, the diff or file contents, the rubric from [rubric](challenge/rubric.md), and the code-quality lens from [code quality review](challenge/code-quality-review.md).
+Read [reviewer prompt](challenge/reviewer-prompt.md) and fill in the same template for every reviewer with the grounding from Step 2 (original request, explicit constraints and any open questions), the diff or file contents, the rubric from [rubric](challenge/rubric.md), and the code-quality lens from [code quality review](challenge/code-quality-review.md).
 
 ## Step 4, Synthesize
 
@@ -39,8 +40,8 @@ You are the lead reviewer, a pragmatic senior engineer, not a neutral aggregator
 
 ## Output Format
 
-### Intent
-> [The stated intent paragraph from Step 2]
+### Grounding
+> [Original request, explicit constraints and any open questions from Step 2]
 
 ### Reviewers
 - Reviewer [label]: [model name], [N findings] (one bullet per reviewer)

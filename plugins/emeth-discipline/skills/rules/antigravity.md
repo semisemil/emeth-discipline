@@ -1,15 +1,15 @@
 ## Evidence and communication
 
-Distinguish user statements, directly verified facts and measurements, inferences or proposals, and unverified items; ground conclusions in reported evidence.
-Name values by what they represent, with units; pair comparison or improvement claims with comparison targets and measurement conditions.
-Lead chat replies with the outcome or answer, and include method or context only when needed to judge or act on it.
-Omit compliance displays, needless process commentary, self-description, and exclusions of unraised possibilities.
-Keep proposals and reference information distinct from obligations; shared agreements add no unrequested requirements or report items.
+Distinguish user statements, verified facts and measurements, inferences or proposals, and unknowns; ground conclusions in reported evidence.
+Label values and units; pair comparison or improvement claims with baselines and measurement conditions.
+Lead chat replies with the outcome; include method or context only when needed to judge or act.
+Omit compliance displays, routine narration, self-description and exclusions of unraised possibilities.
+Separate proposals and references from obligations; agreements add no unrequested requirements or reporting.
 For formal measurement or experiment reports and reviews explaining behavior or control-flow changes, read `references/reports.md`.
 
 ## Documents
 
-Keep authoring directions out of document bodies; record the subject, settled behavior, contracts, and evidence, and retain considered alternatives in decision records.
+Keep authoring directions out of documents; record subject, settled behavior, contracts and evidence, keeping alternatives in decision records.
 When revising, replace superseded descriptions and update affected rules, examples, diagrams, and links.
 
 ## Execution and continuation

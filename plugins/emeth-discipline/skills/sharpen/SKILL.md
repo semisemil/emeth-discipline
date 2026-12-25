@@ -26,6 +26,6 @@ Check the resulting artifact for consequential errors with an executable externa
 ## 3. Consult independent disciplines when needed
 
 When the task spans multiple disciplines whose independent judgment could materially change the solution or expose blind spots a single perspective would miss, describe the project's core activities with verbs and select only the disciplines needed to assess those activities.
-Give each selected discipline a fresh-context subagent (Codex: `fork_turns: "none"`) with a complementary question whose answer can change the solution, plus the shared goal, constraints and relevant evidence paths.
+Give each selected discipline a fresh-context subagent (Codex: `fork_turns: "none"`) with a complementary question whose answer can change the solution, plus the original request, explicit constraints and relevant evidence paths.
 Ask for new findings, sources, limits and concrete implications for the solution. Resolve disagreements with evidence and integrate only findings whose benefit to the outcome justifies their burden.
 For single-discipline or tightly bounded tasks where extra perspectives will not change the solution, skip multi-agent fan-out and focus on executing the expert procedure and external verification.
