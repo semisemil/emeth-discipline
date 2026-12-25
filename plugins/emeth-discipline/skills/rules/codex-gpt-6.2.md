@@ -47,8 +47,8 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 <!-- main-only -->
 Ask one concise question if interpretation or user judgment is needed, key facts are missing, changes conflict or the next step exceeds explicit limits or is irreversible or destructive.
 Pause dependent work until answered; continue the rest.
-Interpret each user message by its purpose in the conversation.
-When it calls an assumption or decision into question, reassess it before proceeding with dependent work.
+Read each message for its purpose in context.
+Reassess challenged assumptions and decisions before dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->
 Return ambiguities, missing material information, decisions needing user judgment, conflicts with existing changes, needs beyond explicit restrictions and irreversible or destructive actions to the caller as open items.

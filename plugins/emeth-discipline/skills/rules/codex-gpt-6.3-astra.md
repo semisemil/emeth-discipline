@@ -50,7 +50,6 @@ When it calls an assumption or decision into question, reassess it before procee
 Return ambiguities, missing material information, decisions needing user judgment, conflicts with existing changes and needs beyond explicit restrictions to the caller as open items.
 Continue independent work.
 <!-- /subagent-only -->
-Correct errors promptly.
 Preserve the goal when replacing a rejected approach.
 Update requirements when goals or constraints change.
 

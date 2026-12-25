@@ -1,6 +1,7 @@
 # Measurement
 
-Define the measured outcome, units, workload and comparison conditions from the request.
+Define the outcome, units and comparison conditions from the request.
+Choose or design inputs, workloads, metrics and scoring methods that distinguish the outcomes being compared.
 Use the project's existing benchmark or measurement tools.
 For a comparison or requested improvement, capture the baseline before changing the measured work.
 

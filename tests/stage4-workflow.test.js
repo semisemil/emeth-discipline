@@ -174,7 +174,9 @@ function checkStartup(t, changed) {
     const longer = portable.replaceAll('<root>', 'x'.repeat(68));
     assert.ok(Buffer.byteLength(longer) <= 8000, (model || host) + ' startup with a longer fixture path');
     assert.match(prompt, /agreed completion criteria/i);
-    assert.match(prompt, /each requirement.*all matching paths/i);
+    assert.match(prompt, /each requirement to new and existing work wherever relevant/i);
+    assert.match(prompt, /infer intent and criteria from examples/i);
+    assert.match(prompt, /find and fix all errors.*same faulty assumption or judgment/i);
     assert.match(prompt, /## Work records/);
     assert.match(prompt, /architecture-memory\/references\/retrieval\.md/);
     if (changed) {
