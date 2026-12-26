@@ -81,21 +81,17 @@ test('workflow guide emits existing procedure paths for every execution stage', 
   const guide = path.join(root, 'skills/get-it-done/scripts/guide.js');
   const run = (...args) => spawnSync(process.execPath, [guide, ...args], { cwd: __dirname, encoding: 'utf8', windowsHide: true });
   const read = file => fs.readFileSync(path.join(root, file), 'utf8').trim();
-  for (const stage of ['route', 'sketch', 'design', 'review', 'implement']) {
-    const result = run(stage);
-    assert.equal(result.status, 0, result.stderr);
-    const paths = stage === 'route'
-      ? routedSources(result.stdout, root).flatMap(({ file, links }) => [file, ...links.map(link => link.split('#')[0])])
-      : [...result.stdout.matchAll(/(?:[A-Za-z]:\/|\/)[^\s,]+\.md/g)].map(match => match[0]);
-    assert.ok(paths.length, stage);
-    for (const file of paths) assert.ok(fs.existsSync(file), `${stage}: ${file}`);
-  }
+  const route = run('route');
+  assert.equal(route.status, 0, route.stderr);
+  const paths = routedSources(route.stdout, root).flatMap(({ file, links }) => [file, ...links.map(link => link.split('#')[0])]);
+  assert.ok(paths.length, 'route');
+  for (const file of paths) assert.ok(fs.existsSync(file), `route: ${file}`);
 
   for (const playbook of ['feature', 'bug-fix', 'refactoring']) {
     const result = run('route', playbook);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(result.stdout.includes(read(`references/implementation/references/playbooks/${playbook}.md`)));
-    assert.ok(result.stdout.includes(read('skills/review/references/quality/references/code.md')));
+    assert.ok(result.stdout.includes(read('references/implementation/references/code.md')));
   }
 
   const author = run('role', 'lite_test_author');

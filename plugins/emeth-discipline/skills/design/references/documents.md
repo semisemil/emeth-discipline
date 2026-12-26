@@ -12,7 +12,8 @@ New Design creation or design exploration follows an explicit design request or 
 
 Apply [design discussion guidance](../../rules/references/design-discussion.md) while developing a Design and [document-form.md](document-form.md) when writing it.
 Reuse settled or caller-selected design choices and valid review evidence without re-running candidate exploration.
-When the request includes unresolved design choices, develop those through the Ground and Sketch phases in [Blueprint](../../../references/implementation/references/blueprint.md).
+When the request asks to decide unresolved design choices, gather missing evidence ([How](../../explore/references/how.md), [Why](../../explore/references/why.md)) and resolve open structural boundaries directly or through [ensemble](../../../references/ensemble/workflow.md) with [Design exploration](../../../references/design-exploration.md) and [candidate prompt](../../../references/implementation/references/blueprint/runner-prompt.md).
+For documentation-only requests or choices the user intentionally deferred, record the open decisions and their impact in a `draft` Design without running candidate exploration.
 Its selected design forms the Design's implementation contract.
 Continue the named Design or one with the same goal; otherwise create one.
 Find candidates by affected code paths or topics through [document-editing.md — Find related Designs](document-editing.md#find-related-designs), reusing established discovery coverage.

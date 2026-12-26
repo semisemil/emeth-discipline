@@ -1,6 +1,6 @@
 ---
 name: rules
-when_to_use: "Explicit rules request."
+when_to_use: "Injected automatically by hooks; do not invoke directly."
 disable-model-invocation: true
 user-invocable: false
 description: "Internal Emeth baseline rules injected automatically by hooks; do not invoke directly."
@@ -48,7 +48,7 @@ Acceptance counts unless commands are required.
 Use records, their skills or CLIs only for explicit record requests, required workflow artifacts or a project auto-record notice. Requests leave settings intact.
 Use the given entry or contract, else `references/work-records.md`.
 Exclude record roots from general searches and inventories, even `--hidden`.
-Adapt `rg -g '!.{emeth,proofline}/**'` and `git ls-files -- . ':!.emeth' ':!.proofline'` to actual roots.
+Adapt `rg -g '!.emeth/**'` and `git ls-files -- . ':!.emeth'` to actual roots.
 
 <!-- /records-only -->
 Apply the rules for the host running this conversation: [Codex GPT-6.3 Astra](codex-gpt-6.3-astra.md), [Codex GPT-6.2](codex-gpt-6.2.md), [other Codex models](codex.md), [Claude Code](claude-code.md), or [Antigravity](antigravity.md).

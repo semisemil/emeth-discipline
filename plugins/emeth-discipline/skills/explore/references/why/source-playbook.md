@@ -1,6 +1,6 @@
 # Source playbooks
 
-The playbooks are concrete examples for common MCPs. Adapt them for a different MCP in the same category.
+The playbooks are concrete examples for common MCPs. Before running queries, inspect the connected MCP server's tool schemas and adapt tool names, parameters and conventions to what is actually available.
 
 | Category | Playbook | Example MCP it documents |
 |---|---|---|

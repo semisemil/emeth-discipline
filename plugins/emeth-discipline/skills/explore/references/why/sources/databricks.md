@@ -8,10 +8,8 @@ Use the Databricks SQL MCP's `execute_sql_read_only`; if it returns a `statement
 Bound event queries by their timestamp and `system.query.history` by `start_time`, normally to about 30 days on either side of the change.
 System tables can include `system.query.history`, `system.compute.warehouses`, `system.billing.*` and `system.access.audit`; verify availability.
 
-Prefer a verified typed, deduplicated dbt model to raw events when available.
-Model names may follow `stg_<source>_<event_name_with_underscores>`; discover the actual model and columns rather than assuming the convention.
-Models may expose `_timestamp`, `_id`, `_auth_id`, `_request_id`, `event_name`, typed `properties_<name>` and client context fields.
-Raw events can contain duplicates and untyped `properties_json`; use them when a model is absent, a historical property is missing, or the model's refresh lag excludes recent events, and deduplicate by the actual event ID.
+Prefer a verified typed, deduplicated analytics model (such as a dbt staging or mart table) to raw events when available, discovering actual model and column names from the catalog rather than assuming naming conventions.
+Use raw events when a curated model is absent, a historical property is missing, or refresh lag excludes recent events, and deduplicate by the table's actual event identifier.
 
 ## Evidence patterns
 

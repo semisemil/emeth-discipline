@@ -1,6 +1,7 @@
 ---
 name: make-skill
 description: "Design, create, diagnose, revise or migrate a reusable skill from a model-independent spec. Not for using an existing skill."
+when_to_use: "Designing, creating, diagnosing, revising or migrating a reusable skill, not running an existing skill."
 ---
 
 # Make Skill

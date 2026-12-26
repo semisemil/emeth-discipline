@@ -1,10 +1,10 @@
 # Exact Port
 
-Reuse existing plans and evidence records. When a separate document is useful, use `assets/templates/exact-port-plan.md` for a plan or `assets/templates/exact-port-report.md` for a report; fill applicable sections.
+Reuse existing plans and evidence records. When a separate document is useful, use [exact-port-plan.md](assets/templates/exact-port-plan.md) for a plan or [exact-port-report.md](assets/templates/exact-port-report.md) for a report; fill applicable sections.
 
 ## Before
 
-The source is authoritative. Do not simplify, rewrite, omit, rename, or change behavior unless the user approved it.
+The source is authoritative. Leave authoritative source files unmodified and intact unless the user explicitly authorized editing or removing them. Do not simplify, rewrite, omit, rename, or change behavior in the target unless the user approved it.
 
 If an unapproved deviation is needed, leave the affected mapping unit unedited and ask approval or report it blocked; continue units that do not depend on it.
 

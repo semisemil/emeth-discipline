@@ -13,4 +13,4 @@ A codemod, generator, or script does the work the same way every time and reruns
 
 A one-off still earns a lever when a rerunnable proof is needed. Per the [laziness protocol](laziness-protocol.md), build the smallest script that does or proves the job, never a framework.
 
-Distinct from [encode-lessons-in-structure.md](encode-lessons-in-structure.md), which makes a recurring instruction a durable guardrail. This is throughput and reviewability on the work in front of you. For scripting the verification itself, see [prove-it-works.md](prove-it-works.md).
+Distinct from [correct](../../../skills/correct/SKILL.md), which turns recurring mistakes into durable guardrails. This is throughput and reviewability on the work in front of you. For scripting the verification itself, see [prove-it-works.md](prove-it-works.md).

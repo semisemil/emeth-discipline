@@ -9,7 +9,7 @@ Distinguish missing, unreadable and conflicting guidance. Report reads and discr
 Confirm the chosen direction, root and authorized files from the request or conversation. Preserve existing guidance and unrelated edits. Stop affected writes on conflicts or paths redirected outside the project.
 
 1. Save agreed principles, styles, priorities and constraints in UTF-8 Markdown. Preserve terminology and scope; distinguish preferences from requirements.
-2. Reference rather than copy preferences in effective project guidance for authorized hosts. Reuse equivalent or shared references; create only an authorized default if needed. Example: “When writing or changing code, read `.emeth/architecture.md` at the project root and apply relevant guidance. Report broken references rather than repairing them.”
+2. Only after step 1 succeeds, reference rather than copy preferences in effective project guidance for authorized hosts. Reuse equivalent or shared references; create only an authorized default if needed. Example: “When writing or changing code, read `.emeth/architecture.md` at the project root and apply relevant guidance. Report broken references rather than repairing them.”
 3. Verify saved choices and link targets separately. Preserve successful writes; retry only missing links. Report unverified host coverage. File checks cannot prove fresh-session loading.
 
 - Codex: `AGENTS.md` or shadowing `AGENTS.override.md`.

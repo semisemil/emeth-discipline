@@ -30,13 +30,27 @@ Keep an explicit withdrawal as a searchable current note on the owning subject. 
 ## Capture sections
 
 1. Read the new evidence. For existing topics, use `memory.js lookup` to locate the owning sections and get their text and receipts. If the subjects are known, read the new evidence and the existing sections together. Reuse text and receipts already in context.
-2. Submit related sections together with `author.js section`. A new section needs only its content and owning document. An existing section also needs its ID and receipt.
-3. A successful `updated` result (or `no-op` when the proposed content already matches) confirms publication. The writer validates registration, sections and required links. Reopen the published material only to resolve a specific remaining verification question.
+2. For ordinary new domain or operating context added to one known document (typically `context`), publish as one UTF-8 Markdown batch through `author.js append` (each section starting with `## <title>` and one `**confidence/lifecycle**` line; the writer allocates IDs and rejects existing titles):
+
+```text
+node "<plugin-root>/skills/architecture-memory/scripts/author.js" append --project-root "<project>" --document context
+```
+
+```markdown
+## Operating connectivity
+
+**confirmed/current**
+
+Operators report recurring outages at remote sites while work continues.
+```
+
+3. For revisions or related sections across documents, submit them together with `author.js section`. A new section needs only its content and owning document; an existing section also needs its ID and receipt.
+4. A successful `updated` result (or `no-op` when the proposed content already matches) confirms publication. The writer validates registration, sections and required links. Reopen the published material only to resolve a specific remaining verification question.
 
 Send UTF-8 JSON on stdin:
 
 ```text
-node <plugin-root>/skills/architecture-memory/scripts/author.js section --project-root <project>
+node "<plugin-root>/skills/architecture-memory/scripts/author.js" section --project-root "<project>"
 ```
 
 ```json
@@ -53,7 +67,7 @@ Omit unchanged titles and routing fields. On conflict, reread and reconcile the 
 Run commands with UTF-8 JSON on stdin, except `scaffold` and `recover`:
 
 ```text
-node <plugin-root>/skills/architecture-memory/scripts/author.js <command> --project-root <project>
+node "<plugin-root>/skills/architecture-memory/scripts/author.js" <command> --project-root "<project>"
 ```
 
 Set the architecture location in `.emeth/documents.json` before starting a draft at a custom root.

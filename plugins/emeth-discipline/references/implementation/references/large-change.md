@@ -8,4 +8,4 @@ Split by contract and risk. Prerequisites and baselines first.
 Group migrations to avoid temporary compatibility. Mark break and recovery points. Isolate parallel writes by owner and path.
 
 Verify each contract on the real artifact before dependent units. Log revision, result, evidence path and open dependencies. Block dependents on failure or doubt; strengthen checks and retry.
-[Resume](work-context.md) at last proven boundary. Recheck affected assumptions and integration.
+Resume at last proven boundary. Recheck affected assumptions and integration.

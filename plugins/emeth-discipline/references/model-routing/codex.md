@@ -5,7 +5,7 @@
 | Ensemble candidates and cross-judge, including blueprint exploration | `gpt-6.1-sol`, medium by default; high for a specific unresolved interaction |
 | Challenge reviewers | `gpt-6.1-sol`, reasoning effort suited to the review |
 | Implementation delegates | Use the implementation selection criteria below |
-| Explorers, explainers, investigators and synthesizers | Inherit the parent model |
+| Explorers and investigators | Inherit the parent model |
 
 If a default model is unavailable or not permitted, inherit the parent model.
 If a default reasoning effort is unsupported by the selected model, use that model's default effort.

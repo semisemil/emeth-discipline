@@ -6,7 +6,7 @@ when_to_use: "The user wants to identify structural problems, decide what to imp
 
 # Architecture Audit
 
-For settings requests, use [preferences](references/preferences.md); audit only if requested. Apply project constraints and `.emeth/architecture.md` before defaults. Offer to connect unlinked preferences.
+For settings requests, checking or connecting unlinked preferences, or saving a project direction, use [preferences](references/preferences.md); audit only if requested. Apply project constraints and `.emeth/architecture.md` before defaults. Offer to connect unlinked preferences.
 
 Start with the user's difficulty or a representative path from caller to outcome. Respect contracts and prior decisions. Without code, discuss tradeoffs against goals, not defects.
 
@@ -16,4 +16,4 @@ Use maintenance history, reported experience or future changes only if they affe
 
 For each supported candidate, link locations and observed friction to the responsibility shift, preserved contracts and expected relief. Rank by separating **severity** (who is affected and how far risk spreads) from **value** (frequency and relief versus cost and regression risk). Include doing nothing.
 
-With no known choice or refusal, offer a project direction and explain its tradeoffs plainly. Setup is optional; save only on request. Stop at recommendations; return any requested design or refactoring to the caller.
+With no known choice or refusal, offer a project direction and explain its tradeoffs plainly. Setup is optional; save only on request using [preferences](references/preferences.md). Stop at recommendations; return any requested design or refactoring to the caller.

@@ -295,8 +295,13 @@ PL-0012의 진행 상황과 확인 근거를 갱신해줘.
 
 ### 대시보드 저장 위치와 권한 설정
 
-대시보드 데이터는 프로젝트 밖의 사용자별 공용 폴더에 저장합니다.
-프로젝트 등록 중 권한 오류가 나면 [상세 설정 절차](plugins/emeth-discipline/skills/settings/references/sandbox-setup.md)를 참고하세요.
+대시보드 데이터와 전역 설정은 프로젝트 밖의 사용자별 공용 폴더에 저장합니다.
+
+- **Windows**: `%APPDATA%\emeth\` (대시보드 상태는 `%APPDATA%\emeth\dashboard\`)
+- **macOS / Linux**: `$XDG_CONFIG_HOME/emeth/` (미설정 시 `~/.config/emeth/`, 대시보드 상태는 `.../emeth/dashboard/`)
+
+프로젝트 등록이나 설정 저장 중 권한 오류(`EPERM`, `EACCES`)가 발생하면 사용 중인 호스트에서 위 폴더에 대한 쓰기 권한을 허용한 뒤 다시 시도하세요.
+Codex에서는 `config.toml`의 `[sandbox_workspace_write]` `writable_roots`에 해당 폴더를 추가하거나, 해당 명령 실행 시 쓰기 권한을 승인하면 됩니다.
 
 ## 라이선스
 

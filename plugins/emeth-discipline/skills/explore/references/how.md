@@ -19,8 +19,8 @@ When in doubt, take the direct path.
 
 Keep tightly coupled questions in the calling conversation.
 Delegate only independent investigation slices whose parallel research or separate context window justifies the extra session.
-Every spawn is a general subagent with read-only access. Select the explorer model and reasoning effort through [subagent selection guidance](../../../references/implementation/references/subagents.md#subagents) and use the [host tool mapping](../../../references/implementation/references/subagents.md#harness).
-Give each explorer [explorer prompt](how/explorer-prompt.md) and its question.
+Inherit the parent model and reasoning effort by default unless the user specifies otherwise. Use the host's read-only exploration subagent (`research` on Antigravity, read-only exploration on Claude Code); if the host has no read-only spawn flag, spawn a general subagent and rely on the role contract's explicit no-write constraint.
+Pass the [explorer role contract](how/explorer-prompt.md) by path under `<plugin-root>` along with the question and assigned exploration slice.
 
 ## 3. Synthesize (complex only)
 
@@ -29,9 +29,6 @@ Resolve material conflicts against the code and carry the decisive source locati
 
 ## 4. Deliver
 
-For a user-facing explanation, answer from the checked findings and the user's conversation context.
-For design work, return the synthesized findings, evidence locations and unresolved limits to the calling workflow.
-
-## Output format
-
-Use the output contract in [explainer prompt](how/explainer-prompt.md) for the requested output purpose.
+- **Design evidence or `teach.md` support:** return synthesized findings, decisive source locations and unresolved limits concisely without loading the onboarding walkthrough template.
+- **Narrow direct question:** answer directly from checked findings and conversation context.
+- **Full user-facing subsystem walkthrough:** apply the [explanation output contract](how/explainer-prompt.md).

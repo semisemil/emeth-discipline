@@ -13,7 +13,7 @@ Make any content edits in the durable source. When expected behavior changes, up
 Keep reusable acceptance criteria in `SPEC.md` alongside `SKILL.md`.
 
 - **Delivery:** Check whether the host loads the revised source or a matching installed copy. If it does not, identify what must be synced, reinstalled or reloaded. An overwritten cache edit or an inactive source change is not live.
-- **Invocation:** For missed selection, check `disable-model-invocation`, `allow_implicit_invocation` and the description against the intended trigger. When a fresh session is available, exercise representative requests; otherwise report metadata findings and mark live selection unverified.
+- **Invocation:** For missed selection, check `disable-model-invocation`, `allow_implicit_invocation`, `description` and `when_to_use` against the intended trigger. When a fresh session is available, exercise representative requests; otherwise report metadata findings and mark live selection unverified.
 - **Judgment:** For behavior or judgment changes, compare actual outputs for the failing and unaffected cases with acceptance criteria. If the cases were not run, mark live behavior unverified.
 
 Report what was observed and why each remaining check was not verified. A file edit alone establishes neither live invocation nor improved behavior.

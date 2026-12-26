@@ -53,7 +53,7 @@ Specific gaps: "We searched the issue tracker for [query1], [query2], [query3] a
 
 ### Sources Consulted
 
-One line per investigator: **{source}**: {queries, items and relevant time windows or numeric summaries}; {empty results or reason not searched}. Include material unavailable sources.
+One line per source consulted: **{source}**: {queries, items and relevant time windows or numeric summaries}; {empty results or reason not searched}. Include material unavailable sources.
 
 ### Confidence Summary
 

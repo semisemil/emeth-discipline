@@ -1,6 +1,7 @@
 ---
 name: correct
 description: "Investigate recurring project mistakes or prevent a specified incident from recurring. Not for an isolated bug fix or a simple correction."
+when_to_use: "Investigating recurring project mistakes or preventing a specified incident from recurring, not an isolated bug fix."
 ---
 
 # Correct

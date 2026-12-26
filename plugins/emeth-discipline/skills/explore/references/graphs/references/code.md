@@ -51,13 +51,10 @@ Distinguish connections confirmed in static code from results observed during ex
 ## Compose the map
 
 Represent projects, packages, or actual responsibility boundaries as groups, with nested groups when needed.
-Use node types and colors for roles meaningful in this map, such as ViewModel, Mediator, Processor, or file writing.
-Add progress status only when requested.
+Distinguish meaningful participant roles in this map (such as entry points, coordinators, domain logic, or storage/I/O adapters) without hardcoding a single architectural style.
 
-Arrange the map so its main responsibilities, boundaries, and flow conditions are understandable without opening every detail panel.
-Put the information needed to understand each node in its details: responsibilities, entry methods, registration conditions, differences by role, and actual source locations and links.
-Place long method lists and supporting explanations in details.
-
-Break down complex areas with collapsible groups or separate detailed graphs for individual features.
+Arrange the map so its main responsibilities, boundaries, and flow conditions are clear at the overview level.
+Place supporting detail with each node or adjacent notes: responsibilities, entry methods, registration conditions, role differences, and actual source locations and links.
+Split complex areas into separate focused graphs for individual features when one view becomes crowded.
 
 Report unconfirmed relationships or excluded scope when they affect interpretation.

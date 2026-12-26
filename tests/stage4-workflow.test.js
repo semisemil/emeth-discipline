@@ -246,7 +246,7 @@ for (const [scenario, selections, extra] of [
     }
     const scale = read(procedures + 'large-change.md');
     assert.equal(occurrences(result, scale), Number(extra.length > 0), 'scale overlay');
-    const code = read('skills/review/references/quality/references/code.md');
+    const code = read('references/implementation/references/code.md');
     assert.equal(occurrences(result, code), Number(selections.some(type => playbooks.includes(type))), 'shared quality guidance');
   });
 }
@@ -333,9 +333,6 @@ test('workflow sources, execution guide and routed links resolve to existing fil
         check(file, target);
       }
     }
-  }
-  for (const stage of ['sketch', 'design', 'review', 'implement']) {
-    for (const line of output(guide, [stage]).trim().split(/\r?\n/)) check(guide, line.replace(/^(?:Caller|Judge): /, ''));
   }
   t.diagnostic(`${sources.length} sources, ${links} links, ${anchors} anchors`);
 });

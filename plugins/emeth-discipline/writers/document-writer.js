@@ -908,7 +908,7 @@ function contractText(file) {
 
 function codeRecordScope(root) {
   try {
-    const directories = [path.join(root, '.emeth'), path.join(root, '.proofline'), roots.designStorage(root).directory];
+    const directories = [path.join(root, '.emeth'), roots.designStorage(root).directory];
     const memory = require('../lib/architecture-memory.js').connectionStatus(root, { allowUnpublished: true });
     if (memory.status === 'connected') {
       const realpath = fs.realpathSync.native || fs.realpathSync;

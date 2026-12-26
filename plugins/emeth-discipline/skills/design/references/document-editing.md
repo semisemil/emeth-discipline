@@ -14,7 +14,7 @@ With no related Design, continue under the existing creation conditions.
 For uncovered affected code or topics, search current sources:
 
 ```text
-node <plugin-root>/writers/document-writer.js search --project-root <project> --query "<specific code identifier>" --limit 10
+node "<plugin-root>/writers/document-writer.js" search --project-root "<project>" --query "<specific code identifier>" --limit 10
 ```
 
 Terms match case-insensitive literal substrings in IDs, titles, overviews, and registered details; any term matches.
@@ -35,7 +35,7 @@ Resolve `complete: false` diagnostics and expand terms or paths when affected sc
 Retrieve only missing source:
 
 ```text
-node <plugin-root>/writers/document-writer.js read --project-root <absolute-project-root> --id <DESIGN-ID> --document DESIGN.md
+node "<plugin-root>/writers/document-writer.js" read --project-root "<absolute-project-root>" --id <DESIGN-ID> --document DESIGN.md
 ```
 
 Start with the overview; read needed detailed paths relative to its Design directory, such as `--document contracts/request.md`.
@@ -48,7 +48,7 @@ With no selection, `read` returns the complete set; use that when the change nee
 Patch with UTF-8 JSON on stdin:
 
 ```text
-node <plugin-root>/writers/document-writer.js patch --project-root <absolute-project-root> --id <DESIGN-ID>
+node "<plugin-root>/writers/document-writer.js" patch --project-root "<absolute-project-root>" --id <DESIGN-ID>
 ```
 
 ```json
@@ -74,7 +74,7 @@ It preserves the revision and creates no snapshot, including when changing detai
 When changing agreed scope, behavior, contracts, or acceptance conditions, use `--change-kind major` on the first save of that change.
 It increments the revision once and snapshots the previous document set.
 Continue that change with `edit` across saves and conversation turns; use `major` again when a later change revises the resulting agreed contract.
-Both `write` and `patch` accept these change kinds; `write` requires the matching revision in its metadata, while `patch` sets it automatically.
+Pass `--change-kind` to `patch`, which sets the next revision automatically.
 
 Use `operational` only for metadata or work links, preserving content and membership.
 

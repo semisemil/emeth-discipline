@@ -2,8 +2,9 @@
 
 Select the references for the requested task or risk.
 
-- **Code**, including frontend implementation. [Write or fix](references/code.md) or [audit](references/code-audit.md).
-- **Documents.** [Content and reading flow](references/documents.md).
+- **Code**, including frontend implementation. [Audit](references/code-audit.md); when edits or simplification are authorized, also apply [write or fix](../../../../references/implementation/references/code.md).
+- **Design documents.** [Design document form](../../../design/references/document-form.md) and [Design status](../../../design/references/document-status.md).
+- **Product and user documents.** [Content and reading flow](references/documents.md).
 - **UI/UX.** [Screens, copy, and interactions](references/ui-ux.md).
 
 Use [audit criteria](references/audit.md) to assess and report quality findings. Reuse the same criteria on recheck.

@@ -14,11 +14,12 @@ Reuse supplied Issue context and its save contract.
 For missing state, run the bundled CLI from the project:
 
 ```text
-node "<plugin-root>/writers/document-writer.js" context --records issues --project-root "<project>" --issue-id <known-ID> --code-context 8 --format text
+node "<plugin-root>/writers/document-writer.js" context --records issues --project-root "<project>" --issue-id <known-ID> --format text
 ```
 
-On Codex, pass `--format codex-text` and read its output directly.
-The result supplies Issue state, the complete ordinary update contract, a native save example, project inventory, root build files and ancestor AGENTS.md files.
+On Codex, pass `--format codex-text` and read its output directly to include the native inline save example.
+Add `--code-context 8` only when code verification or source selection is also needed (it appends project inventory, root build files and ancestor `AGENTS.md` files).
+The result supplies Issue state and the complete ordinary update contract.
 Omit `--issue-id` for selection.
 Read the listed sources needed for verification; reuse complete supplied files.
 Repeat `--file <path>` for known project source, instruction or configuration files.

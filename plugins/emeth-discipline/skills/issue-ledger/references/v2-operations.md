@@ -7,12 +7,12 @@ Ordinary updates use the context command's save contract and input example.
 ## CLI
 
 ```text
-node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js list [--root DIR] [--all] [--search TEXT] [--details [--limit N] [--offset N]]
-node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js show ID [--root DIR] [--evidence E1,E2] [--events]
-node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js validate [FILE] [--root DIR]
-node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js create --input ISSUE.json|- [--input-format v2|brief] [--if-empty] [--root DIR]
-node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js update ID --operation OPERATION.json|- [--input-format v2|brief] [--output-format json] [--project-root DIR] [--root DIR]
-node <plugin-root>/skills/issue-ledger/scripts/issue-ledger.js link-work ID --help
+node "<plugin-root>/skills/issue-ledger/scripts/issue-ledger.js" list [--root DIR] [--all] [--search TEXT] [--details [--limit N] [--offset N]]
+node "<plugin-root>/skills/issue-ledger/scripts/issue-ledger.js" show ID [--root DIR] [--evidence E1,E2] [--events]
+node "<plugin-root>/skills/issue-ledger/scripts/issue-ledger.js" validate [FILE] [--root DIR]
+node "<plugin-root>/skills/issue-ledger/scripts/issue-ledger.js" create (--input ISSUE.json|- | --data URI_ENCODED_JSON) [--input-format v2|brief] [--output-format json] [--if-empty] [--project-root DIR] [--root DIR]
+node "<plugin-root>/skills/issue-ledger/scripts/issue-ledger.js" update ID (--operation OPERATION.json|- | --data URI_ENCODED_JSON) [--input-format v2|brief] [--output-format json] [--project-root DIR] [--root DIR]
+node "<plugin-root>/skills/issue-ledger/scripts/issue-ledger.js" link-work ID --help
 ```
 
 Supported update operation types are `batch`, `set_state`, `set_claim_state`, `link_work`, `add_evidence`, `link_evidence`, `add_event`, `set_milestone`, and `add_relation`.

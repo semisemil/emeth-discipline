@@ -6,8 +6,12 @@ when_to_use: "Explaining how or why existing code works, teaching a subsystem, o
 
 # Explore
 
-- For behavior, ownership, historical rationale or teaching, use [investigation](references/investigation.md).
-- When the answer needs a structure or execution-flow graph, use [graphs](references/graphs/workflow.md).
+Select the procedure matching the request:
+
+- **How code works** (behavior, ownership, execution flow or design evidence): [how](references/how.md)
+- **Why code is shaped this way** (design rationale, tradeoffs or history): [why](references/why.md)
+- **Teach a subsystem or concept** (explanation adapted to the user's question): [teach](references/teach.md)
+- **Standalone structure or execution-flow graph/map** (code or architecture visualization; inline prose diagrams stay in `how` or `teach`): [graphs](references/graphs/workflow.md)
 
 Distinguish recorded architecture and decisions from current implementation.
 For a requested comparison, establish each side independently and explain any mismatch.

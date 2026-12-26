@@ -16,7 +16,7 @@ Read matching playbooks unless supplied:
 - No match: tailor steps; rule out a near miss by observation.
 
 Add [intermediate verification](references/large-change.md) for large or tightly coupled work.
-[Exact ports](../exact-port/workflow.md). [Code rules](../../skills/review/references/quality/references/code.md).
+[Exact ports](../exact-port/workflow.md). [Code rules](references/code.md).
 
 ## Decisions
 
@@ -37,7 +37,7 @@ For required roles, independent work, design checkpoints or competing implementa
 
 ## Integration
 
-[Resume](references/work-context.md): match evidence to artifact versions and conditions; address unresolved dependencies.
+When resuming, match evidence to artifact versions and conditions; address unresolved dependencies.
 Reopen only decisions, independent roles and checks affected by new evidence, changed expectations or repairs. Keep required rechecks.
 [Risks](../workflow/implementation-guidance.md#risks).
 

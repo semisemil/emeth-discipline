@@ -1,7 +1,7 @@
 # Architecture map
 
 Show the system's overall structure from the project's connected Architecture Memory.
-Use [Architecture Memory](../../../../architecture-memory/SKILL.md) to locate and retrieve the documents.
+Use the session's connected `memory.js` retrieval entry to locate and read the documents, consulting [retrieval details](../../../../architecture-memory/references/retrieval.md) for paging or gaps (and [Architecture Memory](../../../../architecture-memory/SKILL.md) only if no retrieval command was supplied).
 If memory is not connected or is disabled, report that source limitation and leave setup unchanged.
 
 ## Build the overview

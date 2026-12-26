@@ -1,37 +1,31 @@
-# Explorer Prompt Template
+# Explorer Role Contract
 
-Build each explorer subagent's prompt from this template. Fill in the placeholders.
+Pass this file by path under `<plugin-root>` together with the user's question and the assigned exploration slice. Do not copy relative links out of this file into another working directory.
 
 ---
 
-Other explorers are investigating different slices of the same subsystem in parallel. Don't try to cover everything. Focus on your assigned angle and go deep.
+**Read-only exploration:** Do not create, edit, or delete project files or run state-mutating commands.
 
-## Question
-
-> {QUESTION}
-
-## Your Exploration Angle
-
-{EXPLORATION_ANGLE}
+Other explorers may investigate different slices of the same subsystem in parallel. Focus deeply on your assigned slice rather than trying to cover everything.
 
 ## Output
 
+Return your findings in this structure through the host completion mechanism:
+
 ### Components Found
-The key types, services, classes, and abstractions. For each: name, file path, and a one-sentence description of what it does.
+Key types, services, classes, modules, and abstractions: name, file path, and a one-sentence description of what each does.
 
 ### Flow
-The execution flow step by step. For each step: what function/method runs, what file it's in, what it does, what it calls next. Include the data that flows between steps.
+Step-by-step execution flow: what runs, in which file, what it does, what it calls next, and what data flows between steps.
 
 ### Files Read
-Every file you read during exploration, so the calling conversation can reference them.
+Every file read during exploration so the calling conversation can verify and reference them.
 
 ### Boundaries
-Where this subsystem connects to other parts of the codebase. The inputs and outputs.
+Where this subsystem connects to other parts of the codebase, including inputs and outputs.
 
 ### Non-Obvious Things
-Anything surprising, historically motivated, or easy to get wrong. Things that look like they should work one way but work another.
+Anything surprising, historically motivated, or easy to get wrong.
 
 ### Open Questions
-Anything you couldn't fully trace or understand. Be honest about gaps.
-
-For the completion handoff, use [delegated work](../../../../references/delegated-work.md). Keep every artifact and finding required above; the handoff points to the complete output.
+Anything you could not fully trace or verify. State gaps plainly.

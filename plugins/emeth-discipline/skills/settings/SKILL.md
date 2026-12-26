@@ -13,14 +13,14 @@ Resolve `<plugin-root>` from this SKILL.md; do not substitute a project-local sc
 
 ## Settings
 
-Settings apply to every registered project of this user across Codex, Claude Code, and Antigravity, and each defaults to off.
+Settings apply across Codex, Claude Code, and Antigravity for this user, and each defaults to off.
 
 | Command | Run |
 |---|---|
-| none or `status` | `node <plugin-root>/skills/settings/scripts/settings.js status` |
-| `inbox on` or `inbox off` | `node <plugin-root>/skills/settings/scripts/settings.js inbox <on\|off>` |
-| `records on` or `records off` (`work-records` is an alias) | `node <plugin-root>/skills/settings/scripts/settings.js records <on\|off>` |
-| `language ko` or `language off` | `node <plugin-root>/skills/settings/scripts/settings.js language <ko\|off>` |
+| none or `status` | `node "<plugin-root>/skills/settings/scripts/settings.js" status` |
+| `inbox on` or `inbox off` | `node "<plugin-root>/skills/settings/scripts/settings.js" inbox <on\|off>` |
+| `records on` or `records off` (`work-records` is an alias) | `node "<plugin-root>/skills/settings/scripts/settings.js" records <on\|off>` |
+| `language ko` or `language off` | `node "<plugin-root>/skills/settings/scripts/settings.js" language <ko\|off>` |
 
 Report each global setting's value, and whether it is the default, from `settings` in the returned JSON.
 Toggle settings return `enabled`; `language` returns `value`, which is `null` when off.
@@ -41,15 +41,15 @@ The dashboard listens on `http://127.0.0.1:43127`.
 
 - `dashboard add`: Treat the current working directory as the project root.
   If it contains no `.emeth` directory, report that it is not an initialized Emeth Discipline project and stop without creating state.
-  Otherwise run `node <plugin-root>/dashboard/register-project.js register --project-root <absolute-current-working-directory>`.
+  Otherwise run `node "<plugin-root>/dashboard/register-project.js" register --project-root "<absolute-current-working-directory>"`.
   Accept `registered` or `no-op` as complete and report the JSON result.
   Do not search parent, child, sibling, or other filesystem paths.
 
 | Command | Run |
 |---|---|
-| `dashboard open` | `node <plugin-root>/dashboard/control.js open` |
-| `dashboard status` | `node <plugin-root>/dashboard/control.js status` |
-| `dashboard stop` | `node <plugin-root>/dashboard/control.js stop` |
+| `dashboard open` | `node "<plugin-root>/dashboard/control.js" open` |
+| `dashboard status` | `node "<plugin-root>/dashboard/control.js" status` |
+| `dashboard stop` | `node "<plugin-root>/dashboard/control.js" stop` |
 
 Report the returned JSON result, including the verified URL and identity, any `version_mismatch`, port conflict, stop reason or failure.
 

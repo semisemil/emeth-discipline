@@ -15,4 +15,4 @@ Give each reported finding a location, kind, judgment, and evidence.
 
 On re-check, apply the same criteria. Explain a change with new evidence, missing proof, or an applicable keep condition.
 
-Report standalone findings in chat. Use [reporting.md](reporting.md) when cross-location evidence or side-by-side contracts need an HTML report.
+Report standalone findings in chat. When file writes are authorized and cross-location evidence or side-by-side contracts warrant an HTML report, use [reporting.md](reporting.md); otherwise keep the report in chat.

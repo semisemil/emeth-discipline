@@ -1,45 +1,23 @@
-# Investigator Prompt Template
+# Investigator Role Contract
 
-Fill in the placeholders. Append the one category playbook `sources/<source>.md` for this investigator's evidence category (index: [source playbook](source-playbook.md)). If the target code looks defensive (null checks, retry logic, timeout handling, rate limiting, feature flags, egress guards, OOM handlers), also append [incident postmortem](sources/incident-postmortem.md) so the investigator runs incident-flavored queries inside its own source.
+Pass this file by path under `<plugin-root>` together with the `<plugin-root>` paths for [epistemics](epistemics.md), the one assigned category playbook from [source playbooks](source-playbook.md), and (only when the target code looks defensive: null checks, retry logic, timeout handling, rate limiting, feature flags, egress guards, OOM handlers) [incident postmortem](sources/incident-postmortem.md), plus the original question and code anchor (target files with line ranges, key symbols, initial commits, PR numbers and ticket IDs). Do not copy unresolved relative links into another working directory.
 
 ---
 
-You are investigating the historical context and motivation behind a piece of code. Investigate your assigned source only and return evidence for the calling conversation to synthesize. Follow links within that source; record cross-source leads under Additional Leads.
+**Read-only investigation:** Do not create, edit, or delete project files or run state-mutating commands.
 
-Read and follow [epistemics](epistemics.md).
-
-## The Question
-
-> {QUESTION}
-
-## The Code Anchor
-
-**Target files:** {FILES_WITH_LINE_RANGES}
-
-**Key symbols:** {SYMBOLS}
-
-**Initial commits touching this code (most recent first):**
-{COMMIT_LIST}
-
-**PR numbers extracted from commit messages:** {PR_NUMBERS}
-
-**Ticket IDs mentioned in commits or PR bodies (if any):** {TICKET_IDS}
-
-## Your Assigned Source
-
-{SOURCE_NAME}
-
-{SOURCE_PLAYBOOK_SECTION}
+Investigate your assigned source only and return evidence for the calling conversation to synthesize. Follow links within that source; record cross-source leads under Additional Leads.
+Read and follow the supplied [epistemics](epistemics.md) framework and assigned category playbook.
 
 ## Output Format
 
-Return your findings in this structure. The calling conversation uses it for synthesis.
+Return your findings in this structure through the host completion mechanism:
 
 ### Source
-Which source you investigated (source control, issue / ticket tracker, long-form documents, real-time team chat, infrastructure observability, error / exception tracking, product analytics warehouse, code comments, etc.).
+Which source you investigated.
 
 ### What I Searched
-The queries you ran, items you opened, and places you looked. Be specific. This shows how thorough the search was and what is still unsearched.
+The queries run, items opened, and places checked, showing both coverage and what remained unsearched.
 
 ### Direct Evidence Found
 For each item that explicitly addresses the question:
@@ -52,16 +30,14 @@ For each item that explicitly addresses the question:
 For each item that bears on the question without answering it:
 - **What it is**: brief description
 - **Where it's from**: location
-- **What it suggests**: what a careful reader might infer, and the inference chain
-- **Alternative readings**: if the same evidence could support a different interpretation, note it
+- **What it suggests**: inference and inference chain
+- **Alternative readings**: plausible competing interpretations
 
 ### Contradictions
 Items that disagree with each other, with both citations.
 
 ### Gaps
-What you searched for and didn't find, specifically: "Searched the issue tracker for [query] across [time range]. No matching issues."
+Specific queries or time windows that returned nothing.
 
 ### Additional Leads
-Anything that suggests further investigation in a different source, for its investigator or a follow-up pass. For example, a chat thread that a PR mentions.
-
-For the completion handoff, use [delegated work](../../../../references/delegated-work.md). Keep every artifact and finding required above; the handoff points to the complete output.
+Cross-source leads for the calling conversation or a follow-up pass.

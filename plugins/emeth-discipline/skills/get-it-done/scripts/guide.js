@@ -10,17 +10,11 @@ const playbooks = new Map(['feature', 'bug-fix', 'refactoring'].map(name =>
   [name, procedures + '/playbooks/' + name + '.md']));
 const scale = procedures + '/large-change.md';
 const routes = new Map([...playbooks, ['tailored', null], ['--large', scale], ['--coupled', scale]]);
-const stages = {
-  sketch: [procedures + '/blueprint.md#phase-b-sketch', root + '/references/ensemble/workflow.md#phase-a-frame'],
-  design: [root + '/skills/design/references/documents.md', root + '/skills/design/references/document-status.md'],
-  review: ['Caller: ' + root + '/references/ensemble/workflow.md#independent-review', 'Judge: ' + root + '/skills/review/SKILL.md'],
-  implement: [...playbooks.values(), scale],
-};
 
 const review = root + '/skills/review';
 const roles = {
   lite_test_author: [root + '/references/pstack/implementation-prompt.md', root + '/references/delegated-work.md'],
-  judge: [review + '/SKILL.md', root + '/references/tenet.md'],
+  judge: [review + '/SKILL.md', review + '/references/judge.md', root + '/references/tenet.md'],
 };
 
 function emit(file, label = file) {
@@ -64,12 +58,10 @@ if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.l
     const file = routes.get(item);
     if (file) files.add(file);
   }
-  if (args.some(item => playbooks.has(item))) files.add(review + '/references/quality/references/code.md');
+  if (args.some(item => playbooks.has(item))) files.add(procedures + '/code.md');
   process.stdout.write('Plugin root: ' + root + '\nFiles relative to root; links relative to each file.\n');
   for (const file of files) emit(file, 'File: ' + file.slice(root.length + 1));
-} else if (Object.hasOwn(stages, stage) && !args.length) {
-  process.stdout.write(stages[stage].join('\n') + '\n');
 } else {
-  process.stderr.write('Usage: node guide.js route [feature|bug-fix|refactoring|tailored]... [--large|--coupled] | role lite_test_author | role judge [--tests <files...>] | sketch | design | review | implement\n');
+  process.stderr.write('Usage: node guide.js route [feature|bug-fix|refactoring|tailored]... [--large|--coupled] | role lite_test_author | role judge [--tests <files...>]\n');
   process.exitCode = 1;
 }

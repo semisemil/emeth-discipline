@@ -1,7 +1,7 @@
 interface:
   display_name: "Emeth: Rules"
   short_description: "Apply Emeth baseline quality rules"
-  default_prompt: "Use $rules to apply Emeth's shared baseline quality rules to this task."
+  default_prompt: "Internal Emeth baseline rules injected automatically by hooks; do not invoke directly."
 
 policy:
   allow_implicit_invocation: false
