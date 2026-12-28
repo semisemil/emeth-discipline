@@ -2,6 +2,13 @@
 
 This specification governs Architecture Memory authoring across all hosts and models. Follow it alongside [record-format.md](record-format.md) whenever creating, updating, or reorganizing documents.
 
+## Select architectural knowledge
+
+What would a maintainer misunderstand or change incorrectly without this information?
+Compare the affected sections with the agreements and evidence in scope, not just the final implementation. Preserve the constraints, conditions and exceptions that determine responsibilities, interactions or valid outcomes.
+
+Apply the same test to existing prose. If an implementation detail can change without changing the architectural answer, leave it in the source and link there when useful. Keep exact values when they define a contract or explain a decision, not merely because the code sets them.
+
 ## Place content by role
 
 | Document | Role and splitting criterion |
@@ -11,6 +18,9 @@ This specification governs Architecture Memory authoring across all hosts and mo
 | `components/<container>-<slug>.md` | Detailed internal responsibilities, contracts, or risk boundaries of a container when L2 overview cannot explain them without crowding `02-containers.md`. Create multiple slugged L3 documents per container when distinct subsystems need separate homes. |
 | `04-context.md` (or `context/<slug>.md`) | Durable domain meanings, operating conditions, quality criteria, and premises that code alone does not establish. Link owning container or component sections instead of repeating runtime mechanics. |
 | `decisions/ADR-xxxx-<slug>.md` | Explicit architectural or business choices whose rationale, tradeoffs, and considered alternatives matter for future decisions. Do not fabricate historical ADRs from code diffs alone. |
+
+For each consequential choice, separate its current effect from why it was chosen. Keep the effect and a link in the responsible section. A description of behavior or background does not replace a decision record.
+Follow the [decision contract](decision-templates.md) even when the effect is already documented. Verify that the link resolves to the choice, its rationale and the reasons for rejecting alternatives actually considered. Check new ADRs in the decision index.
 
 ## Re-synthesize current state
 

@@ -30,6 +30,6 @@ For history interpretation, no matches, paging, output limits or failures, use [
 
 ## Capture
 
-Record durable context that code alone does not establish (domain meanings, operating conditions, business premises, decision rationale and tradeoffs) at a settled decision or meaningful boundary; unchanged facts need no write.
+At a settled decision or meaningful boundary, compare what the conversation established with what the documents explain. Capture missing durable premises, agreed constraints, exceptions and decision rationale even when no code changed. Unchanged facts need no rewrite.
 Follow [document form](references/document-form.md) and [recording guide](references/recording.md) for placement, `author.js append` (ordinary new context in `context`), `author.js decision` (architectural or business ADRs), revisions, withdrawals and routing metadata.
 Conversation capture leaves the Git checkpoint unchanged (reconciled later by `architecture-memory-manage`). Report changed topics compactly and report recording failures separately from successful design or implementation work.

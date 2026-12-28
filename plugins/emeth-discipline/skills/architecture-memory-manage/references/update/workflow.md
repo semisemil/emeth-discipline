@@ -1,4 +1,4 @@
-Use the completed work's context to judge whether a commit requires architecture document changes.
+Use the completed work's context and [architectural significance](../../../architecture-memory/references/document-form.md#select-architectural-knowledge) to judge whether a commit requires documentation. A changed path identifies evidence, not necessarily content to publish.
 When document changes are needed, ask whether to update the affected topics unless the user or the [implementation workflow](../../../../references/implementation/workflow.md#integration) has already authorized the update.
 
 Resolve `<workflow>` to `<plugin-root>/skills/architecture-memory/scripts/workflow.js` from this file. Append `--project-root <project>` to each command.
