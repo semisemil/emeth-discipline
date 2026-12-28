@@ -9,7 +9,7 @@ const procedures = implementation + '/references';
 const playbooks = new Map(['feature', 'bug-fix', 'refactoring'].map(name =>
   [name, procedures + '/playbooks/' + name + '.md']));
 const scale = procedures + '/large-change.md';
-const routes = new Map([...playbooks, ['tailored', null], ['--large', scale], ['--coupled', scale]]);
+const routes = new Map([...playbooks, ['tailored', null], ['--large', scale], ['--coupled', scale], ['--defer-roles', null]]);
 
 const review = root + '/skills/review';
 const roles = {
@@ -53,7 +53,8 @@ if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.l
   for (const file of roles[selection]) emit(file);
 } else if (stage === 'route' && args.every(item => routes.has(item))) {
   // Keep each complete source and its own link base, even when installed outside the workspace.
-  const files = new Set([implementation + '/workflow.md', root + '/references/workflow/independent-work.md']);
+  const files = new Set([implementation + '/workflow.md']);
+  if (!args.includes('--defer-roles')) files.add(root + '/references/workflow/independent-work.md');
   for (const item of args) {
     const file = routes.get(item);
     if (file) files.add(file);
@@ -62,6 +63,6 @@ if (stage === 'role' && selection === 'judge' && rest[0] === '--tests' && rest.l
   process.stdout.write('Plugin root: ' + root + '\nFiles relative to root; links relative to each file.\n');
   for (const file of files) emit(file, 'File: ' + file.slice(root.length + 1));
 } else {
-  process.stderr.write('Usage: node guide.js route [feature|bug-fix|refactoring|tailored]... [--large|--coupled] | role lite_test_author | role judge [--tests <files...>]\n');
+  process.stderr.write('Usage: node guide.js route [--defer-roles] [feature|bug-fix|refactoring|tailored]... [--large|--coupled] | role lite_test_author | role judge [--tests <files...>]\n');
   process.exitCode = 1;
 }

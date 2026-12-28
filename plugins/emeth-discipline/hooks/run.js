@@ -25,10 +25,12 @@ async function run(input) {
     failure = error;
   }
 
-  if (event === 'SessionStart' && rules && require('../lib/host').activeHost() !== 'codex') {
+  if (event === 'SessionStart' && rules) {
     try {
-      const { notice } = require('../lib/setup/refresh').refresh(input);
-      if (notice) contexts.push(notice);
+      if (fs.existsSync(require('../lib/setup/contracts').setupPaths().state)) {
+        const { notice } = require('../lib/setup/refresh').refresh(input);
+        if (notice) contexts.push(notice);
+      }
     } catch {
       // Setup state is optional. Rules delivery must remain independent.
     }

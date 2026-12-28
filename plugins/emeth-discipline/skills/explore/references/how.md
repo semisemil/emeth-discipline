@@ -19,7 +19,7 @@ When in doubt, take the direct path.
 
 Keep tightly coupled questions in the calling conversation.
 Delegate only independent investigation slices whose parallel research or separate context window justifies the extra session.
-Inherit the parent model and reasoning effort by default unless the user specifies otherwise. Use the host's read-only exploration subagent (`research` on Antigravity, read-only exploration on Claude Code); if the host has no read-only spawn flag, spawn a general subagent and rely on the role contract's explicit no-write constraint.
+Use the host's read-only exploration subagent if available; otherwise give a general subagent the same no-write constraint.
 Pass the [explorer role contract](how/explorer-prompt.md) by path under `<plugin-root>` along with the question and assigned exploration slice.
 
 ## 3. Synthesize (complex only)

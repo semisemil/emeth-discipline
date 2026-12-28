@@ -7,7 +7,8 @@ Map each requested structural change to its current and intended responsibility 
 Reuse existing goals, plans, and evidence records. When a separate document is useful, use [refactor-proof-plan.md](assets/templates/refactor-proof-plan.md) for a plan or [refactor-proof-report.md](assets/templates/refactor-proof-report.md) for a report; fill applicable sections.
 
 Before changing structure, pin observable behavior, including input handling and error outcomes. Reuse valid checks and cover gaps with a characterization test, snapshot, or equivalence harness.
-Verify the structural change against that baseline before applying authorized behavior changes. Report other defects separately.
+When merging paths, assert each caller's original outcomes separately. A failure becoming a success is also a behavior change. Preserve differing effects at the caller boundary and share only the common rule.
+Run the same assertions after the change. Repair unexplained differences before claiming equivalence. Apply authorized behavior changes separately and report unrelated defects.
 
 ## Complete
 

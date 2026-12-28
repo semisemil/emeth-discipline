@@ -22,7 +22,7 @@ For a question that needs external evidence, carry forward the relevant paths, s
 ## Step 3. Delegate independent evidence questions
 
 Use this step only when Step 2 leaves material rationale gaps requiring multiple independent external sources.
-Inherit the parent model and reasoning effort by default unless the user specifies otherwise. Spawn investigators with connected MCP tools available; where read-only mode removes MCP access or is unavailable, spawn a general subagent and rely on the role contract's explicit no-write constraint.
+Spawn investigators with connected MCP tools available; where read-only mode removes MCP access or is unavailable, spawn a general subagent and rely on the role contract's explicit no-write constraint.
 
 ### Discovery
 

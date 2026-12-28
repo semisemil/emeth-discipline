@@ -23,7 +23,7 @@ test('all three hosts recognize the installed records policy and reject an unrev
   assert.deepEqual(hooks(), [false, false, false]);
 });
 
-for (const [host, id] of [['claude', 'claude.agent'], ['antigravity', 'antigravity.agent']]) {
+for (const [host, id] of [['codex', 'codex.prompt'], ['claude', 'claude.agent'], ['antigravity', 'antigravity.agent']]) {
   test('B3 ' + host + ' requires the installed Rules runtime before planning and again at apply', t => {
     const f = installedSetup(t, host);
     const choice = ['--host', host, '--select', id];
@@ -31,7 +31,7 @@ for (const [host, id] of [['claude', 'claude.agent'], ['antigravity', 'antigravi
     assert.ok(approved.planDigest);
     const dependencies = ['lib/rules-runtime.js', 'lib/rules-state.js', 'lib/rules-prompt.js',
       'skills/architecture-memory/scripts/storage.js', 'skills/rules/SKILL.md'];
-    dependencies.push('skills/rules/' + (host === 'claude' ? 'claude-code.md' : 'antigravity.md'));
+    dependencies.push('skills/rules/' + (host === 'claude' ? 'claude-code' : host) + '.md');
     for (const relative of dependencies) {
       const file = path.join(f.plugin, relative);
       const original = fs.readFileSync(file);
@@ -189,7 +189,7 @@ test('P6 all-host discovery never reads host settings, Rules or skill bodies', t
   f.env.READS_LOG = log;
   f.env.NODE_OPTIONS = '--require "' + guard.split(path.sep).join('/') + '"';
   const hosts = f.cli('inspect', '--host', 'all', '--discover').hosts;
-  assert.deepEqual(hosts.filter(h => h.detected && h.installed).map(h => h.host), ['claude', 'antigravity']);
+  assert.deepEqual(hosts.filter(h => h.detected && h.installed).map(h => h.host), ['codex', 'claude', 'antigravity']);
   assert.equal(read(log), '');
   assert.equal(f.cli('inspect', '--host', 'claude').supported, true);
   assert.match(read(log), /settings\.json/);
@@ -218,9 +218,9 @@ test('discovery is read-only, target inspection is local and neither starts a mo
   `);
   f.env.NODE_OPTIONS = '--require "' + guard.split(path.sep).join('/') + '"';
   const hosts = f.cli('inspect', '--host', 'all', '--discover').hosts;
-  assert.deepEqual(hosts.map(x => x.host), ['claude', 'antigravity']);
+  assert.deepEqual(hosts.map(x => x.host), ['codex', 'claude', 'antigravity']);
   assert.ok(hosts.every(x => x.supported && !x.items));
-  assert.deepEqual(discover({ env: f.env, hosts: ['claude'] }), hosts.slice(0, 1));
+  assert.deepEqual(discover({ env: f.env, hosts: ['claude'] }), hosts.filter(h => h.host === 'claude'));
   f.env.BLOCK_ANTIGRAVITY = '1';
   const report = f.cli('inspect', '--host', 'claude');
   assert.ok(report.items.some(item => item.id === 'claude.agent' && item.supported));
@@ -322,10 +322,10 @@ for (const operation of ['restore', 'deselect']) test('P1 finalizing a committed
   assert.equal(fs.existsSync(f.paths.journal), false);
 });
 
-for (const [host, id] of [['claude', simplify], ['antigravity', 'antigravity.agent']]) {
+for (const [host, id] of [['codex', 'codex.prompt'], ['claude', simplify], ['antigravity', 'antigravity.agent']]) {
   test(host + ' reports unavailable measurement without assuming zero savings or writing settings', t => {
     const f = installedSetup(t, host);
-    const target = host === 'claude' ? f.settings : f.targets(host).definition[0].file;
+    const target = host === 'codex' ? f.config : host === 'claude' ? f.settings : f.targets(host).definition[0].file;
     const current = () => fs.existsSync(target) ? read(target) : null;
     const before = current();
     const result = f.cli('measure', '--host', host, '--select', id);
@@ -349,10 +349,10 @@ test('selection adds, deselection restores only one item and status separates ho
   assert.equal(first.account, 'unconfirmed');
   assert.equal(status({ host: 'claude', env: f.env, evidence: { claude: { hooksTrusted: true } } }).maintenance, 'verified');
   f.apply('claude', '--deselect', simplify);
-  f.apply('claude', '--select', 'claude.no-glob');
+  f.apply('claude', '--select', 'claude.no-glob-grep');
   assert.equal(JSON.parse(read(f.settings)).skillOverrides, undefined);
   const all = f.cli('status').hosts;
-  assert.deepEqual(all.find(x => x.host === 'claude').selectedIds, ['claude.agent', 'claude.no-glob']);
+  assert.deepEqual(all.find(x => x.host === 'claude').selectedIds, ['claude.agent', 'claude.no-glob-grep']);
   fs.unlinkSync(path.join(f.plugin, 'hooks/claude-hooks.json'));
   const without = f.cli('status', '--host', 'claude');
   assert.equal(without.status, 'unsupported');

@@ -88,6 +88,45 @@ test('an edited agent survives manual cleanup after uninstall', t => {
   assert.equal(read(file), 'keep my changes');
 });
 
+test('after uninstall, the guide restores an exact original Codex path without touching a profile, comments or credentials', t => {
+  const f = installedSetup(t, 'codex');
+  const previous = path.join(f.home, '기존 instructions.md');
+  fs.writeFileSync(previous, 'private instructions');
+  const original = 'model_instructions_file = ' + JSON.stringify(previous) + ' # my file\r\n' +
+    'api_key = "PRIVATE_TOKEN"\r\n' + read(f.config) + '[profiles.other]\nmodel_instructions_file = "profile.md"\n';
+  fs.writeFileSync(f.config, original);
+  f.apply('codex', '--select', 'codex.prompt', '--replace');
+  const guide = uninstall(f, 'codex');
+  const [, config, value, installed] = /^- (.+) → model_instructions_file: Restore the previous value (.+)\. Installed: (.+)\.$/m.exec(guide);
+  const [, file, expected] = /^- (.+) — ([a-f0-9]{64})$/m.exec(guide);
+  assert.equal(JSON.parse(installed), file);
+  assert.equal(JSON.parse(value), previous);
+  const reference = 'model_instructions_file = ' + installed;
+  assert.ok(read(config).startsWith(reference));
+  fs.writeFileSync(config, read(config).replace(reference, 'model_instructions_file = ' + value));
+  assert.equal(read(config), original);
+  assert.equal(hash(file), expected);
+  fs.unlinkSync(file);
+  assert.equal(read(previous), 'private instructions');
+  assert.equal(fs.existsSync(file), false);
+});
+
+test('an originally absent top-level key is deleted, but the edited managed file is kept', t => {
+  const f = installedSetup(t, 'codex');
+  const original = read(f.config);
+  f.apply('codex', '--select', 'codex.prompt');
+  const guide = uninstall(f, 'codex');
+  const [, config, key, installed] = /^- (.+) → (\w+): Delete this newly added key\. Installed: (.+)\.$/m.exec(guide);
+  const [, file, expected] = /^- (.+) — ([a-f0-9]{64})$/m.exec(guide);
+  fs.writeFileSync(file, 'keep my changes');
+  const reference = key + ' = ' + installed + '\n';
+  assert.ok(read(config).startsWith(reference));
+  fs.writeFileSync(config, read(config).slice(reference.length));
+  assert.equal(read(config), original);
+  assert.notEqual(hash(file), expected);
+  assert.equal(read(file), 'keep my changes');
+});
+
 test('manual provider removal precedes agent cleanup and keeps the default, other providers and secrets', t => {
   const f = installedSetup(t, 'antigravity');
   const original = { agents: { defaultProvider: 'native', providers: { native: { token: 'PRIVATE_TOKEN' } } } };

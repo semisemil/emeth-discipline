@@ -2,13 +2,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const hostSettings = require('./hosts/settings');
 const { withFileLock } = require('../file-lock');
 const { SCHEMA_VERSION, HOSTS, ITEMS, hostKey, targetKey, setupPaths, redact } = require('./contracts');
 const { readText, atomicWrite, fileHash } = require('./patch');
-
-// A previous Setup may have left Codex ownership or a journal. Preserve
-// those records without letting them authorize writes or block other hosts.
-const recordedHost = host => HOSTS.includes(host) || host === 'codex';
 
 function readState(options = {}) {
   const text = readText(setupPaths(options).state);
@@ -21,9 +18,13 @@ function readState(options = {}) {
     throw new Error('Invalid Setup state');
   }
   for (const [key, entry] of Object.entries(state.hosts)) {
-    if (!recordedHost(entry.host) || key !== hostKey(entry.host, entry.root)
-        || !Array.isArray(entry.selectedIds)
-        || (entry.host !== 'codex' && !entry.selectedIds.every(id => ITEMS[id]?.host === entry.host))
+    if (!HOSTS.includes(entry.host) || key !== hostKey(entry.host, entry.root)
+        || !Array.isArray(entry.selectedIds)) throw new Error('Invalid Setup ownership');
+    const policy = hostSettings[entry.host];
+    policy.migrate?.(entry, state.conflicts);
+    if (!entry.selectedIds.every(id => ITEMS[id]?.host === entry.host)
+        || (entry.retained && (!policy.reserveRetained || entry.selectedIds.length ||
+          typeof entry.retained.file !== 'string' || !/^[a-f0-9]{64}$/.test(entry.retained.hash)))
         || !entry.targets || !Object.entries(entry.targets).every(([target, record]) =>
           targetKey(record) === target && record.ids.length && record.ids.every(id => entry.selectedIds.includes(id))
           && typeof record.originallyExisted === 'boolean'
@@ -34,6 +35,14 @@ function readState(options = {}) {
     }
   }
   return state;
+}
+
+// Setup storage can outlive a host root. A retained path is still reserved
+// for that root's profiles, even if the file has since been removed.
+function claimedElsewhere(hosts, key, target) {
+  const physical = targetKey(target);
+  return Object.entries(hosts || {}).some(([otherKey, other]) => otherKey !== key &&
+    (other.targets[physical] || (other.retained && targetKey({ file: other.retained.file, key: [] }) === physical)));
 }
 
 function ownedGuide(paths, host, record) {
@@ -60,7 +69,7 @@ function transactionPaths(paths, host) {
   if (!fs.existsSync(journal)) return paths;
   let data;
   try { data = JSON.parse(readText(journal)); } catch { /* never expose malformed recovery data */ }
-  const interruptedHost = recordedHost(data?.host) ? data.host : null;
+  const interruptedHost = HOSTS.includes(data?.host) ? data.host : null;
   if (journal === paths.journal && data?.schemaVersion === SCHEMA_VERSION && interruptedHost && interruptedHost !== host) {
     return { ...paths, journal: alternate, scoped: true };
   }
@@ -77,6 +86,14 @@ function writeJson(file, value, expected = fileHash(readText(file)), transaction
   atomicWrite(file, JSON.stringify(value, null, 2) + '\n', JSON.parse, expected, transactionId);
 }
 
+function commitState(paths, state, expected, { host, transactionId }) {
+  // A second host cannot replace the commit marker for an outstanding journal.
+  if (paths.scoped) (state.hostTransactions ??= {})[host] = transactionId;
+  else state.transactionId = transactionId;
+  writeJson(paths.state, state, expected, transactionId);
+  fs.unlinkSync(paths.journal);
+}
+
 function withSetupLock(action, options = {}) {
   const paths = setupPaths(options);
   fs.mkdirSync(paths.dir, { recursive: true, mode: 0o700 });
@@ -91,4 +108,4 @@ function withSetupLock(action, options = {}) {
   }
 }
 
-module.exports = { readState, ownedGuide, journalGuide, transactionPaths, writeJson, withSetupLock };
+module.exports = { readState, claimedElsewhere, ownedGuide, journalGuide, transactionPaths, writeJson, commitState, withSetupLock };

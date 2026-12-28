@@ -34,12 +34,28 @@ function occurrences(body, fragment) {
   return body.split(fragment).length - 1;
 }
 
-test('ordinary implementation reads matching playbooks; explicit coordination supplies the workflow instead', () => {
+test('request preserves direct execution and independent intent; only coordination needs get-it-done', () => {
+  const request = read('skills/request/SKILL.md');
+  const intent = read('skills/intent/SKILL.md');
+  assert.match(request, /^description: .*general work requests.*clear requests/m);
+  assert.match(request, /1\. <work>: <done condition> \/ pending/);
+  assert.match(request, /work directly.*get-it-done\/SKILL\.md.*only.*coordination/i);
+  assert.doesNotMatch(request, /guide\.js|playbooks\/|for implementation, read .*get-it-done/i);
+  assert.doesNotMatch(request, /intent\/SKILL\.md|implementation\/workflow\.md/);
+  assert.match(intent, /^description: .*abstract goals.*decided/m);
+  assert.doesNotMatch(intent, /request\/SKILL\.md/);
+  assert.match(skill, /reuse.*brief and checklist/i);
+  assert.match(skill, /before dependent edits.*complete result.*background output/i);
+  assert.match(skill, /inspect.*first.*route.*only/i);
   for (const host of ['codex', 'claude', 'antigravity']) {
     const rules = composeEmethPrompt({ host, records: false });
+    for (const body of [request, intent]) {
+      const description = body.match(/^description: "(.+)"$/m)[1];
+      assert.equal(occurrences(rules, description), Number(host === 'codex'));
+      assert.ok(!composeEmethPrompt({ host, audience: 'subagent' }).includes(description));
+    }
     assert.match(rules, /injected skill bod(?:y|ies).*already read/i);
-    assert.match(rules, /ordinary implementation.*read.*workflow\.md.*each matching playbook.*feature.*new or changed behavior/i);
-    assert.match(rules, /explicit coordination.*route.*instead/i);
+    assert.doesNotMatch(rules, /clarify-request|`(?:request|intent|get-it-done)`|implementation\/workflow\.md|playbooks\/|guide\.js/);
   }
   assert.match(workflow, /read.*matching playbook.*unless.*supplied/i);
   assert.match(skill, /route.*supplies.*workflow\.md.*once/i);
@@ -61,6 +77,39 @@ test('completion requires actual requested commits and artifacts plus closure of
   for (const source of [workflow, output(guide, ['route', 'feature'])]) {
     assert.match(source, /^Before claiming completion, resolve .*review findings and verify every requested deliverable, including commits and artifacts\./im);
     assertVerification(source);
+  }
+});
+
+test('direct and coordinated changes defer both reviews until the integrated result has been checked', () => {
+  for (const source of [read('skills/request/SKILL.md'), skill]) {
+    const [before, stage] = source.split('## Final code review');
+    assert.doesNotMatch(before, /(?:review|architecture-audit)\/SKILL\.md|code-audit\.md/);
+    assert.doesNotMatch(source, /implementation\/review\.md|after any code change/i);
+    assert.match(stage, /integrated.*checks.*results.*before.*load/i);
+    assert.match(stage, /review\/SKILL\.md.*code-audit\.md.*architecture-audit\/SKILL\.md/i);
+    assert.match(stage, /same.*parallel/i);
+    assert.match(stage, /repair.*recheck.*both/i);
+  }
+  const review = read('skills/review/SKILL.md');
+  assert.match(review, /regressions.*slop.*code-audit\.md/i);
+  assert.match(review, /fix.*in scope.*recheck.*verification/i);
+  assert.doesNotMatch(review, /get-it-done\/SKILL\.md/);
+  assert.match(review, /review-only requests.*without changing project files/i);
+  assert.match(read('skills/request/SKILL.md'), /before merging paths.*refactor-proof\/workflow\.md#before/i);
+  assert.match(review, /original and saved versions.*each caller.*failure/i);
+  const proof = read('references/refactor-proof/workflow.md');
+  assert.match(proof, /each caller.*failure becoming a success.*behavior change/i);
+  assert.match(proof, /same assertions.*repair.*before claiming equivalence/i);
+  const audit = read('skills/architecture-audit/SKILL.md');
+  assert.match(audit, /implementation.*affected paths.*do not propose project settings/i);
+  assert.match(audit, /standalone audits.*save only on request/i);
+  assert.match(audit, /multiple effects.*retry.*blocking finding/i);
+  assert.match(review, /violate a required outcome blocks completion/i);
+  for (const source of [workflow, output(guide, ['route', '--defer-roles', 'feature'])]) {
+    assert.match(source, /after.*checks.*review.*architecture-audit.*judge/i);
+    for (const file of ['skills/review/SKILL.md', 'skills/review/references/quality/references/code-audit.md', 'skills/architecture-audit/SKILL.md']) {
+      assert.ok(!source.includes(read(file)), 'implementation guidance must not preload ' + file);
+    }
   }
 });
 
@@ -118,7 +167,7 @@ test('a coupled feature fits a long installation path and larger truncated route
   assert.match(skill, /truncated.*read the full saved output.*before proceeding/i);
 });
 
-test('installed main routes ordinary work without invoking coordination, even with records and architecture connected',
+test('installed main leaves task selection to skills, even with records and architecture connected',
   t => checkStartup(t, false));
 test('a longer profile with automatic records and changes since the architecture checkpoint fits every startup',
   t => checkStartup(t, true));
@@ -152,7 +201,7 @@ function checkStartup(t, changed) {
     git_checkpoint: { revision, branch_at_check: null, checked_at: changed ? new Date().toISOString() : null },
   }));
   const listed = listExplicitOnlySkills(pluginRoot);
-  assert.ok(listed.some(s => s.name === 'get-it-done'));
+  assert.ok(!listed.some(s => s.name === 'get-it-done'));
   const codex = { PLUGIN_ROOT: pluginRoot, PLUGIN_DATA: path.join(f.root, 'data') };
   for (const [host, model, overrides] of [
     ['codex', undefined, codex], ['codex', 'gpt-6.2-sol', codex], ['codex', 'gpt-6.3-astra', codex],
@@ -200,14 +249,10 @@ function checkStartup(t, changed) {
         assert.ok(entry.length <= 800, host);
       }
     }
-    assert.match(prompt, /<plugin-root>\/references\/implementation\/workflow\.md/);
-    assert.match(prompt, /playbook/i);
-    assert.match(prompt, /deliverable/i);
-    assert.match(prompt, /independent/i);
-    assert.match(prompt, /integrated/i);
+    assert.doesNotMatch(prompt, /implementation\/workflow\.md|playbooks\/|clarify-request/);
     assert.match(prompt, /only on explicit request/i);
     for (const { name } of listed) assert.equal(occurrences(prompt, '- `' + name + '`:'), 1, name);
-    assert.equal(occurrences(prompt, 'get-it-done'), 1);
+    assert.equal(occurrences(prompt, 'get-it-done'), 0);
     assert.doesNotMatch(prompt, /guide\.js|\/emeth-discipline:setup|run setup|try setup/i);
     assert.doesNotMatch(prompt, /independent-work\.md|lite_test_author|implementation candidates/i);
     const worker = composeEmethPrompt({ pluginRoot, host, model, audience: 'subagent' });
@@ -221,6 +266,8 @@ function checkStartup(t, changed) {
 for (const [scenario, selections, extra] of [
   ['undecided', [], []],
   ...playbooks.map(type => [type, [type], []]),
+  ['decide roles after reading the contract', ['--defer-roles', 'feature'], []],
+  ['defer roles on mixed work', ['refactoring', 'bug-fix', '--defer-roles'], ['--coupled']],
   ['small unmatched', ['tailored'], []],
   ['mixed', ['feature', 'bug-fix', 'feature', 'tailored'], []],
   ['large refactor', ['refactoring'], ['--large']],
@@ -236,7 +283,7 @@ for (const [scenario, selections, extra] of [
     assert.equal(files.length, new Set(files).size, 'one copy per routed file');
     const prose = text => text.replace(/\]\([^)]+\)/g, ']').replace(/\s+/g, ' ').trim();
     assert.equal(occurrences(prose(result), prose(workflow)), 1, 'complete decision source');
-    assert.equal(occurrences(prose(result), prose(roles)), 1, 'complete coordination source');
+    assert.equal(occurrences(prose(result), prose(roles)), Number(!selections.includes('--defer-roles')), 'coordination body');
     for (const link of ['independent-work', 'large-change', ...playbooks]) {
       assert.ok(result.includes('/' + link + '.md'), 'available procedure: ' + link);
     }
@@ -338,7 +385,7 @@ test('workflow sources, execution guide and routed links resolve to existing fil
 });
 
 test('scope, matching, scale and integration stay independent of role selection', () => {
-  assert.match(skill, /explicit/i);
+  assert.match(skill, /authorized follow-ups only/i);
   assert.match(skill, /guide\.js.*route.*tailored.*--large.*--coupled/);
   assert.match(workflow, /agreed scope.*completion criteria/i);
   assert.match(workflow, /investigation.*explanation.*findings/i);
@@ -356,7 +403,7 @@ test('scope, matching, scale and integration stay independent of role selection'
   assert.doesNotMatch(scale, /no playbook|no match/i);
 });
 
-test('ordinary implementation keeps the decisions but reads coordination only when needed', () => {
+test('implementation decisions stay independent of the guide and specific roles', () => {
   assert.match(workflow, /simple work directly/i);
   assert.match(workflow, /user-selected procedures.*roles/i);
   assert.match(workflow, /settle shared boundaries before dependent edits/i);
@@ -378,13 +425,14 @@ test('shared decisions distinguish competing predictions without escalating unam
     assert.match(source, /competing interpretations.*smallest case.*predict.*differ/i);
     assert.match(source, /each affected subject.*independently.*rules apply/i);
     assert.match(source, /expected outcomes.*contract.*code and new tests agree/i);
-    assert.match(source, /independent tests.*cases or expected outcomes.*verify directly.*contract.*both/i);
+    assert.match(source, /independent tests.*cases and expectations.*verify directly if contracts and evidence settle both/i);
   }
 });
 
 test('new feature acceptance keeps consumer guarantees the request does not repeat', () => {
   const route = output(guide, ['route', 'feature']);
   for (const source of [read(procedures + 'playbooks/feature.md'), route]) {
+    assert.match(source, /requirements overlap.*run a separating case before edits/i);
     assert.match(source, /built artifact.*guarantees.*compare.*pre-change.*current public behavior.*affected consumer/i);
     assert.match(source, /guarantees.*request omits.*unless.*contract explicitly/i);
   }
@@ -397,7 +445,7 @@ test('new feature acceptance keeps consumer guarantees the request does not repe
 test('case or expectation bias calls for an author before implementation, not automatic review', () => {
   const route = output(guide, ['route']);
   for (const source of [workflow, route]) {
-    assert.match(source, /independent test author before implementation.*cases or expected outcomes.*repeat.*assumptions/i);
+    assert.match(source, /independent test author.*derive cases and expectations before edits if either may repeat implementer assumptions/i);
     assert.match(source, /independent judge.*integrated result.*contract.*preserved behavior.*survive checks/i);
     assert.match(source, /reopen only.*roles.*new evidence.*changed expectations.*repairs/i);
   }
@@ -535,6 +583,11 @@ test('late integration failure: replay affected checks and reopen affected judgm
   const route = output(guide, ['route', 'bug-fix', '--large']);
   assertVerification(route);
   for (const source of [roles, route]) assertRepair(source);
+  assert.match(skill, /group repairs before handoff.*failing cases.*passing cases for other callers sharing the same rule.*delta and new evidence/i);
+  assert.match(skill, /recheck both verdicts.*invalidated.*affected scope.*reusing valid verdicts and evidence/i);
+  for (const source of [read('skills/review/references/judge.md'), output(guide, ['role', 'judge'])]) {
+    assert.match(source, /first verdict.*other call paths or states sharing the defect's rule.*diverge/i);
+  }
 });
 
 test('instruction polarity: final checks are required even if another sentence says otherwise', () => {
@@ -607,7 +660,7 @@ test('specialists own acceptance, causal discrimination, matching output and str
   const [feature, bug, refactor] = playbooks.map(type => read(procedures + 'playbooks/' + type + '.md'));
   assert.match(feature, /acceptance.*observable result/i);
   assert.match(feature, /interactions.*built artifact/i);
-  assert.match(feature, /public entry point.*public contracts.*guarantees callers retain/i);
+  assert.match(feature, /public-entry acceptance cases.*public contracts.*retain existing guarantees/i);
   assert.match(feature, /producer to consumer.*data shapes and failure behavior/i);
   assert.match(feature, /affected consumer.*internal checks|internal checks.*affected consumer/i);
   assert.match(bug, /hypotheses[\s\S]*split.*most.*runtime evidence/i);
@@ -615,6 +668,7 @@ test('specialists own acceptance, causal discrimination, matching output and str
   assert.match(bug, /failing.*passing.*output.*verbatim/i);
   assert.match(bug, /failing-test-first.*explicitly requested.*clear.*cheap/i);
   assert.match(refactor, /layers.*trace.*state.*remember/i);
+  assert.match(refactor, /read.*throw.*pin.*order.*short.circuit.*preserve/i);
   assert.match(refactor, /revert.*discretionary.*reader load.*retain.*requested.*report/i);
   assert.match(refactor, /subtract.*complexity.*before.*structure/i);
   assert.match(refactor, /migrate.*caller.*before.*remov.*API/i);
@@ -626,7 +680,7 @@ test('independent checks remain separate and neither a passing test nor a worker
   assert.match(workflow, /independent designs.*different framing/i);
   assert.match(workflow, /different framing.*materially/i);
   assert.match(workflow, /design review.*mistaken premise.*costly/i);
-  assert.match(workflow, /independent tests.*repeat the implementer/i);
+  assert.match(workflow, /independent tests.*repeat implementer/i);
   assert.match(workflow, /review.*integrated.*misunderstanding.*omission.*survive/i);
   assert.match(workflow, /independent-work\.md/);
   for (const source of [roles, output(guide, ['route'])]) {

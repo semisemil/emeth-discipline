@@ -7,14 +7,14 @@ const {
 } = require('./contracts');
 const { buildPlan } = require('./plan');
 const { readText, fileHash } = require('./patch');
-const { readState, transactionPaths, writeJson, withSetupLock } = require('./storage');
+const { readState, transactionPaths, writeJson, commitState, withSetupLock } = require('./storage');
 const { recoverLocked, prepareGuide, transactionTemps, journalEntries, applyEntry } = require('./recovery');
 
 function commit(paths, state, stateHash, prepared, options) {
   const { result, key, entry, operations } = prepared;
   const { host, root } = entry;
   const next = structuredClone(state);
-  if (entry.selectedIds.length) next.hosts[key] = entry;
+  if (entry.selectedIds.length || entry.retained) next.hosts[key] = entry;
   else delete next.hosts[key];
   for (const id of prepared.touched) delete next.conflicts[conflictKey(host, root, id)];
   if (!operations.length && JSON.stringify(state) === JSON.stringify(next)) return result;
@@ -22,17 +22,13 @@ function commit(paths, state, stateHash, prepared, options) {
   const entries = journalEntries(operations);
   const transactionId = crypto.randomUUID();
   if (stateHash !== fileHash(readText(paths.state))) return { status: 'conflict', host, reason: 'replan' };
-  // Commit markers belong to journal slots. A second host must not replace
-  // the marker for an outstanding journal, including one from an older install.
-  if (paths.scoped) (next.hostTransactions ??= {})[host] = transactionId;
-  else next.transactionId = transactionId;
   const journal = { schemaVersion: SCHEMA_VERSION, transactionId, host, root, entries,
     ids: prepared.touched, paseoRoots: entry.paseoRoots, temps: transactionTemps(paths, entries, transactionId) };
   const guide = prepareGuide(paths, state, journal, next);
   journal.guide = guide.record;
   if (guide.record.hash !== guide.settled.hash) journal.settledGuide = guide.settled;
   (next.guides ??= {})[host] = guide.settled;
-  const retained = [];
+  const retained = result.retained || [];
   const completed = { ...result, status: 'applied-pending-session', recoveryGuide: guide.file, retained };
   try {
     writeJson(paths.journal, journal, null, transactionId);
@@ -44,8 +40,7 @@ function commit(paths, state, stateHash, prepared, options) {
       if (result?.notice) completed.notice = result.notice;
     }
     guide.settle();
-    writeJson(paths.state, next, stateHash, transactionId);
-    fs.unlinkSync(paths.journal);
+    commitState(paths, next, stateHash, journal);
     return completed;
   } catch {
     if (!fs.existsSync(paths.journal)) return { status: 'conflict', host, reason: 'check-write-access' };
@@ -86,6 +81,7 @@ function transact(request, options, restoring) {
         if (options.refresh || pending.interruptedHost !== host) return { host, ...pending };
         const recovered = recoverLocked(paths, options, restoring ? request : undefined);
         if (recovered.status !== 'unchanged') {
+          if (restoring && recovered.retained) return { ...recovered, status: 'applied-pending-session', selectedIds: [] };
           if (!recovered.released) return recovered;
           if (!state.hosts[key]) return { status: 'applied-pending-session', host, selectedIds: [], notice: recovered.notice };
         }

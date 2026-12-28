@@ -145,10 +145,12 @@ function jsonEdit(text, key, chain, value, newline, pruneFrom) {
 
 function parse(text, kind, key) {
   try {
-    if (kind !== 'json' || !Array.isArray(key) || !key.length || key.some(name => typeof name !== 'string')) throw invalid();
+    if (!Array.isArray(key) || !key.length || key.some(name => typeof name !== 'string')) throw invalid();
     const bom = text?.startsWith('\uFEFF') ? '\uFEFF' : '';
-    const source = text === null ? '{\n}\n' : text.slice(bom.length);
+    const source = text === null ? (kind === 'json' ? '{\n}\n' : '') : text.slice(bom.length);
     const newline = source.includes('\r\n') ? '\r\n' : '\n';
+    if (kind === 'toml') return require('./hosts/codex-config').parseToml(source, key, bom, newline);
+    if (kind !== 'json') throw invalid();
     const chain = jsonEntry(source, key);
     const { child } = chain.at(-1);
     return {

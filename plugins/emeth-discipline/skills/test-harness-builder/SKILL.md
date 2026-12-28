@@ -8,7 +8,7 @@ when_to_use: "Missing or unusable test infrastructure."
 
 ## Verification goal and survey
 
-When the behavior to verify, its purpose, scope or observable pass/fail criteria are unclear, use [clarify-request](../clarify-request/SKILL.md) to resolve those gaps in a brief scoped to the verification work.
+When the behavior to verify, its purpose, scope or observable pass/fail criteria are unclear, use [request](../request/SKILL.md) to resolve those gaps in a brief scoped to the verification work.
 
 Inspect existing tests, runners, commands and whether the agent can launch the target, supply inputs and observe resulting output, errors and state. Reuse working infrastructure. When it already supports the requested verification, use ordinary test authoring or execution; this skill's work is complete without rebuilding it. With partial infrastructure, build only the missing capabilities.
 

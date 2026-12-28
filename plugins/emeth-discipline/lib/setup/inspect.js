@@ -16,7 +16,6 @@ function inspect({ host, ...options }) {
 }
 
 function status({ host, ...options }) {
-  if (host === 'codex') return inspect({ host, ...options });
   const paths = setupPaths(options);
   const state = readState(options);
   if (state.schemaVersion !== SCHEMA_VERSION) return { host, status: 'unsupported', reason: 'state-schema' };

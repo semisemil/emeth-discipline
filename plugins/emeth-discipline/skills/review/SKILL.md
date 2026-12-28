@@ -1,14 +1,15 @@
 ---
 name: review
-description: "Review requirements, designs, implementations, documents and UI; simplify code, perform structural refactors with proof of preserved behavior (refactor-proof) or make source-equivalent ports (exact-port)."
-when_to_use: "Requested assessment of requirements, designs, code, documents or UI, or authorized code cleanup, behavior-preserving refactors and source-equivalent ports."
+description: "Review requirements, designs, code, documents or UI. Audit complexity, verify structural refactors (refactor-proof) and check source equivalence (exact-port)."
+when_to_use: "Review completed changes, assess a requested target or help with authorized cleanup, refactoring or ports."
 ---
 
 # Review
 
 Read the contract first. For simplification alone, limit correctness checks to preserving affected behavior. For disputed outcomes, state the expected result and deciding clause, or what remains open.
 Use [Tenet](../../references/tenet.md) to assess requested outcomes and affected existing behavior independently. If the caller supplies integrated results, probe what those results could miss. Run complementary checks together and reuse valid observations rather than repeating the same execution.
-Ordinary feature implementation follows the shared rules without invoking review.
+For code changes, inspect the full integrated diff, including new files. Compare with prior behavior and test a plausible failure the initial checks missed. Check requirements and regressions through real callers. Apply [slop checks](references/quality/references/code-audit.md) and [finding criteria](references/quality/references/audit.md). For merged paths, compare the original and saved versions on the same distinguishing input through each caller, including failure behavior.
+Return the deciding case and slop assessment to the implementer. The implementer combines both reviews before editing. A known way to violate a required outcome blocks completion. Reproduce it, fix confirmed issues in scope, recheck repairs and repeat affected verification. Report gaps instead of claiming completion without required proof.
 
 Route by requested task and write authorization:
 

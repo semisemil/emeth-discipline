@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Request"
+  short_description: "Start a task with its scope and completion criteria"
+  default_prompt: "Use $request to define what our project status dashboard needs to show."
+
+policy:
+  allow_implicit_invocation: true

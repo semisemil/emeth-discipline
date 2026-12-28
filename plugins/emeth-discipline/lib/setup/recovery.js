@@ -5,14 +5,17 @@ const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const {
-  SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, targetsFor, targetKey, hostKey, hostRoot, normalizePath, setupPaths, redact,
+  SCHEMA_VERSION, HOSTS, ITEMS, targetsFor, targetKey, hostKey, hostRoot, normalizePath, setupPaths, redact,
 } = require('./contracts');
 const { readText, patchKey, fileHash, temporaryPath, atomicWrite, assertHash } = require('./patch');
-const { readState, ownedGuide, journalGuide, transactionPaths, withSetupLock, writeJson } = require('./storage');
+const hostSettings = require('./hosts/settings');
+const { readState, ownedGuide, journalGuide, transactionPaths, withSetupLock, writeJson, commitState } = require('./storage');
 const { observe } = require('./plan');
 
 function guideContent(host, state, entries = []) {
-  const targets = Object.values(state.hosts).filter(h => h.host === host).flatMap(h => Object.values(h.targets));
+  const settings = hostSettings[host];
+  const entriesForHost = Object.values(state.hosts).filter(h => h.host === host);
+  const targets = entriesForHost.flatMap(h => Object.values(h.targets));
   const pending = new Map();
   for (const entry of entries) {
     const { kind, file, key, before, after, postHash } = entry;
@@ -34,14 +37,14 @@ function guideContent(host, state, entries = []) {
     ...(pending.size ? ['During an interrupted update, either the installed or pending value can be present.'] : []),
     'Remove configuration references first. Keep unrelated settings and credentials intact.',
     'Values below use JSON quoting.',
-    ...(host === 'antigravity' ? ['For a provider, check the complete object, not just its command. Keep the default provider.'] : []), '',
+    ...(settings.guide || []), '',
   ];
   for (const target of targets.filter(t => t.kind !== 'managed')) {
     const previous = target.originallyExisted
       ? 'Restore the previous value ' + JSON.stringify(redact(target.originalValue))
       : 'Delete this newly added key';
-    const installed = isDeepStrictEqual(target.lastAppliedValue, PASEO_PROVIDER)
-      ? 'Emeth provider. Expected object: ' + JSON.stringify(PASEO_PROVIDER)
+    const installed = settings.fixedProvider && isDeepStrictEqual(target.lastAppliedValue, settings.fixedProvider)
+      ? 'Emeth provider. Expected object: ' + JSON.stringify(settings.fixedProvider)
       : JSON.stringify(redact(target.lastAppliedValue));
     const alternative = pending.has(target) ? ' Pending: ' + JSON.stringify(pending.get(target)) + '.' : '';
     lines.push('- ' + redact(target.file) + ' → ' + target.key.join('.') + ': ' + previous + '. Installed: ' + installed + '.' + alternative);
@@ -50,6 +53,11 @@ function guideContent(host, state, entries = []) {
   for (const target of targets.filter(t => t.kind === 'managed')) {
     const alternative = pending.has(target) ? ' or ' + pending.get(target) : '';
     lines.push('- ' + redact(target.file) + ' — ' + target.lastAppliedHash + alternative);
+  }
+  for (const { retained } of entriesForHost) {
+    if (retained && !targets.some(t => t.file === retained.file)) {
+      lines.push('- ' + redact(retained.file) + ' — ' + retained.hash + ' (retained; verify all profiles first)');
+    }
   }
   lines.push('', 'Restart ' + host + ' and verify the settings in a new session.', '');
   return lines.join('\n');
@@ -110,7 +118,8 @@ function journalEntries(operations) {
   return entries;
 }
 
-function applyEntry(entry, value, { transactionId, paseoRoots }, options, inverse = false) {
+function applyEntry(entry, value, journal, options, inverse = false) {
+  const { host, transactionId } = journal;
   const { file, kind, key, before, after } = entry;
   if (inverse && matches(before, after)) return;
   const text = readText(file);
@@ -129,12 +138,17 @@ function applyEntry(entry, value, { transactionId, paseoRoots }, options, invers
     return;
   }
   if (kind === 'managed' && !desired.exists) {
-    // A user provider may still select the agent after our own provider is removed.
-    const notice = require('./hosts/paseo').retentionNotice(options, paseoRoots);
+    const notice = hostSettings[host].beforeDelete(options, journal, inverse);
     if (notice) return { retained: file, notice };
     assertHash(file, expected.value);
     fs.unlinkSync(file);
     return;
+  }
+  // A rollback can reconnect an old reference without going through plan.
+  if (kind !== 'managed' && desired.exists) {
+    const reason = hostSettings[host].beforeRestore?.(entry, value, options);
+    if (reason && inverse) return { reason };
+    if (reason) throw new Error(reason);
   }
   const next = kind === 'managed' ? value : patchKey(text, kind, key, value, inverse ? before.missingAt : entry.pruneFrom);
   if (!inverse && fileHash(next) !== entry.postHash) throw new Error('Setup patch changed');
@@ -144,6 +158,7 @@ function applyEntry(entry, value, { transactionId, paseoRoots }, options, invers
 }
 
 function recoverLocked(paths, options, restore = {}) {
+  const stateHash = fileHash(readText(paths.state));
   const state = readState(options);
   if (state.schemaVersion !== SCHEMA_VERSION) return { status: 'unsupported', reason: 'state-schema' };
   const text = readText(paths.journal);
@@ -176,8 +191,10 @@ function recoverLocked(paths, options, restore = {}) {
     fs.unlinkSync(paths.journal);
     return { status: 'unchanged', host };
   }
-  const prior = state.hosts[hostKey(host, root)];
-  if (host === 'antigravity') journal.paseoRoots ??= prior?.paseoRoots;
+  const key = hostKey(host, root);
+  const prior = state.hosts[key];
+  const settings = hostSettings[host];
+  journal.paseoRoots ??= prior?.paseoRoots;
   const managed = allowed.find(target => target.kind === 'managed');
   function covers(ids) {
     if (!Array.isArray(ids)) return false;
@@ -191,12 +208,14 @@ function recoverLocked(paths, options, restore = {}) {
   const release = (restore.release === true || covers(restore.release)) &&
     (restore.select === undefined || covers(restore.select));
   const unresolved = [];
-  let notice;
+  let notice, retained;
+  let reason = 'preserve-user-edits';
   for (const entry of entries.toReversed()) {
     try {
       // Restore the dependency before its reference, even if only the
       // provider was deselected and the file has no journal entry.
-      if (managed && entry.kind !== 'managed' && isDeepStrictEqual(entry.before.value, PASEO_PROVIDER)) {
+      if (managed && entry.kind !== 'managed' &&
+          isDeepStrictEqual(entry.before.value, settings.reference(catalog))) {
         const hash = prior?.targets[targetKey(managed)]?.lastAppliedHash;
         if (!hash || fileHash(readText(managed.file)) !== hash) {
           if (!release) unresolved.push(entry.key);
@@ -206,7 +225,12 @@ function recoverLocked(paths, options, restore = {}) {
       const value = entry.kind === 'managed' ? entry.beforeContent : entry.before.value;
       const result = applyEntry(entry, value, journal, options, true);
       if (result?.notice) notice = result.notice;
-      if (result && !release) unresolved.push(entry.key);
+      if (settings.reserveRetained && result?.retained && !prior?.selectedIds.length) {
+        retained = { file: managed.file, hash: entry.after.value, notice };
+        continue;
+      }
+      if (result?.reason) reason = result.reason;
+      if (result && (!release || result.reason)) unresolved.push(entry.key);
     } catch { unresolved.push(entry.key); }
   }
   const previous = state.guides?.[host];
@@ -222,7 +246,20 @@ function recoverLocked(paths, options, restore = {}) {
       replacement.write();
       recoveryGuide = replacement.file;
     }
-    return { status: 'recovery-needed', host, unresolved, reason: 'preserve-user-edits', recoveryGuide, notice };
+    return { status: 'recovery-needed', host, unresolved, reason, recoveryGuide, notice };
+  }
+  if (retained) {
+    // The first install never committed, but the file is still in use. Publish
+    // an inactive receipt and its guide together, not a new active selection.
+    assertHash(retained.file, retained.hash);
+    state.hosts[key] = { host, root, selectedIds: [], targets: {}, retained };
+    const settled = prepareGuide(paths, state, { ...journal, entries: [] });
+    const temps = transactionTemps(paths, entries, transactionId);
+    writeJson(paths.journal, { ...journal, settledGuide: settled.record, temps }, fileHash(text), transactionId);
+    settled.write();
+    (state.guides ??= {})[host] = settled.record;
+    commitState(paths, state, stateHash, journal);
+    return { status: 'rolled-back', host, released: release, notice, retained: [retained.file], recoveryGuide: settled.file };
   }
   if (guide && previous?.name !== guide.name) {
     assertHash(guide.file, guide.hash);

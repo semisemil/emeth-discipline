@@ -4,8 +4,8 @@ Use each requested result as a separate completion boundary. Carry its evidence 
 
 | Requested outcome | Workflow and completion |
 | --- | --- |
-| Work with unsettled scope or completion criteria | Use [clarify-request](../../skills/clarify-request/SKILL.md) to agree the brief and checklist, then resume the calling workflow without repeating next-step choices. |
-| Intent discovery itself | Return [Intent](../../skills/intent/SKILL.md) decisions and reasons. For work requests, leave any need for an interview to clarify-request. |
+| Task definition | Use [request](../../skills/request/SKILL.md) for the brief and checklist. Resume the calling workflow with the agreed decisions. |
+| Intent discovery itself | Return [Intent](../../skills/intent/SKILL.md) decisions and reasons. |
 | Structural diagnosis, improvement priorities or project design preferences | Return [Architecture Audit](../../skills/architecture-audit/SKILL.md) findings or settings results. Resume only authorized follow-up work. |
 | User-selected search for a breakthrough | Return the direction agreed through [Breakthrough](../../skills/breakthrough/SKILL.md) or what remains undecided. |
 | Investigation or explanation | Use tools suited to the sources. Use [explore](../../skills/explore/SKILL.md) for code behavior, rationale or teaching. Return evidence-based findings and material unknowns. Implement only separately authorized changes. |

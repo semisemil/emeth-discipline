@@ -136,14 +136,14 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ### 작업 맡기기
 
 원하는 작업을 평소처럼 요청하세요.
-범위나 완료 기준을 합의해야 할 때는 `clarify-request`가 요청을 구체화합니다.
-작은 작업은 바로 처리합니다.
+일반 작업은 `request`가 목적과 범위, 완료 기준을 정리합니다.
 기능 추가는 인수 조건을 확인하고, 버그 수정은 같은 조건에서 수정 전후를 비교하며, 리팩터링은 기존 동작 유지와 구조 개선을 확인합니다.
 여러 작업을 함께 요청하면 결과별로 필요한 절차를 조합합니다.
 설명, 설계, 검토처럼 목적이 분명하면 해당 기능을 바로 사용합니다.
 
-`get-it-done`에 목표와 원하는 결과를 전달하면 필요한 설계, 구현과 검증을 조율합니다.
-일반 요청과 같은 작업별 플레이북을 사용하되, 작업 순서와 역할을 정하고 큰 변경은 중간 결과와 남은 의존성을 추적합니다.
+작업 범위가 명확하면 다시 묻지 않고 진행합니다. 여러 결과나 담당자 사이의 조율이 필요하면 `get-it-done`이 맡습니다.
+코드를 변경한 뒤에는 `review`로 결함, 회귀, 불필요한 복잡성을 확인하고 `architecture-audit`으로 구조적 영향을 살핍니다.
+범위 안의 문제는 수정한 뒤 다시 검증합니다.
 지정한 절차와 필수 검증은 그대로 유지합니다.
 
 ```text
@@ -170,7 +170,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ### 원하는 결과와 개선 방향 찾기
 
 “프로젝트 관리 앱을 만들어 줘”처럼 요청해도 됩니다.
-기존 자료만으로 목적이 분명하지 않으면 `intent`가 질문마다 추천안과 그 이유, 다른 선택지를 함께 제시합니다.
+목표를 정했더라도 세부 동작에 따라 결과가 달라질 수 있으면 `intent`가 질문마다 추천안과 그 이유, 다른 선택지를 함께 제시합니다.
 앞서 내린 결정이 서로 맞는지도 확인합니다.
 
 구조를 어디부터 개선할지 물으면 Emeth가 `architecture-audit`를 자동으로 선택할 수 있습니다.
@@ -189,17 +189,20 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 ### 호스트 전역 설정 선택과 원복
 
 설치만으로는 호스트 설정이 바뀌지 않습니다.
-`setup`을 직접 요청하면 Claude Code와 Antigravity 중 원하는 대상만 진단하고, 각 변경의 효과와 잃을 수 있는 기능, 적용 시점과 원복 방법을 보여 줍니다.
+`setup`을 직접 요청하면 원하는 호스트만 진단하고, 각 변경의 효과와 잃을 수 있는 기능, 적용 시점과 원복 방법을 보여 줍니다.
 선택을 확정한 항목만 현재 사용자의 모든 프로젝트에 적용합니다.
-Codex에서는 기본 지침과 Emeth 플러그인 훅을 그대로 사용하며, `setup`은 Codex 설정을 바꾸지 않습니다.
 
 ```text
+$emeth-discipline:setup Codex 시스템 프롬프트를 경량화해 줘
+$emeth-discipline:setup Codex 적용 상태를 보여 줘
+$emeth-discipline:setup Codex 시스템 프롬프트를 원래대로 돌려줘
 /emeth-discipline:setup Claude Code에서 선택할 수 있는 항목을 보여 줘
 /emeth-discipline:setup status
 /emeth-discipline:setup restore Claude Code의 메인 에이전트를 원래대로 돌려줘
 ```
 
-- **Claude Code**: 내장 Emeth 메인 에이전트를 선택할 수 있습니다. 기본 프로필은 도구를 그대로 사용합니다. 파일명 검색과 본문 검색 제외는 각각 선택합니다. 내장 스킬의 노출 변경도 항목별로 선택합니다.
+- **Codex**: 경량화를 선택하면 새 대화에서 모델별 기본 시스템 프롬프트 대신 짧은 공통 지침을 사용합니다. 도구, 권한과 Emeth Rules는 그대로입니다. 첫 요청이 짧아져도 캐시와 작업에 따라 비용이나 품질은 달라질 수 있습니다.
+- **Claude Code**: 도구를 그대로 쓰는 기본 Emeth 메인 에이전트와 파일명 검색(Glob)과 본문 검색(Grep)을 함께 제외한 경량 프로필 중에서 선택할 수 있습니다. 내장 스킬의 노출 변경은 항목별로 선택합니다.
 - **Antigravity**: 기본 공급자는 그대로 둡니다. 실험용 에이전트와 별도 Paseo 공급자를 선택하면 새 대화에서 사용할 수 있습니다. 일부 기본 도구와 명령이 보이지 않을 수 있습니다.
 
 새 세션을 시작하면 신뢰된 시작 훅이 해당 호스트에서 선택한 항목만 유지합니다.
@@ -207,6 +210,10 @@ Codex에서는 기본 지침과 Emeth 플러그인 훅을 그대로 사용하며
 Setup CLI의 `applied-pending-session`은 설정 파일 반영만 확인했다는 뜻입니다.
 실제 프롬프트에 새 지침이 적용됐는지는 해당 호스트의 새 세션에서 확인하세요.
 직접 수정한 설정은 덮어쓰지 않습니다.
+
+Codex에서 시작 훅 승인이 필요하면 `/hooks`에서 현재 설치본의 Emeth `SessionStart` 훅을 검토하세요.
+원래 쓰던 지침 파일이 사라졌거나 비어 있으면 현재 연결을 유지합니다. 파일을 복구한 후 원복을 다시 요청하세요.
+다른 프로필 때문에 보존한 지침 파일은 참조를 해제한 뒤 경량화를 다시 선택하면 변경 여부를 확인하고 재사용합니다.
 
 삭제 전에는 `setup restore`로 원하는 항목 또는 호스트 전체를 원복하세요.
 플러그인을 이미 삭제했다면 Windows의 `%APPDATA%/emeth/setup/recovery/`, 그 밖의 환경에서는 `$XDG_CONFIG_HOME/emeth/setup/recovery/`(기본 `~/.config/emeth/setup/recovery/`)에 있는 호스트별 안내를 따르세요.
@@ -216,7 +223,7 @@ Setup CLI의 `applied-pending-session`은 설정 파일 반영만 확인했다�
 
 필요한 기능을 직접 호출하거나 자연어로 요청할 수 있습니다.
 `breakthrough`는 직접 호출하거나 제안을 수락한 경우에만 실행합니다.
-`get-it-done`, `sharpen`, `reflect`, `settings`, `setup`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
+`sharpen`, `reflect`, `settings`, `setup`, `adaptive-reasoning`은 명시적으로 호출할 때만 사용합니다.
 
 반복 실수 조사나 특정 사고의 재발 방지를 요청하면 `correct`가 원인과 대책을 제안합니다.
 조사만 요청하면 제안으로 끝나며, 수정은 대책과 대상을 별도로 승인한 뒤 진행합니다.
@@ -227,8 +234,8 @@ Setup CLI의 `applied-pending-session`은 설정 파일 반영만 확인했다�
 
 | 스킬 | 사용처 | 작업 |
 | --- | --- | --- |
-| `/emeth-discipline:clarify-request` | 범위나 완료 기준을 합의해야 하는 요청 | 범위와 완료 기준을 정리하고 맥락에 맞는 다음 작업 제안 |
-| `/emeth-discipline:intent` | 아이디어나 계획의 의도 탐색 | 인터뷰로 원하는 결과를 구체화하고 결정과 근거 정리 |
+| `/emeth-discipline:request` | 일반 작업 접수 | 범위와 완료 기준을 정리하고 요청한 실행으로 연결 |
+| `/emeth-discipline:intent` | 추상적인 목표나 미정인 동작 구체화 | 인터뷰로 원하는 결과를 구체화하고 결정과 근거 정리 |
 | `/emeth-discipline:architecture-audit` | 구조적 불편 진단과 프로젝트 설계 방향 관리 | 문제의 심각성과 개선 가치를 구분해 후보와 우선순위 제시 |
 | `/emeth-discipline:breakthrough` | 기존 접근으로 풀리지 않는 문제 | 전제와 해결 수단을 다시 살펴 사용자와 최종 방향 합의 |
 | `/emeth-discipline:explore` | 코드 이해, 학습과 구조 파악 | 동작과 설계 이유 설명, 코드 및 아키텍처 관계도 |
@@ -242,7 +249,7 @@ Setup CLI의 `applied-pending-session`은 설정 파일 반영만 확인했다�
 | `/emeth-discipline:correct` | 반복 실수 조사나 특정 사건의 재발 방지 | 원인별 근거와 방지 수단을 제안하고 승인 후 적용 및 검증 |
 | `/emeth-discipline:reflect` | 대화나 작업 경험을 바탕으로 스킬 개선 | 다음 실행에서 달라질 판단과 수정 위치를 제안하고 승인 후 반영 및 검증 |
 | `/emeth-discipline:issue-ledger` | 버그와 후속 작업 기록 | 상태와 다음 조치를 담은 이슈 |
-| `/emeth-discipline:setup` | Claude Code 또는 Antigravity의 전역 설정 관리 | 선택 항목 진단, 적용 상태 확인과 원복 |
+| `/emeth-discipline:setup` | Codex, Claude Code 또는 Antigravity의 전역 설정 관리 | 선택 항목 진단, 적용 상태 확인과 원복 |
 | `/emeth-discipline:settings` | 설정 변경과 대시보드 이용 | 기록, 언어 설정과 대시보드 관리 |
 | `/emeth-discipline:sharpen` | 전문 분야의 판단이 필요한 작업 | 전문가의 방법과 도구를 적용한 결과 |
 | `/emeth-discipline:adaptive-reasoning` | 추론 강도 조절, Codex 전용 | 현재 모델에서 작업에 맞는 추론 강도 |

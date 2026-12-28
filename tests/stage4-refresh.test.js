@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
-const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
+const { stage4Fixture, installedSetup, codexConfig } = require('./helpers/stage4-fixture');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { refresh } = require('../plugins/emeth-discipline/lib/setup/refresh');
 const { applyPlan, readState, withSetupLock } = require('../plugins/emeth-discipline/lib/setup/state');
@@ -292,14 +292,14 @@ test('P2 directory hints alone cannot authorize a refresh', t => {
   assert.deepEqual(f.calls, []);
 });
 
-for (const host of ['claude', 'antigravity']) test('P3 ' + host + ' needs Rules to refresh, never refresh to deliver Rules', async t => {
+for (const host of ['codex', 'claude', 'antigravity']) test('P3 ' + host + ' needs Rules to refresh, never refresh to deliver Rules', async t => {
   const f = installedSetup(t, host);
   const agy = host === 'antigravity';
   const event = agy ? { hookEventName: 'SessionStart', conversationId: 'main' } : start;
-  f.apply(host, '--select', host + '.agent');
+  f.apply(host, '--select', host === 'codex' ? 'codex.prompt' : host + '.agent');
   const expected = await hook(f, event);
   assert.match(expected, /# Rules/);
-  const file = agy ? f.targets(host).definition[0].file : f.settings;
+  const file = agy ? f.targets(host).definition[0].file : host === 'codex' ? f.config : f.settings;
   fs.writeFileSync(file, 'intervening user edit');
   const before = snapshot(file, f.paths.state);
   const runtime = path.join(f.plugin, 'lib/rules-runtime.js');
@@ -319,6 +319,7 @@ for (const host of ['claude', 'antigravity']) test('P3 ' + host + ' needs Rules 
 });
 
 for (const [host, id, invalid] of [
+  ['codex', 'codex.prompt', 'model_instructions_file = "unfinished'],
   ['claude', 'claude.agent', '{"agent": "unfinished"'],
   ['claude', 'claude.skill.simplify', '{"skillOverrides":[]}'],
   ['antigravity', 'antigravity.paseo', '{"agents":[]}'],
@@ -327,7 +328,7 @@ for (const [host, id, invalid] of [
   const agy = host === 'antigravity';
   const event = agy ? { hookEventName: 'SessionStart', conversationId: 'main' } : start;
   f.apply(host, '--select', ...(agy ? ['antigravity.agent', id] : [id]));
-  const file = agy ? f.targets(host).provider[0].file : f.settings;
+  const file = agy ? f.targets(host).provider[0].file : host === 'codex' ? f.config : f.settings;
   const original = read(file);
   const status = () => f.cli('status', '--host', host);
   fs.writeFileSync(file, invalid);
@@ -344,12 +345,21 @@ for (const [host, id, invalid] of [
     warnings: prompts.filter(text => text.includes('setup status')).length,
     persisted: conflicts, status: report.status, conflicts: report.conflicts,
   }, { warnings: 1, persisted: [id], status: 'conflict', conflicts: [id] });
-  const retry = refresh(start, { ...f.options, pluginVersion: upgradeFixture(f.plugin) });
+  const pluginVersion = upgradeFixture(f.plugin);
+  // Codex looks up the exact version of the running plugin in its cache.
+  if (host === 'codex') fs.cpSync(f.plugin, path.join(path.dirname(f.plugin), pluginVersion), { recursive: true });
+  const retry = refresh(start, { ...f.options, pluginVersion });
   assert.equal(retry.results.find(r => r.ids.includes(id)).status, 'conflict');
   assert.equal(retry.notice, undefined);
   assert.doesNotMatch(await hook(f, event), /setup status/);
   assert.deepEqual(snapshot(file), before);
   fs.writeFileSync(file, original);
+  if (host === 'codex') {
+    assert.equal(status().supported, false, 'a package upgrade needs fresh trust');
+    const upgraded = codexConfig(path.join(path.dirname(f.plugin), pluginVersion));
+    const contentApproval = /^trusted_content_hash = .*$/m;
+    fs.writeFileSync(file, original.replace(contentApproval, upgraded.match(contentApproval)[0]));
+  }
   const fixed = status();
   assert.deepEqual([fixed.status, fixed.conflicts], ['applied-pending-session', []]);
   assert.doesNotMatch(await hook(f, event), /setup status/);

@@ -13,6 +13,8 @@ Select the procedure matching the request:
 - **Teach a subsystem or concept** (explanation adapted to the user's question): [teach](references/teach.md)
 - **Standalone structure or execution-flow graph/map** (code or architecture visualization; inline prose diagrams stay in `how` or `teach`): [graphs](references/graphs/workflow.md)
 
+When delegating, use `node "<plugin-root>/lib/model-routing.js"` for model and effort settings the user left open.
+
 Distinguish recorded architecture and decisions from current implementation.
 For a requested comparison, establish each side independently and explain any mismatch.
 Finish with the requested explanation or graph and the evidence limits.

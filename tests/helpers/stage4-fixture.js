@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { hostIndependentEnv } = require('./host-environment');
 const { setupPaths, targetsFor, pluginVersion } = require('../../plugins/emeth-discipline/lib/setup/contracts');
 
@@ -36,6 +37,37 @@ function stage4Fixture(t) {
   return { root, home, env, options, paths, targets, antigravityAppDataDir, cleanup };
 }
 
+// Synthetic approvals for isolated test installations. The native host pins the
+// normalized command separately from the bytes of the entire installation.
+function codexConfig(plugin, index = '0:0', platform = process.platform) {
+  const command = platform === 'win32'
+    ? '9a667bb0f9a036bba25ce5636e64d281ff76d14b5bda49ab8646653bd1150f6a'
+    : '2ef66bd450f21cbf3ea28d1a2175212a03e0dfa290cf7c341ec55bb46b9b61f4';
+  const hash = createHash('sha256').update('codex-plugin-bundle-v1');
+  function bytes(data) {
+    const size = Buffer.alloc(8);
+    size.writeBigUInt64LE(BigInt(data.length));
+    hash.update(size).update(data);
+  }
+  const pending = [''];
+  while (pending.length) {
+    const relative = pending.pop();
+    const file = path.join(plugin, relative);
+    bytes(Buffer.from(relative));
+    if (fs.statSync(file).isDirectory()) {
+      hash.update('directory');
+      for (const child of fs.readdirSync(file).sort().reverse()) pending.push(path.join(relative, child));
+    } else {
+      hash.update('file');
+      bytes(fs.readFileSync(file));
+    }
+  }
+  const id = 'emeth-discipline@emeth-discipline';
+  return '# preserve\n[plugins."' + id + '"]\nenabled = true\n' +
+    '[hooks.state."' + id + ':hooks/codex-hooks.json:session_start:' + index + '"]\n' +
+    'trusted_hash = "sha256:' + command + '"\ntrusted_content_hash = "sha256:' + hash.digest('hex') + '"\n';
+}
+
 // Install under each selected host's user root, independently of the CLI session.
 function installedSetup(t, host = 'claude') {
   const { spawnSync } = require('node:child_process');
@@ -59,7 +91,7 @@ function installedSetup(t, host = 'claude') {
   const settings = f.targets('claude').agent[0].file;
   fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { [id]: true }, env: { TOKEN: 'PRIVATE_TOKEN' } }));
   const config = path.join(env.CODEX_HOME, 'config.toml');
-  if (host === 'all' || host === 'codex') fs.writeFileSync(config, '# preserve\n[plugins."' + id + '"]\nenabled = true\n');
+  if (host === 'all' || host === 'codex') fs.writeFileSync(config, codexConfig(packages.codex));
   delete env.Path;
   env.PATH = path.join(f.home, 'bin');
   fs.mkdirSync(env.PATH);
@@ -114,4 +146,4 @@ function installedSetup(t, host = 'claude') {
   return { ...f, plugin, packages, config, settings, cli, apply, interruptApply };
 }
 
-module.exports = { stage4Fixture, installedSetup };
+module.exports = { stage4Fixture, installedSetup, codexConfig };

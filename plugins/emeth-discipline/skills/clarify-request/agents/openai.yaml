@@ -1,7 +1,0 @@
-interface:
-  display_name: "Emeth: Clarify Request"
-  short_description: "Agree on scope and verifiable completion criteria"
-  default_prompt: "Use $clarify-request to help me define what our project status dashboard needs to show."
-
-policy:
-  allow_implicit_invocation: true

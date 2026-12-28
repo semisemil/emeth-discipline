@@ -1,6 +1,8 @@
 # Code audit
 
 Trace comparable and suspect paths from real callers. In a patch, compare rule and state owners and caller outcomes before and after, including validation, errors, and compatibility.
+When evaluation changes, compare which inputs are read and when. Probe observable differences such as a read that can throw on one path but is skipped on another.
+For user-defined keys, verify that storage preserves identity across write and readback, including names special to the representation.
 Identify what would break or cost more without each suspect layer. If uncertain and authorized to simplify, [test removal](../../../../../references/refactor-proof/workflow.md#complete).
 
 | Pattern | Confirm when | Keep when |

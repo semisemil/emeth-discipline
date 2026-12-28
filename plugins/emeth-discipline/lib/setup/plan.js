@@ -2,11 +2,12 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const {
-  SCHEMA_VERSION, HOSTS, ITEMS, PASEO_PROVIDER, pluginVersion, normalizePath, hostKey, targetKey,
-  setupPaths, hostRoot, paseoRoots, targetsFor, compareVersions, sha256, redact,
+  SCHEMA_VERSION, HOSTS, ITEMS, pluginVersion, normalizePath, hostKey, targetKey,
+  setupPaths, hostRoot, targetsFor, compareVersions, sha256, redact,
 } = require('./contracts');
-const { readState, transactionPaths } = require('./storage');
+const { readState, claimedElsewhere, transactionPaths } = require('./storage');
 const { readText, fileHash, readKey, patchKey } = require('./patch');
+const hostSettings = require('./hosts/settings');
 
 function canonical(value) {
   return JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
@@ -32,17 +33,12 @@ function selection(request, previous) {
   return { groups, selectedIds };
 }
 
-function proposedValue(target, group, item) {
+function proposedValue(target, settings, targets, item) {
   if (target.kind === 'managed') {
     if (typeof item.content !== 'string' || !item.content.trim()) throw new Error('Missing managed content');
     return item.content;
   }
-  if (group === 'provider') return PASEO_PROVIDER;
-  if (group === 'agent' && typeof item.value === 'string' && /^emeth-discipline:emeth(?:-[a-z0-9-]+)?$/.test(item.value)) {
-    return item.value;
-  }
-  if (target.key[0] === 'skillOverrides' && ['name-only', 'user-invocable-only', 'off', 'on'].includes(item.value)) return item.value;
-  throw new Error('Invalid Setup proposal');
+  return settings.reference ? settings.reference(targets) : settings.value(target, item);
 }
 
 function conflict(reason, ids, target, before, after) {
@@ -86,17 +82,15 @@ function plan(request, options, state) {
     items.set(item.id, item);
   }
   const unsupported = ids.filter(id => items.get(id)?.supported !== true);
-  if (unsupported.length) return reject('unsupported', 'unsupported-item', unsupported);
+  if (unsupported.length) return reject(proposal?.conflict ? 'conflict' : 'unsupported', proposal?.reason || 'unsupported-item', unsupported);
 
   const entry = {
     host, root: normalizePath(root), selectedIds, lastPluginVersion: version,
     lastHostVersion: redact(proposal.hostVersion ?? prior?.lastHostVersion ?? null),
     status: 'applied-pending-session', targets: { ...prior?.targets },
   };
-  if (host === 'antigravity') {
-    entry.paseoRoots = paseoRoots(options, prior?.paseoRoots);
-    if (selectedIds.includes('antigravity.paseo')) entry.paseoRoots[0].present = true;
-  }
+  const settings = hostSettings[host];
+  settings.prepare?.(entry, prior, options);
   const operations = [], observations = [], changes = [], preserved = [];
   for (const group of groups) {
     const owners = ids.filter(id => ITEMS[id].group === group);
@@ -111,9 +105,7 @@ function plan(request, options, state) {
       const physical = targetKey(target);
       const old = prior?.targets[physical];
       const managed = target.kind === 'managed';
-      if (Object.entries(state.hosts).some(([k, other]) => k !== key && other.targets[physical])) {
-        return reject('conflict', 'already-owned', groupIds);
-      }
+      if (claimedElsewhere(state.hosts, key, target)) return reject('conflict', 'already-owned', groupIds);
       if (!old && (!owners.length || options.refresh || oldTargets.length)) {
         return reject('conflict', 'ownership-missing', groupIds);
       }
@@ -124,18 +116,24 @@ function plan(request, options, state) {
       if (drift && (owners.length || !old.ids.every(id => release.includes(id)))) {
         return conflict('user-edit-release-or-restore', old.ids, target, before, old.originalValue);
       }
-      if (!old && before.exists) {
-        if (managed || group === 'provider') return conflict('user-owned', owners, target, before);
+      const change = settings.transition && !drift
+        ? settings.transition({ targets, prior, target, before, selecting: owners.length > 0 }, options) : {};
+      const { reclaim, retained, blocked } = change;
+      if (blocked) return conflict(blocked, groupIds, target, before, old?.originalValue);
+      const value = owners.length ? proposedValue(target, settings, targets, item)
+        : old.originallyExisted ? old.originalValue : undefined;
+      if (!old && before.exists && !reclaim) {
+        if (managed || settings.fixedProvider) return conflict('user-owned', owners, target, before);
         if (before.value !== null && (typeof before.value !== 'string' || redact(before.value) !== before.value)) {
           return reject('conflict', 'ambiguous-value', owners);
         }
         if (!replace.includes(base)) {
-          return conflict('replacement-required', owners, target, before, proposedValue(target, group, item));
+          return conflict('replacement-required', owners, target, before, value);
         }
       }
-      const value = owners.length ? proposedValue(target, group, item)
-        : old.originallyExisted ? old.originalValue : undefined;
-      const after = value === undefined ? { exists: false } : { exists: true, value: managed ? sha256(value) : value };
+      if (retained) entry.retained = retained;
+      const after = retained ? before
+        : value === undefined ? { exists: false } : { exists: true, value: managed ? sha256(value) : value };
       const compatibility = sha256(canonical(owners.map(id => items.get(id).compatibility ?? null)));
       if (options.refresh && (!isDeepStrictEqual(owners, old.ids) ||
           !isDeepStrictEqual(compatibility, old.compatibility) ||
@@ -149,8 +147,8 @@ function plan(request, options, state) {
           && t.key[0] === target.key[0] && t.missingAt === 0);
         entry.targets[physical] = {
           ...target, ids: owners, compatibility,
-          originallyExisted: old ? old.originallyExisted : before.exists,
-          originalValue: old ? old.originalValue : before.value,
+          originallyExisted: old ? old.originallyExisted : before.exists && !reclaim,
+          originalValue: old ? old.originalValue : reclaim ? undefined : before.value,
           missingAt: old ? old.missingAt : siblings.length ? 0 : before.missingAt,
           lastAppliedValue: managed ? undefined : value,
           lastAppliedHash: managed ? after.value : sha256(canonical(value)),
@@ -169,9 +167,10 @@ function plan(request, options, state) {
       if (!managed) patchKey(text, target.kind, target.key, value, old?.missingAt);
       operations.push({ ...target, before, after, value, originalHash: fileHash(text), pruneFrom: old?.missingAt });
       if (unchanged) continue;
+      const fixed = !managed && settings.fixedProvider;
       changes.push({ ...target, ids: groupIds,
-        before: group === 'provider' && before.exists ? structuredClone(PASEO_PROVIDER) : redact(before.value),
-        after: group === 'provider' && after.exists ? structuredClone(PASEO_PROVIDER) : redact(after.value),
+        before: fixed && before.exists ? structuredClone(fixed) : redact(before.value),
+        after: fixed && after.exists ? structuredClone(fixed) : redact(after.value),
         originallyExisted: before.exists, removing: !after.exists });
     }
   }
@@ -179,14 +178,15 @@ function plan(request, options, state) {
     schemaVersion: SCHEMA_VERSION, host, root: entry.root, version, hostVersion: entry.lastHostVersion,
     select: [...new Set(select)].sort(), deselect: [...new Set(deselect)].sort(),
     replace: [...new Set(replace)].sort(), release: [...new Set(release)].sort(),
-    selectedIds, prior, observations, runtimeDigest: proposal.runtimeDigest, paseoRoots: entry.paseoRoots,
+    selectedIds, prior, observations, runtimeDigest: proposal.runtimeDigest, paseoRoots: entry.paseoRoots, retained: entry.retained,
     contentHashes: ids.map(id => items.get(id).content === undefined ? null : sha256(items.get(id).content)),
   }));
   // An apply installs content before references. Restoration reverses that order.
   const order = op => op.kind !== 'managed' ? 1 : op.after.exists ? 0 : 2;
   operations.sort((a, b) => order(a) - order(b));
-  return { result: { status: 'unchanged', host, root: entry.root, selectedIds, changes, preserved, planDigest },
-    key, entry, operations };
+  const result = { status: 'unchanged', host, root: entry.root, selectedIds, changes, preserved, planDigest };
+  if (entry.retained) Object.assign(result, { retained: [entry.retained.file], notice: entry.retained.notice });
+  return { result, key, entry, operations };
 }
 
 function buildPlan(request, options = {}, state) {

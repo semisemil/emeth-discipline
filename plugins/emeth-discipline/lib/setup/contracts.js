@@ -11,11 +11,11 @@ const RESULT_STATES = Object.freeze([
   'unchanged', 'applied-pending-session', 'verified', 'unsupported',
   'conflict', 'rolled-back', 'recovery-needed',
 ]);
-const HOSTS = Object.freeze(['claude', 'antigravity']);
+const HOSTS = Object.freeze(['codex', 'claude', 'antigravity']);
 const ITEMS = Object.freeze({
+  'codex.prompt': { host: 'codex', group: 'prompt' },
   'claude.agent': { host: 'claude', group: 'agent' },
-  'claude.no-glob': { host: 'claude', group: 'agent', requires: 'claude.agent' },
-  'claude.no-grep': { host: 'claude', group: 'agent', requires: 'claude.agent' },
+  'claude.no-glob-grep': { host: 'claude', group: 'agent', requires: 'claude.agent' },
   'claude.skill.simplify': { host: 'claude', group: 'simplify' },
   'claude.skill.dataviz': { host: 'claude', group: 'dataviz' },
   'antigravity.agent': { host: 'antigravity', group: 'definition' },
@@ -66,7 +66,7 @@ function setupPaths(options = {}) {
     path.dirname(getDashboardConfigDir({ ...options, env, homedir })), 'setup'));
   return {
     dir, state: path.join(dir, 'state.json'), journal: path.join(dir, 'journal.json'),
-    lock: path.join(dir, 'setup.lock'), recovery: path.join(dir, 'recovery'),
+    lock: path.join(dir, 'setup.lock'), managed: path.join(dir, 'managed'), recovery: path.join(dir, 'recovery'),
   };
 }
 
@@ -74,6 +74,7 @@ function hostRoot(host, options = {}) {
   const env = options.env || process.env;
   const home = homeDir(options, env);
   switch (host) {
+    case 'codex': return stablePath(env.CODEX_HOME || path.join(home, '.codex'));
     case 'claude': return stablePath(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'));
     case 'antigravity': return stablePath(env.ANTIGRAVITY_CONFIG_DIR || env.GEMINI_CONFIG_DIR || path.join(env.GEMINI_CLI_HOME || home, '.gemini', 'config'));
     default: throw new Error('Unsupported Setup host');
@@ -102,6 +103,12 @@ function targetsFor(host, options = {}) {
   const root = hostRoot(host, options);
   const managed = file => ({ kind: 'managed', file, key: [] });
   const json = (file, ...key) => ({ kind: 'json', file, key });
+  if (host === 'codex') {
+    return { prompt: [
+      managed(path.join(setupPaths(options).managed, 'codex.md')),
+      { kind: 'toml', file: path.join(root, 'config.toml'), key: ['model_instructions_file'] },
+    ] };
+  }
   if (host === 'claude') {
     const file = path.join(root, 'settings.json');
     return {

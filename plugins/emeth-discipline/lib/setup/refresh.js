@@ -27,7 +27,7 @@ function refresh(input, options = {}) {
   if (!entry?.selectedIds.length || compareVersions(version, entry.lastPluginVersion) < 0) return unchanged;
   if (transactionPaths(paths, host).pending) return unchanged;
   const targets = targetsFor(host, options);
-  const hostVersion = { claude: env.CLAUDE_CODE_VERSION, antigravity: env.ANTIGRAVITY_VERSION }[host];
+  const hostVersion = { codex: env.CODEX_VERSION, claude: env.CLAUDE_CODE_VERSION, antigravity: env.ANTIGRAVITY_VERSION }[host];
   const maintenance = { ...options, refresh: true, adapter: options.adapter || createHostPlanAdapter(host, options) };
   const notices = [];
   const results = [];

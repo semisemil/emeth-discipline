@@ -3,10 +3,17 @@
 ## 전역 Setup
 
 `tests/stage4-*.test.js`는 임시 사용자 홈에서 세 호스트의 설치 기본값을 검사한다.
-전역 Setup의 검색, 적용과 원복 대상은 Claude Code와 실험용 Antigravity뿐이다.
-Codex는 기본 지침과 Emeth 플러그인 훅을 그대로 사용한다.
-`inspect --host codex`는 현재 버전의 설치본과 Rules 시작 훅을 정적으로 확인하고 `unsupported`와 사유 `codex-not-managed`를 반환한다.
-Codex 설정 파일은 읽거나 변경하지 않으며 훅의 실제 실행과 신뢰 여부는 별도로 검증한다.
+전역 Setup의 검색, 적용과 원복 대상은 Codex, Claude Code와 실험용 Antigravity다.
+`inspect --host codex`는 현재 버전의 설치본, 사용자 설정과 Rules 시작 훅을 정적으로 확인하고 경량 시스템 프롬프트(`codex.prompt`)만 제안한다.
+Codex는 기존 대화 재개 시 이전 지침을 유지할 수 있고 프로필이나 호출자가 기본 지침을 지정할 수 있다.
+파일 반영과 실제 적용을 구분한다. 새 대화에서 실제로 전송된 기본 지침의 앞뒤 공백을 제거한 UTF-8 SHA-256을 진단의 `bodyHash`와 대조한다.
+Emeth Rules는 기본 지침에 포함된 제목과 혼동하지 않도록 별도 개발자 메시지에서 Rules 전용 표식과 본문을 함께 확인한다.
+
+Codex의 `hooksTrusted: recorded`는 현재 Rules 시작 명령과 설치본에 대한 사용자 승인 기록이 일치한다는 뜻이다. 실제 실행 증거는 아니다.
+명령과 설치본을 따로 대조한다. 구형 기록은 Codex가 이미 남긴 설치본 기준이 있을 때만 사용한다.
+Setup은 [훅 승인](https://developers.openai.com/codex/hooks#review-and-trust-hooks)을 대신하지 않는다.
+Codex 호환성을 검증할 때는 격리 홈에서 `hooks/list`의 해당 항목과 진단을 비교한다. 승인 전, 승인 후, 설치본 변경 후, 승인 철회 후 원복을 구분한다.
+Codex 0.180.0에서 확인한 여러 줄 인라인 표와 마지막 쉼표를 포함해 TOML 1.1 설정의 비대상 바이트가 유지돼야 한다.
 
 정적 진단은 호스트를 실행하지 않는다.
 Setup은 설치본의 Rules 시작 코드를 실행하는 대신 플러그인 기준 `lib/setup/hosts/rules-integrity.json`에 기록한 SHA-256 해시와 대조한다.

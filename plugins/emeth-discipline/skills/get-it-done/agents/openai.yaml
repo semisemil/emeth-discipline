@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $get-it-done to choose and complete the workflows needed for the requested outcome."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

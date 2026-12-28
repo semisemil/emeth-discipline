@@ -14,8 +14,7 @@ const { getHostAdapter, inspectHost, createHostPlanAdapter } = require('../plugi
 const plugin = path.resolve(__dirname, '../plugins/emeth-discipline');
 const host = 'claude';
 const agent = 'claude.agent';
-const glob = 'claude.no-glob';
-const grep = 'claude.no-grep';
+const exclude = 'claude.no-glob-grep';
 const base = 'emeth-discipline:emeth';
 const hash = 'e9e13c31e689fcb9b7bb0529371440a9ea8459557c627be90278f385426c46d1';
 const pluginId = 'emeth-discipline@emeth-discipline';
@@ -71,9 +70,9 @@ test('B3 a Claude session root cannot replace user settings or a user-scoped ins
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
-test('Claude built-ins are four closed profiles with the exact approved body and inherited tools', t => {
+test('Claude built-ins are two closed profiles with the exact approved body and inherited tools', t => {
   const f = fixture(t);
-  const profiles = { emeth: [], 'emeth-no-glob': ['Glob'], 'emeth-no-grep': ['Grep'], 'emeth-no-glob-grep': ['Glob', 'Grep'] };
+  const profiles = { emeth: [], 'emeth-no-glob-grep': ['Glob', 'Grep'] };
   assert.deepEqual(fs.readdirSync(path.join(f.dir, 'agents')).filter(n => /^emeth.*\.md$/.test(n)).sort(),
     Object.keys(profiles).map(name => name + '.md').sort());
   for (const [name, tools] of Object.entries(profiles)) {
@@ -85,9 +84,14 @@ test('Claude built-ins are four closed profiles with the exact approved body and
     assert.equal(body.trim().length, 716);
     assert.equal(sha256(body.trim()), hash);
   }
-  assert.ok(f.inspect().staticProfiles.every(profile => profile.valid));
-  fs.appendFileSync(path.join(f.dir, 'agents/emeth-no-glob.md'), 'modified');
-  assert.equal(createPlan({ host, select: [agent, glob] }, f.options).status, 'unsupported');
+  const facts = f.inspect();
+  assert.deepEqual(facts.staticProfiles, Object.keys(profiles).map(name => ({ name: 'emeth-discipline:' + name, valid: true })));
+  assert.deepEqual(facts.items.filter(item => item.id.startsWith('claude.no-')).map(item => item.id), [exclude]);
+  for (const id of ['claude.no-glob', 'claude.no-grep']) {
+    assert.equal(createPlan({ host, select: [agent, id] }, f.options).reason, 'invalid-selection');
+  }
+  fs.appendFileSync(path.join(f.dir, 'agents/emeth-no-glob-grep.md'), 'modified');
+  assert.equal(createPlan({ host, select: [agent, exclude] }, f.options).status, 'unsupported');
   assert.ok(createPlan({ host, select: [agent] }, f.options).planDigest);
   fs.unlinkSync(f.registry);
   assert.equal(f.inspect().supported, false);
@@ -98,27 +102,44 @@ test('all search profile transitions share one key and one original; removing ex
   const before = f.read();
   assert.equal(f.inspect().conflict, true);
   assert.doesNotMatch(JSON.stringify(f.inspect()), /NEVER_ECHO/);
-  assert.equal(createPlan({ host, select: [glob] }, f.options).reason, 'missing-dependency');
+  assert.equal(createPlan({ host, select: [exclude] }, f.options).reason, 'missing-dependency');
   assert.equal(createPlan({ host, select: [agent] }, f.options).reason, 'replacement-required');
   f.apply([agent], [agent]);
   assert.equal(f.read().agent, base);
-  f.apply([glob]);
-  assert.equal(f.read().agent, base + '-no-glob');
-  f.apply([grep]);
+  f.apply([exclude]);
   assert.equal(f.read().agent, base + '-no-glob-grep');
   const targets = Object.values(f.entry().targets);
   assert.equal(targets.length, 1);
   assert.equal(targets[0].originalValue, 'personal');
-  assert.deepEqual(targets[0].ids, [agent, glob, grep]);
+  assert.deepEqual(targets[0].ids, [agent, exclude]);
   assert.equal(f.restore([agent]).reason, 'missing-dependency');
-  f.restore([glob]);
-  assert.equal(f.read().agent, base + '-no-grep');
-  f.restore([grep]);
+  f.restore([exclude]);
   assert.equal(f.read().agent, base);
   f.restore([agent]);
   assert.deepEqual(f.read(), before);
   assert.equal(f.entry(), undefined);
   assert.equal(fs.existsSync(path.join(f.root, 'agents')), false);
+});
+
+test('previous search selections remain restorable without expanding a single exclusion', t => {
+  for (const tools of [['Glob'], ['Grep'], ['Glob', 'Grep']]) {
+    const f = fixture(t, { agent: 'personal' });
+    f.apply([agent, exclude], [agent]);
+    const state = JSON.parse(fs.readFileSync(f.paths.state));
+    const entry = Object.values(state.hosts)[0];
+    const target = Object.values(entry.targets)[0];
+    entry.selectedIds = target.ids = [agent, ...tools.map(tool => 'claude.no-' + tool.toLowerCase())];
+    target.compatibility = sha256(JSON.stringify([tools, ...tools]));
+    target.lastAppliedValue = base + '-no-' + tools.join('-').toLowerCase();
+    target.lastAppliedHash = sha256(JSON.stringify(target.lastAppliedValue));
+    write(f.paths.state, state);
+    write(f.file, { ...f.read(), agent: target.lastAppliedValue });
+    assert.deepEqual(f.entry().selectedIds, tools.length === 2 ? [agent, exclude] : [agent]);
+    assert.equal(f.verify().configured, tools.length === 2);
+    assert.equal(f.read().agent, target.lastAppliedValue);
+    assert.equal(f.restore().status, 'applied-pending-session');
+    assert.equal(f.read().agent, 'personal');
+  }
 });
 
 test('R4 a pending Claude profile change retains the first user value and keys still being restored', t => {
@@ -129,17 +150,17 @@ test('R4 a pending Claude profile change retains the first user value and keys s
   const installed = f.apply(host, '--select', agent, simplify, '--replace');
   const guide = () => fs.readFileSync(installed.recoveryGuide, 'utf8');
   const before = guide();
-  f.interruptApply(f.settings, '--host', host, '--select', glob, '--deselect', simplify);
-  assert.equal(settings().agent, base + '-no-glob');
+  f.interruptApply(f.settings, '--host', host, '--select', exclude, '--deselect', simplify);
+  assert.equal(settings().agent, base + '-no-glob-grep');
   assert.equal(settings().skillOverrides.simplify, 'user-invocable-only');
-  assert.match(guide(), /agent: Restore the previous value "personal".*emeth-discipline:emeth-no-glob/);
+  assert.match(guide(), /agent: Restore the previous value "personal".*emeth-discipline:emeth-no-glob-grep/);
   assert.match(guide(), /skillOverrides\.simplify: Restore the previous value "on"/);
   assert.equal(f.cli('restore', '--host', host).status, 'rolled-back');
   assert.equal(settings().agent, base);
   assert.equal(guide(), before);
-  assert.equal(f.apply(host, '--select', glob, '--deselect', simplify).status, 'applied-pending-session');
+  assert.equal(f.apply(host, '--select', exclude, '--deselect', simplify).status, 'applied-pending-session');
   assert.doesNotMatch(guide(), /skillOverrides\.simplify/);
-  assert.match(guide(), /agent: Restore the previous value "personal".*emeth-discipline:emeth-no-glob/);
+  assert.match(guide(), /agent: Restore the previous value "personal".*emeth-discipline:emeth-no-glob-grep/);
 });
 
 test('R4 the journal covers newly owned keys whose existing value already matches', t => {
@@ -172,8 +193,10 @@ test('replacement evidence is per tool and requires executable, shell, permissio
   const facts = f.inspect({ Glob: checks, Grep: { listed: true } });
   assert.equal(facts.search.Glob.eligible, true);
   assert.equal(facts.search.Grep.eligible, false);
-  assert.equal(facts.items.find(item => item.id === glob).evidence, 'measured');
-  assert.equal(facts.items.find(item => item.id === grep).evidence, 'listed');
+  assert.equal(facts.items.find(item => item.id === exclude).evidence, 'listed');
+  const both = f.inspect({ Glob: checks, Grep: checks }).items.find(item => item.id === exclude);
+  assert.equal(both.evidence, 'measured');
+  assert.match(both.reason, /checked for both/);
   assert.equal(f.read().agent, undefined);
 });
 
@@ -235,7 +258,7 @@ test('static agent validation is not an account run, a Paseo SDK precedence chec
 });
 
 // Optional account-free native packaging check using only a local marketplace.
-if (process.env.EMETH_STAGE4_CLAUDE_BINARY) test('native Claude Code: validate and register all four profiles', t => {
+if (process.env.EMETH_STAGE4_CLAUDE_BINARY) test('native Claude Code: validate and register both profiles', t => {
   const { execFileSync } = require('node:child_process');
   const binary = process.env.EMETH_STAGE4_CLAUDE_BINARY;
   assert.ok(path.isAbsolute(binary));
@@ -244,7 +267,7 @@ if (process.env.EMETH_STAGE4_CLAUDE_BINARY) test('native Claude Code: validate a
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', DISABLE_TELEMETRY: '1' };
   const cli = (...args) => execFileSync(binary, args, { env, cwd: f.home, encoding: 'utf8', timeout: 30000, windowsHide: true });
   const output = cli('plugin', 'validate', plugin);
-  for (const suffix of ['', '-no-glob', '-no-grep', '-no-glob-grep']) {
+  for (const suffix of ['', '-no-glob-grep']) {
     assert.ok(output.split(/\r?\n/).some(line => line.trim().endsWith('agents: ' + base + suffix)));
   }
   const market = path.join(f.home, 'market');

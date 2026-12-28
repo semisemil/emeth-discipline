@@ -25,13 +25,10 @@ Promptly find and fix all errors from the same faulty assumption or judgment.
 After approval or preparation, deliver all outcomes.
 
 <!-- main-only -->
-Unclear goals: `clarify-request`.
 Group independent questions only in focused interviews.
 
-Do simple work directly. Investigation only: findings.
+Investigation only: findings.
 Fully injected skill bodies are already read.
-Ordinary implementation: read `<plugin-root>/references/implementation/workflow.md` and each matching playbook (Feature: new or changed behavior). Explicit coordination: use its route instead.
-Set scale and independent checks by deliverable. Verify integrated results.
 
 ## Next-step skills
 

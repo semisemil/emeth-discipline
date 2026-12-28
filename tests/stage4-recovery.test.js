@@ -36,7 +36,7 @@ function fixture(t) {
           items: ids.map(id => ({
             id, supported: true, content: 'managed instructions\n',
             value: id.startsWith('claude.skill.') ? 'name-only'
-              : selectedIds.includes('claude.no-glob') ? 'emeth-discipline:emeth-no-glob' : 'emeth-discipline:emeth',
+              : selectedIds.includes('claude.no-glob-grep') ? 'emeth-discipline:emeth-no-glob-grep' : 'emeth-discipline:emeth',
           })),
         };
       },
@@ -80,6 +80,43 @@ test('contracts share the dashboard parent but not its registry; evidence and ve
   assert.equal(redact({ token: 'credential' }), '[redacted]');
 });
 
+const instruction = ['model_instructions_file'];
+
+test('TOML uses parsed top-level ranges, preserving BOM, CRLF, comments, literals, arrays and nested tables', () => {
+  const unrelated = [
+    '# keep', 'model = "원본"', 'notes = """', 'model_instructions_file = "fake"', '"""',
+    'array = [1, 2, # trailing', '  3]', '[profiles.alpha]', 'model_instructions_file = "profile"',
+    '[[servers]]', 'name = "one"', '[[servers]]', 'name = "two"', '',
+  ].join('\r\n');
+  const source = '\uFEFF' + unrelated;
+  assert.deepEqual(readKey(source, 'toml', instruction), { exists: false, missingAt: 0 });
+  const inserted = patchKey(source, 'toml', instruction, 'C:\\기존\\file.md');
+  assert.equal(inserted, '\uFEFFmodel_instructions_file = "C:\\\\기존\\\\file.md"\r\n' + unrelated);
+  assert.equal(patchKey(inserted, 'toml', instruction, undefined), source);
+  const quoted = '"model_instructions_file"  = \'before\'  # retained\n[profile]\nx=true\n';
+  assert.equal(patchKey(quoted, 'toml', instruction, 'after'), quoted.replace("'before'", '"after"'));
+  for (const bad of [
+    'a=1\na=2', 'a="open', '[table', 'arr=[1,,2]', 'a = true # x\n["a"]', 'a = 01',
+    'model_instructions_file.x = 1', '[model_instructions_file]', 'model_instructions_file = 42',
+    'model_instructions_file="x"\n"model_instructions_file"="y"', '[x]\na=1\na=2',
+  ]) assert.throws(() => patchKey(bad, 'toml', instruction, 'hidden'), /Malformed/, bad);
+});
+
+test('R3 TOML forbids bare CR even at EOF or in a comment', () => {
+  for (const text of ['model="x"\r', '# keep\rmodel="x"\n', 'note="""a\rb"""\n']) {
+    assert.throws(() => patchKey(text, 'toml', instruction, 'managed.md'), /Malformed/, JSON.stringify(text));
+  }
+});
+
+test('R3 TOML integers use exact signed 64-bit bounds in arrays, inline tables and scalar values', () => {
+  const valid = 'limits=[-9223372036854775808, 9_223_372_036_854_775_807, 0x7fff_ffff_ffff_ffff]\r\n';
+  const inserted = patchKey(valid, 'toml', instruction, 'managed.md');
+  assert.equal(patchKey(inserted, 'toml', instruction, undefined), valid);
+  for (const text of ['x=9223372036854775808', 'x=[-9_223_372_036_854_775_809]', 'x={nested=0x8000000000000000}']) {
+    assert.throws(() => patchKey(text, 'toml', instruction, 'managed.md'), /Malformed/, text);
+  }
+});
+
 test('strict JSON rejects duplicate decoded names and ambiguous paths, preserving unrelated lexemes', () => {
   const key = ['agents', 'providers', 'emeth-agy'];
   const src = '\uFEFF{\r\n\t"large": 900719925474099312345,\r\n\t"agents": {"providers": {"other": [1,"a\\u0062"]}}\r\n}\r\n';
@@ -120,7 +157,7 @@ test('planner accepts only registered IDs and dependencies, refuses arbitrary pa
     { host: 'paseo', select: ['antigravity.paseo'] }, { ...experimental, select: ['claude.agent'] },
     { ...experimental, select: ['toString'] }, { ...experimental, command: 'not a patch' }, { ...experimental, file: f.config },
   ]) assert.equal(f.plan(invalid).status, 'unsupported');
-  assert.equal(f.plan({ host: 'claude', select: ['claude.no-glob'] }).reason, 'missing-dependency');
+  assert.equal(f.plan({ host: 'claude', select: ['claude.no-glob-grep'] }).reason, 'missing-dependency');
   assert.equal(f.plan({ host: 'antigravity', select: ['antigravity.paseo'] }).reason, 'missing-dependency');
   assert.equal(f.plan(experimental, { ...f.options, adapter: { propose: () => ({ items: [{ id: agent, supported: false }] }) } }).status, 'unsupported');
   assert.equal(f.plan(experimental, { ...f.options, adapter: { propose: () => { throw new Error('token=credentials'); } } }).status, 'conflict');
@@ -497,17 +534,17 @@ test('shared Claude ownership is additive, restores the base profile first and n
   const file = f.targets('claude').agent[0].file;
   write(file, '{"agent":"my-agent","other":1}');
   const base = { host: 'claude', select: ['claude.agent'], replace: ['claude.agent'] };
-  const extra = { host: 'claude', select: ['claude.no-glob', 'claude.skill.simplify'] };
+  const extra = { host: 'claude', select: ['claude.no-glob-grep', 'claude.skill.simplify'] };
   f.apply(base);
   assert.equal(f.plan(extra).planDigest, f.plan({ ...extra, select: extra.select.toReversed() }).planDigest);
   f.apply(extra);
-  assert.equal(JSON.parse(read(file)).agent, 'emeth-discipline:emeth-no-glob');
+  assert.equal(JSON.parse(read(file)).agent, 'emeth-discipline:emeth-no-glob-grep');
   const entry = f.entry('claude');
-  assert.deepEqual(entry.selectedIds, ['claude.agent', 'claude.no-glob', 'claude.skill.simplify']);
+  assert.deepEqual(entry.selectedIds, ['claude.agent', 'claude.no-glob-grep', 'claude.skill.simplify']);
   assert.equal(Object.keys(entry.targets).length, 2);
   assert.equal(Object.values(entry.targets).find(target => target.key[0] === 'agent').originalValue, 'my-agent');
   assert.equal(restoreSelections({ host: 'claude', select: ['claude.agent'] }, f.options).status, 'conflict');
-  assert.equal(restoreSelections({ host: 'claude', select: ['claude.no-glob'] }, f.options).status, 'applied-pending-session');
+  assert.equal(restoreSelections({ host: 'claude', select: ['claude.no-glob-grep'] }, f.options).status, 'applied-pending-session');
   assert.equal(JSON.parse(read(file)).agent, 'emeth-discipline:emeth');
   assert.deepEqual(f.entry('claude').selectedIds, ['claude.agent', 'claude.skill.simplify']);
   assert.equal(applyPlan(extra, { ...f.options, refresh: true }).status, 'unchanged');

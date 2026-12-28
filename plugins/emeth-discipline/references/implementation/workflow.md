@@ -8,7 +8,7 @@ After approval or preparation, continue with authorized implementation, verifica
 
 ## Playbooks
 
-Read matching playbooks unless supplied:
+As needed, read matching playbooks unless supplied:
 
 - New or changed behavior: [Feature](references/playbooks/feature.md).
 - Defect: [Bug Fix](references/playbooks/bug-fix.md).
@@ -29,8 +29,8 @@ Apply local patterns. Settle shared boundaries before dependent edits. Decide ea
 
 - Compare independent designs on request or if different framing materially helps, even with one option. Open structure: [Blueprint](references/blueprint.md).
 - Get independent design review before dependent work if a mistaken premise or omission risks harm or costly rework, even with one viable design.
-- Independent tests: assign an independent test author before implementation if cases or expected outcomes may repeat the implementer's assumptions. Verify directly if the contract settles both.
-- An independent judge reviews the integrated result against contract and preserved behavior if material misunderstanding or omission could survive checks. Use both tests and review if required or for distinct evidence.
+- Independent tests: have an independent test author derive cases and expectations before edits if either may repeat implementer assumptions; verify directly if contracts and evidence settle both.
+- An independent judge reviews the integrated result against contract and preserved behavior if material misunderstanding or omission could survive checks. Use both independent tests and review if required or for distinct evidence.
 
 For required roles, independent work, design checkpoints or competing implementations, [coordinate](../workflow/independent-work.md) before proposing.
 [Design](../workflow/implementation-guidance.md#design): IDs, required records, approvals, lasting decisions.
@@ -43,7 +43,7 @@ Reopen only decisions, independent roles and checks affected by new evidence, ch
 
 Run checks likely to expose consequential defects before broader, more expensive checks when doing so preserves required evidence and review independence.
 Run mandatory checks and selected tests on the final integrated target. [Harness](../workflow/verification.md#project-harness).
-Probe interactions and failures. Resolve conflicts by contract.
+Only after initial checks on integrated code, run review and architecture-audit, judge or not.
 Architecture Memory connected and recording enabled: after the final implementation commit run the [architecture update](../../skills/architecture-memory-manage/references/update/workflow.md) before reporting completion.
 Authorized unless user-restricted.
 Before claiming completion, resolve open review findings and verify every requested deliverable, including commits and artifacts.

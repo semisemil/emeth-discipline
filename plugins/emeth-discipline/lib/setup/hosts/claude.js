@@ -5,10 +5,10 @@ const path = require('node:path');
 const { sha256 } = require('../contracts');
 const { readText, readKey } = require('../patch');
 const { defineHost, readJson, current, ownership, executable } = require('./index');
+const { excludeSearch, searchTools } = require('./claude-settings');
 
 const bodyHash = 'e9e13c31e689fcb9b7bb0529371440a9ea8459557c627be90278f385426c46d1';
 const pluginId = 'emeth-discipline@emeth-discipline';
-const searches = { 'claude.no-glob': 'Glob', 'claude.no-grep': 'Grep' };
 const overrides = { simplify: 'user-invocable-only', dataviz: 'name-only' };
 const skills = Object.keys(overrides);
 
@@ -24,13 +24,13 @@ function enabled({ root }) {
     readKey(settings, 'json', ['disableAllHooks']).value !== true;
 }
 
-// Validate the installed profile, not just this copy of Setup. All four files
+// Validate the installed profile, not just this copy of Setup. Both files
 // share one body, with a closed set of tool exclusions and no tool allow-list.
 // Antigravity also scans agents/. Both false flags keep the Claude profiles
 // out of its main-agent and subagent lists, including before Setup and after restore.
 function profile(ctx, ids) {
-  const tools = Object.keys(searches).filter(id => ids.includes(id)).map(id => searches[id]);
-  const name = tools.length ? 'emeth-no-' + tools.join('-').toLowerCase() : 'emeth';
+  const tools = ids.includes(excludeSearch) ? searchTools : [];
+  const name = tools.length ? 'emeth-no-glob-grep' : 'emeth';
   const text = ctx.pluginDir && readText(path.join(ctx.pluginDir, 'agents', name + '.md'));
   const match = text && /^---\nname: ([\w-]+)\nmainAgent: false\nsubagent: false\ndescription: [^\n]+\n([\s\S]*?)---\n([\s\S]*)$/.exec(text.replace(/\r\n/g, '\n'));
   const restrictions = tools.length ? 'disallowedTools:\n' + tools.map(tool => '  - ' + tool + '\n').join('') : '';
@@ -65,19 +65,18 @@ function inspect(ctx) {
     impact: 'Sets emeth-discipline:emeth as main agent, inheriting tools. Full removal restores the original agent or deletes the new key.',
     reason: conflict ? 'Conflict: replacing the current agent requires a separate explicit choice.' : 'Static candidate; verify runtime precedence separately.',
   }];
-  const search = {};
-  for (const [id, tool] of Object.entries(searches)) {
-    const checks = searchChecks(ctx, tool);
-    const valid = profile(ctx, [...selected, id]).valid;
-    search[tool] = { ...checks, eligible: checks.eligible && valid };
-    items.push({
-      id, source: 'Claude Code → ' + tool, current: selected.includes(id) ? 'selected' : 'not-selected',
-      supported: valid, evidence: checks.exposure ? 'measured' : ctx.evidence[tool]?.listed === true ? 'listed' : 'unconfirmed',
-      impact: 'Requires claude.agent. Shares the agent key; removing all exclusions returns to emeth-discipline:emeth.',
-      reason: search[tool].eligible ? 'Replacement and startup exposure checked for ' + (tool === 'Glob' ? 'file names.' : 'file contents.')
-        : 'Keep until replacement search, executable shell, permissions, hidden/excluded paths and startup exposure are confirmed.',
-    });
-  }
+  const search = Object.fromEntries(searchTools.map(tool => [tool, searchChecks(ctx, tool)]));
+  const valid = profile(ctx, [excludeSearch]).valid;
+  const measured = searchTools.every(tool => search[tool].exposure);
+  const listed = searchTools.every(tool => search[tool].exposure || ctx.evidence[tool]?.listed === true);
+  items.push({
+    id: excludeSearch, source: 'Claude Code → Glob + Grep', current: selected.includes(excludeSearch) ? 'selected' : 'not-selected',
+    supported: valid, evidence: measured ? 'measured' : listed ? 'listed' : 'unconfirmed',
+    impact: 'Requires claude.agent. Excludes both Glob and Grep. Deselect to restore the default Emeth profile.',
+    reason: valid && searchTools.every(tool => search[tool].eligible)
+      ? 'Replacement and startup exposure checked for both file names and contents.'
+      : 'Keep both tools until the profile, replacement searches, permissions, paths and startup exposure are confirmed.',
+  });
   for (const skill of skills) {
     const target = ctx.targets[skill][0];
     const value = current(target).value;
@@ -95,7 +94,7 @@ function inspect(ctx) {
   }
   return {
     items, conflict, search, bodyHash,
-    staticProfiles: [[], ['claude.no-glob'], ['claude.no-grep'], Object.keys(searches)].map(ids => {
+    staticProfiles: [[], [excludeSearch]].map(ids => {
       const { value, valid } = profile(ctx, ids);
       return { name: value, valid };
     }),
@@ -114,7 +113,7 @@ function propose(ctx) {
     if (id === 'claude.agent') return {
       id, supported: agent.valid, value: agent.value, content: agent.text, compatibility: agent.tools,
     };
-    return { id, supported: agent.valid, compatibility: searches[id] };
+    return { id, supported: agent.valid, compatibility: searchTools };
   });
 }
 

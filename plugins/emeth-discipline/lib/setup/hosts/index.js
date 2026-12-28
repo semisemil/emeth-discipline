@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const rulesIntegrity = require('./rules-integrity.json');
-const { HOSTS, ITEMS, pluginVersion, homeDir, hostRoot, targetsFor, hostKey, targetKey, sha256, redact, observation } = require('../contracts');
+const { HOSTS, ITEMS, hostRoot, targetsFor, hostKey, targetKey, sha256, redact, observation } = require('../contracts');
 const { readKey, readText } = require('../patch');
-const { readState } = require('../storage');
+const { readState, claimedElsewhere } = require('../storage');
 const { activeHost } = require('../../host');
 
 const plugin = path.resolve(__dirname, '../../..');
@@ -35,8 +35,8 @@ function executable(env, command) {
   return false;
 }
 
-function approved(file, hash) {
-  const text = readText(path.join(plugin, file))?.trim();
+function approved(file, hash, root = plugin) {
+  const text = readText(path.join(root, file))?.trim();
   if (!text || sha256(text) !== hash) throw new Error('Unrecognized Setup asset');
   return text;
 }
@@ -62,12 +62,20 @@ function installation(host, dir, options, discoveryOnly) {
     if (agy) return hook.command === 'node ./hooks/antigravity.js';
     if (host === 'claude') return hook.command === 'node' &&
       isDeepStrictEqual(hook.args, ['${CLAUDE_PLUGIN_ROOT}/hooks/run.js', '--host', 'claude']);
-    return hook.command === 'node "${PLUGIN_ROOT}/hooks/run.js" --host codex' &&
+    return !hook.async && hook.command === 'node "${PLUGIN_ROOT}/hooks/run.js" --host codex' &&
       (!windows || hook.commandWindows === undefined || hook.commandWindows === 'node "$env:PLUGIN_ROOT\\hooks\\run.js" --host codex');
   }
-  const registered = agy ? hooks?.[pluginName]?.SessionStart?.some(entrypoint)
-    : manifest.hooks === config && hooks?.hooks?.SessionStart?.some(group =>
-      (!group.matcher || group.matcher.split('|').includes('startup')) && group.hooks?.some(entrypoint));
+  // Codex hook switches use the group and command positions in this manifest.
+  const startup = [];
+  if (!agy && manifest.hooks === config) {
+    for (const [groupIndex, group] of (hooks?.hooks?.SessionStart || []).entries()) {
+      if (group.matcher && !group.matcher.split('|').includes('startup')) continue;
+      for (const [hookIndex, hook] of (group.hooks || []).entries()) {
+        if (entrypoint(hook)) startup.push({ index: groupIndex + ':' + hookIndex, hook, matcher: group.matcher, windows });
+      }
+    }
+  }
+  const registered = agy ? hooks?.[pluginName]?.SessionStart?.some(entrypoint) : startup.length > 0;
   const unavailable = { installed: true, hooks: false };
   if (!registered) return unavailable;
 
@@ -108,7 +116,7 @@ function installation(host, dir, options, discoveryOnly) {
       if (!prompt.trim()) return unavailable;
       fingerprints.push(sha256(prompt));
     }
-    return { installed: true, hooks: true, runtimeDigest: sha256(JSON.stringify(fingerprints)) };
+    return { installed: true, hooks: true, startup, runtimeDigest: sha256(JSON.stringify(fingerprints)) };
   } catch {
     return unavailable;
   }
@@ -149,24 +157,27 @@ function defineHost(host, implementation) {
     const active = activeHost(env) === host;
     const ctx = { ...normalized, host, root, active, evidence, runtime: normalized.runtime?.[host] || {} };
     const found = implementation.discover(ctx);
-    const { installed, hooks, runtimeDigest } = installation(host, found.pluginDir, normalized, discoveryOnly);
+    ctx.pluginDir = found.pluginDir;
+    const { installed, hooks, startup, runtimeDigest } = installation(host, found.pluginDir, normalized, discoveryOnly);
     // A session can establish host presence, never global registration.
     const session = host === 'antigravity' ? env.ANTIGRAVITY_AGENT === '1' || env.ANTIGRAVITY_CONVERSATION_ID
-      : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
+      : host === 'codex' ? env.CODEX_THREAD_ID || env.PLUGIN_ROOT : env.CLAUDECODE === '1' || env.CLAUDE_PLUGIN_ROOT;
     const detected = Boolean(active && session) || executable(env, implementation.command) || evidence.executable === true;
-    const enabled = !discoveryOnly && Boolean(installed && implementation.enabled(ctx));
-    const usable = Boolean(hooks && enabled && evidence.hooksTrusted !== false);
+    const registration = !installed || discoveryOnly ? {} : implementation.registration
+      ? implementation.registration(ctx, startup) : { enabled: implementation.enabled(ctx) };
+    const enabled = Boolean(registration.enabled);
+    const usable = Boolean(hooks && enabled && !registration.reason && evidence.hooksTrusted !== false);
     const supported = detected && (discoveryOnly ? Boolean(installed) : usable);
     const version = found.version || evidence.version;
     ctx.discovery = {
       host, root: redact(root), detected, hostVersion: typeof version === 'string' && /^v?\d+\.\d+\.\d+$/.test(version) ? version : null,
       installed: Boolean(installed), ...(!discoveryOnly && { enabled, hooks: usable }),
-      hooksTrusted: evidence.hooksTrusted === true && usable ? 'verified' : 'unconfirmed',
+      hooksTrusted: evidence.hooksTrusted === true && usable ? 'verified' : registration.trust || 'unconfirmed',
       supported, status: supported ? 'unchanged' : 'unsupported',
       reason: !detected ? 'host-not-found' : !installed ? 'emeth-not-found' : discoveryOnly ? 'inspect-required'
-        : !usable ? 'emeth-hooks-unavailable' : 'static-only',
+        : !usable ? registration.reason || 'emeth-hooks-unavailable' : 'static-only',
     };
-    ctx.pluginDir = found.pluginDir;
+    ctx.blocked = registration.reason;
     ctx.runtimeDigest = runtimeDigest;
     return ctx;
   }
@@ -178,7 +189,10 @@ function defineHost(host, implementation) {
   }
   function withOwnership(ctx) {
     ctx.targets = targetsFor(host, ctx);
-    ctx.entry = readState(ctx).hosts?.[hostKey(host, ctx.root)];
+    const { hosts } = readState(ctx);
+    const key = hostKey(host, ctx.root);
+    ctx.entry = hosts?.[key];
+    ctx.claimedElsewhere = target => claimedElsewhere(hosts, key, target);
     return ctx;
   }
   function report(operation, options) {
@@ -207,7 +221,9 @@ function defineHost(host, implementation) {
   function propose(options) {
     if (options.host !== host || options.ids.some(id => !ids.includes(id))) return { items: [] };
     const ctx = context(options);
-    if (!ctx.discovery.supported || ctx.root !== options.root) return { items: [] };
+    if (!ctx.discovery.supported || ctx.root !== options.root) {
+      return { items: [], reason: ctx.blocked, conflict: ctx.discovery.hooksTrusted === 'modified' };
+    }
     if (options.ids.includes('antigravity.paseo') && !options.ids.includes('antigravity.agent')) withOwnership(ctx);
     return { hostVersion: ctx.discovery.hostVersion, runtimeDigest: ctx.runtimeDigest, items: implementation.propose(ctx) };
   }
@@ -228,18 +244,7 @@ function discoverAllHosts(options) {
 }
 
 function inspectHost(host, options = {}) {
-  if (host !== 'codex') return getHostAdapter(host).inspect(options);
-  // Only the matching installed package is checked. Registration and hook
-  // execution cannot be inferred from its files; never inspect Codex settings.
-  const env = options.env || process.env;
-  const root = env.CODEX_HOME || path.join(homeDir(options, env), '.codex');
-  const dir = path.join(root, 'plugins/cache', pluginName, pluginName, pluginVersion);
-  let facts = {};
-  try { facts = installation(host, dir, options); }
-  catch { /* a missing or damaged package is not evidence of working hooks */ }
-  const { installed = false, hooks = false } = facts;
-  return { host, installed, hooks, hooksTrusted: 'unconfirmed', supported: false,
-    status: 'unsupported', reason: 'codex-not-managed', maintenance: 'not-managed', items: [], selectedIds: [] };
+  return getHostAdapter(host).inspect(options);
 }
 
 function createHostPlanAdapter(host, options = {}) {

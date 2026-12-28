@@ -60,7 +60,7 @@ function parseSkillFrontmatter(content) {
   return fields;
 }
 
-function listExplicitOnlySkills(pluginRoot) {
+function publicSkills(pluginRoot) {
   const skillsDir = path.join(pluginRoot, 'skills');
   if (!fs.existsSync(skillsDir)) return [];
   const entries = fs.readdirSync(skillsDir, { withFileTypes: true });
@@ -70,15 +70,24 @@ function listExplicitOnlySkills(pluginRoot) {
     const skillFile = path.join(skillsDir, entry.name, 'SKILL.md');
     if (!fs.existsSync(skillFile)) continue;
     const meta = parseSkillFrontmatter(readFileWithRetry(skillFile));
-    if (!meta || meta['disable-model-invocation'] !== true || meta['user-invocable'] === false) continue;
+    if (!meta || meta['user-invocable'] === false) continue;
     if (typeof meta.name !== 'string' || !meta.name || typeof meta.description !== 'string' || !meta.description) continue;
-    skills.push({ name: meta.name, description: meta.description });
+    skills.push(meta);
   }
   return skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-function formatExplicitOnlySkills(pluginRoot) {
-  return listExplicitOnlySkills(pluginRoot)
+function explicitOnly(skills) {
+  return skills.filter(meta => meta['disable-model-invocation'] === true)
+    .map(({ name, description }) => ({ name, description }));
+}
+
+function listExplicitOnlySkills(pluginRoot) {
+  return explicitOnly(publicSkills(pluginRoot));
+}
+
+function formatExplicitOnlySkills(skills) {
+  return explicitOnly(skills)
     .map(({ name, description }) => `- \`${name}\`: ${description.replace(/^Explicit request only:\s*/, '')}`)
     .join('\n');
 }
@@ -144,9 +153,13 @@ function composeEmethPrompt(options = {}) {
       ...additions].join('\n\n');
   }
   const baseline = resolved.replace(AUDIENCE_BLOCK, (_match, reader, content) => reader === audience ? content : '');
-  const withSkills = baseline.includes('{{explicit-only-skills}}')
-    ? baseline.replaceAll('{{explicit-only-skills}}', () => formatExplicitOnlySkills(pluginRoot))
-    : baseline;
+  const skills = baseline.includes('{{explicit-only-skills}}') ? publicSkills(pluginRoot) : [];
+  let withSkills = baseline.replaceAll('{{explicit-only-skills}}', () => formatExplicitOnlySkills(skills));
+  // Codex can list only names and paths. Supply the entry descriptions verbatim, without classifying the request.
+  if (host === 'codex') {
+    const entries = skills.filter(s => ['request', 'intent'].includes(s.name) && !s['disable-model-invocation']);
+    if (entries.length) withSkills += '\n## Skill descriptions\n\n' + entries.map(s => `- emeth-discipline:${s.name}: ${s.description}`).join('\n');
+  }
   const prompt = withSkills.replaceAll('node "{{plugin-root}}/', 'node "<plugin-root>/')
     .replaceAll('{{plugin-root}}', pluginRoot).trimEnd();
   if (!options.language) return prompt;

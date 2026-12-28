@@ -7,7 +7,7 @@ when_to_use: "Architecture decisions, concrete development design, or Emeth Desi
 # Design
 
 Reuse the user's requirements, settled choices and relevant evidence.
-Resolve gaps that change the design through [design discussion](../rules/references/design-discussion.md); use [clarify-request](../clarify-request/SKILL.md) when the work itself needs a brief and checklist.
+Resolve gaps that change the design through [design discussion](../rules/references/design-discussion.md); use [request](../request/SKILL.md) when the work itself needs a brief and checklist.
 
 - For the design of a concrete development change, use [Design documents](references/documents.md), including requests that ask to design a feature, behavior or interface without naming the document.
 - For system architecture exploration and decisions, use [architecture design](references/architecture/workflow.md). Carry its result into the Design document procedure when designing a development change.
