@@ -8,7 +8,7 @@ Use patterns as search leads. Judge current roles, contracts, and effects. A rec
 
 Give each reported finding a location, kind, judgment, and evidence.
 
-- **Confirmed.** Establish the role and contract. Give the impact and fix. Tie claims of observed behavior or gains to execution or measurement.
+- **Confirmed.** Establish the role and contract. Give the impact and fix. Compare current and proposed outcomes against the original goal and constraints. If the fix neither clearly improves the outcome nor restores a requirement, revisit the premise of the finding. Tie claims of observed behavior or gains to execution or measurement.
 - **Needs user.** When a fact only the user owns changes the result, give the target, known facts, question, and result for each answer.
 - **Unverified.** Name the missing evidence and what it prevents concluding.
 - **Not a finding.** A needed role or counterexample is established. Omit unless named by the user or likely to be misread.
