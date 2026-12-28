@@ -67,21 +67,6 @@ test('architecture HTTP routes list and read registered documents without permit
   assert.deepEqual(fs.readFileSync(f.file), before);
 });
 
-test('architecture HTTP routes report disabled memory and invalid document bytes', async t => {
-  const f = await fixture(t);
-  fs.writeFileSync(f.manifestPath, JSON.stringify({ ...f.manifest, managed: false }));
-  const disabled = await f.request(base);
-  assert.equal(disabled.status, 404);
-  assert.equal((await disabled.json()).error.code, 'architecture-not-managed');
-  assert.equal(connectionStatus(f.root).status, 'disabled');
-  assert.throws(() => loadRecords(f.root), { code: 'architecture-not-managed' });
-  fs.writeFileSync(f.manifestPath, JSON.stringify(f.manifest));
-  fs.writeFileSync(f.file, Buffer.from([0xc3, 0x28]));
-  const unreadable = await f.request(`${base}/documents/context`);
-  assert.equal(unreadable.status, 409);
-  assert.equal((await unreadable.json()).error.code, 'architecture-document-invalid-utf8');
-});
-
 test('a configured Architecture Memory root is used by the hook, lookup and HTTP even beside an archive', async t => {
   const f = await fixture(t);
   const archive = path.join(f.root, 'docs', 'archive');

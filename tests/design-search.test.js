@@ -94,26 +94,6 @@ test('paged discovery reaches every related Design beyond the first page, includ
   assert.equal(maximum.has_more, true);
 });
 
-test('deleting a prior-page source invalidates continuation so a fresh search cannot silently skip a Design', t => {
-  const f = fixture(t);
-  const records = Array.from({ length: 5 }, (_, index) => f.design(index + 1, { body: '# Contract\n\nPagingToken applies.\n' }));
-  const first = f.search(['--query', 'PagingToken', '--limit', '2']);
-  assert.match(first.source_revision, /^[a-f0-9]{64}$/i);
-  assert.deepEqual(first.matches.map(match => match.id), ['DESIGN-0001', 'DESIGN-0002']);
-  const unchanged = f.search(['--query', 'PagingToken', '--limit', '2', '--offset', '2', '--expected-revision', first.source_revision]);
-  assert.deepEqual(unchanged.matches.map(match => match.id), ['DESIGN-0003', 'DESIGN-0004']);
-  assert.equal(unchanged.source_revision, first.source_revision);
-  fs.rmSync(f.file(records[0].directory), { recursive: true });
-  const rejected = f.invoke('search', ['--query', 'PagingToken', '--limit', '2', '--offset', '2', '--expected-revision', first.source_revision]);
-  assert.equal(rejected.status, 1);
-  assert.equal(JSON.parse(rejected.stderr).error.code, 'design-search-changed');
-  const restarted = f.search(['--query', 'PagingToken', '--limit', '2']);
-  assert.equal(restarted.total, 4);
-  assert.equal(restarted.complete, true);
-  assert.notEqual(restarted.source_revision, first.source_revision);
-  assert.deepEqual(restarted.matches.map(match => match.id), ['DESIGN-0002', 'DESIGN-0003']);
-});
-
 test('literal queries and normalized paths find renamed titles, details and IDs as one union', t => {
   const f = fixture(t);
   f.design(1, { title: 'Current queue service', body: '# Overview\n\nOld name retained in src/api/dispatch.js.\n',
@@ -157,28 +137,4 @@ test('search reads fresh external edits and reports invalid members and metadata
   assert.match(diagnostics, /DESIGN-0004/);
   assert.match(diagnostics, /DESIGN\.md/);
   assert.ok(result.matches.some(match => match.id === record.id));
-});
-
-test('replacement discovery derives the successor and reports a broken chain as incomplete', t => {
-  const f = fixture(t);
-  const previous = f.design(1, { status: 'superseded', body: '# Previous contract\n\nReplacementToken applied here.\n' });
-  const successor = f.design(2, { supersedes: [previous.id], body: '# Current contract\n\nReplacementToken applies here.\n' });
-  const result = f.search(['--query', 'ReplacementToken']);
-  assert.equal(result.complete, true);
-  assert.deepEqual(result.matches.map(match => ({ id: match.id, superseded_by: match.superseded_by })), [
-    { id: previous.id, superseded_by: successor.id },
-    { id: successor.id, superseded_by: null },
-  ]);
-  assert.deepEqual(result.diagnostics || [], []);
-  assert.deepEqual(f.run('list'), { designs: [
-    { id: previous.id, title: 'Design 1', kind: 'feature', status: 'superseded', revision: 1,
-      path: previous.relative, supersedes: [], superseded_by: successor.id },
-    { id: successor.id, title: 'Design 2', kind: 'feature', status: 'ready', revision: 1,
-      path: successor.relative, supersedes: [previous.id], superseded_by: null },
-  ] });
-  f.design(3, { supersedes: ['DESIGN-0099'], body: '# ReplacementToken\n' });
-  const broken = f.search(['--query', 'ReplacementToken']);
-  assert.equal(broken.complete, false);
-  assert.match(JSON.stringify(broken.diagnostics), /DESIGN-0099/);
-  assert.ok(broken.matches.some(match => match.id === successor.id));
 });

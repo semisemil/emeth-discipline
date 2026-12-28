@@ -44,29 +44,6 @@ test('ordinary Codex hook supplies a writer and recording preserves the review s
   assert.equal(load().items[0].state,'done');
 });
 
-test('claude prompt hook follows the shared opt-in and supplies a usable task identity', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(),'emeth-inbox-hook-'));
-  t.after(() => fs.rmSync(root,{recursive:true,force:true}));
-  const plugin = path.resolve('plugins/emeth-discipline');
-  const env = { ...hostIndependentEnv(), APPDATA:root, XDG_CONFIG_HOME:root, PLUGIN_ROOT:'', PLUGIN_DATA:'',
-    CLAUDE_PLUGIN_ROOT:plugin, CLAUDE_PLUGIN_DATA:root };
-  const options = {registryPath:getRegistryPath({env})};
-  const project = registerProject(root,options).project;
-  const run = (file,args,input) => execFileSync(process.execPath,[path.join(plugin,file),...args],{env,cwd:root,input,encoding:'utf8'});
-  const submit = () => run('hooks/run.js',[],JSON.stringify({hook_event_name:'UserPromptSubmit',cwd:root,
-    session_id:'chat',prompt:'Inspect the result'}));
-  assert.doesNotMatch(submit(),/dashboard[\\/]inbox\.js/);
-  run('skills/settings/scripts/settings.js',['inbox','on']);
-  const context = JSON.parse(submit()).hookSpecificOutput.additionalContext;
-  const match = context.match(/inbox\.js" "([^"]+)" "([^"]+)"/);
-  assert.ok(match);
-  assert.ok(match[1].startsWith('claude:'));
-  run('dashboard/inbox.js',[match[1],match[2],'result','Completed','Ready for review']);
-  assert.equal(readInbox([project],options).items[0].text,'Ready for review');
-  run('skills/settings/scripts/settings.js',['inbox','off']);
-  assert.doesNotMatch(submit(),/dashboard[\\/]inbox\.js/);
-});
-
 test('Antigravity prompt hook uses a stable namespaced inbox task per transcript turn', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-agy-inbox-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

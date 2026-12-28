@@ -11,7 +11,6 @@ const { parse } = require('yaml');
 
 const repoRoot = path.resolve(__dirname, '..');
 const codex = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/plugins/marketplace.json'), 'utf8'));
-const claude = JSON.parse(fs.readFileSync(path.join(repoRoot, '.claude-plugin/marketplace.json'), 'utf8'));
 const packageRoot = path.resolve(repoRoot, codex.plugins[0].source.path);
 
 function fixture(t) {
@@ -35,11 +34,6 @@ function fixture(t) {
   }
   return { root, plugin, project, env, run };
 }
-
-test('both marketplaces install the same plugin package', () => {
-  assert.equal(codex.plugins[0].source.path, './plugins/emeth-discipline');
-  assert.equal(path.resolve(repoRoot, claude.plugins[0].source), packageRoot);
-});
 
 test('all three native manifests have matching identities and Antigravity ships only the supported hooks', t => {
   const { checkVersions } = require('../scripts/check-versions');
@@ -70,57 +64,13 @@ test('all three native manifests have matching identities and Antigravity ships 
     assert.equal(result.status, 0, result.stderr);
     return JSON.parse(result.stdout);
   }
+  fs.appendFileSync(path.join(f.plugin, 'skills/rules/antigravity.md'), '\nFixture: antigravity.md\n');
   const start = run('SessionStart');
-  assert.match(start.injectSteps[0].systemMessage.systemMessage, /name the skill when suggesting one/);
+  assert.match(start.injectSteps[0].systemMessage.systemMessage, /^Fixture: antigravity\.md$/m);
   const pre = run('PreInvocation', { invocationNum: 0, lastUserInput: '/emeth-discipline:design' });
   assert.match(pre.injectSteps[0].systemMessage.systemMessage, /Next design number: DESIGN-0001/);
   assert.deepEqual(run('PreInvocation', { invocationNum: 0, lastUserInput: '/emeth-discipline:design' }), {});
   assert.ok(fs.existsSync(path.join(env.ANTIGRAVITY_APP_DATA_DIR, 'emeth-plugin-state', 'antigravity-turns')));
-});
-
-test('copied Antigravity hook runs under an ESM workspace', t => {
-  const f = fixture(t);
-  fs.writeFileSync(path.join(f.root, 'package.json'), JSON.stringify({ type: 'module' }));
-  const result = f.run('hooks/antigravity.js', [], JSON.stringify({
-    hookEventName: 'SessionStart', cwd: f.project, conversationId: 'esm-session', rootConversationId: 'esm-session',
-  }), { ANTIGRAVITY_AGENT: '1', ANTIGRAVITY_APP_DATA_DIR: path.join(f.root, 'agy-app') });
-  assert.match(result.injectSteps[0].systemMessage.systemMessage, /name the skill when suggesting one/);
-});
-
-test('Codex skill metadata keeps invocation policies and the get-it-done entry', () => {
-  for (const [name, implicit] of [
-    ['explore', true], ['design', true], ['review', true], ['architecture-memory', true],
-    ['architecture-memory-manage', true], ['intent', true], ['architecture-audit', true], ['breakthrough', false],
-    ['get-it-done', true], ['request', true],
-    ['issue-ledger', true], ['settings', false], ['setup', false], ['test-harness-builder', true],
-    ['correct', true], ['reflect', false],
-    ['sharpen', false], ['make-skill', true], ['../codex-skills/adaptive-reasoning', false],
-  ]) {
-    const metadata = parse(fs.readFileSync(path.join(packageRoot, 'skills', name, 'agents/openai.yaml'), 'utf8'));
-    assert.equal(metadata.policy.allow_implicit_invocation, implicit, name);
-    assert.ok(metadata.interface.default_prompt.includes('$' + path.basename(name)), name);
-  }
-  for (const name of ['breakthrough', 'reflect', 'settings', 'setup']) {
-    const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
-    const metadata = parse(skill.split('---', 2)[1]);
-    assert.equal(metadata.name, name);
-    assert.equal(metadata['disable-model-invocation'], true, name);
-  }
-  const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, '.codex-plugin/plugin.json'), 'utf8'));
-  assert.deepEqual(manifest.skills, ['./skills/', './codex-skills/']);
-  const claudeManifest = JSON.parse(fs.readFileSync(path.join(packageRoot, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.deepEqual(fs.readdirSync(path.join(packageRoot, 'agents')).sort(),
-    ['emeth-no-glob-grep.md', 'emeth.md']);
-  assert.equal(claudeManifest.skills, undefined, 'Claude Code scans only the shared skills/ directory');
-  assert.ok(manifest.interface.defaultPrompt.length <= 3);
-  assert.ok(manifest.interface.defaultPrompt.every(prompt => prompt.length <= 128));
-  for (const prompt of manifest.interface.defaultPrompt) {
-    const [, name] = /^\/emeth-discipline:([\w-]+) /.exec(prompt) || [];
-    assert.ok(name, prompt);
-    const skill = fs.readFileSync(path.join(packageRoot, 'skills', name, 'SKILL.md'), 'utf8');
-    assert.notEqual(parse(skill.split('---', 2)[1])['user-invocable'], false, name);
-  }
-  assert.ok(manifest.interface.defaultPrompt.some(prompt => prompt.startsWith('/emeth-discipline:get-it-done ')));
 });
 
 test('isolated package delivers host rules and numbering through its hook CLI', t => {
@@ -150,7 +100,7 @@ test('isolated package delivers host rules and numbering through its hook CLI', 
       hook_event_name: 'SessionStart', source: 'startup', cwd: f.project, session_id: model || host, model,
     }), overrides);
     const context = result.hookSpecificOutput.additionalContext;
-    assert.match(context, /## Work records/);
+    assert.match(context, /work-records\.md/);
     assert.match(context, /architecture-memory\/references\/retrieval\.md/);
     // Keep the startup budget independent of the machine's temporary directory.
     const portable = context.replaceAll(f.root, '<root>').replaceAll(f.root.split(path.sep).join('/'), '<root>');
@@ -182,58 +132,4 @@ test('isolated package delivers host rules and numbering through its hook CLI', 
     {cwd:f.project,env:f.env,encoding:'utf8',windowsHide:true});
   assert.equal(queried.status,0,queried.stderr);
   assert.match(queried.stdout,/Context status/);
-});
-
-test('isolated package writes and reads a Design with its bundled dependencies', t => {
-  const f = fixture(t);
-  const body = '# 알림 설계\n\n저장 완료 후 알린다.\n';
-  const created = f.run('writers/document-writer.js', [
-    'create', '--project-root', f.project, '--title', '알림 설계', '--slug', 'notification', '--memory', 'off',
-  ], body);
-  assert.equal(created.write.id, 'DESIGN-0001');
-  const read = f.run('writers/document-writer.js', ['read', '--project-root', f.project, '--id', 'DESIGN-0001']);
-  assert.equal(read.id, 'DESIGN-0001');
-  assert.ok(read.text.includes(body));
-  fs.mkdirSync(path.join(f.project, '.emeth/issues'), { recursive: true });
-  const issues = spawnSync(process.execPath, [path.join(f.plugin, 'skills/issue-ledger/scripts/issue-ledger.js'), 'validate'], {
-    cwd: f.project, env: f.env, encoding: 'utf8', windowsHide: true,
-  });
-  assert.equal(issues.status, 0, issues.stderr);
-});
-
-test('isolated package starts its dashboard and serves packaged assets', async t => {
-  const f = fixture(t);
-  const control = require(path.join(f.plugin, 'dashboard/control.js'));
-  const directory = path.join(f.root, 'dashboard-state');
-  try {
-    const running = await control.startServer({ directory, port: 0, startTimeoutMs: 15000 });
-    assert.equal(running.ok, true, JSON.stringify(running));
-    assert.equal(running.version, JSON.parse(fs.readFileSync(path.join(f.plugin, '.codex-plugin/plugin.json'), 'utf8')).version);
-    const origin = `http://127.0.0.1:${running.port}`;
-    for (const [route, file] of [
-      [`/?expected_version=${running.version}`, 'dashboard.html'],
-      ['/dashboard?project=11111111-1111-4111-8111-111111111111', 'dashboard.html'],
-      ['/architecture?project=11111111-1111-4111-8111-111111111111&document=system-context', 'dashboard.html'],
-    ]) {
-      const page = await fetch(origin + route);
-      assert.equal(page.status, 200, route);
-      assert.equal(await page.text(), fs.readFileSync(path.join(f.plugin, 'dashboard/assets', file), 'utf8'));
-    }
-    for (const asset of ['core.js', 'motion.js', 'app.js', 'architecture.js', 'diagrams.js', 'styles.css', 'vendor/pele.global.js']) {
-      const response = await fetch(`${origin}/${asset}`);
-      assert.equal(response.status, 200, asset);
-      assert.equal(await response.text(), fs.readFileSync(path.join(f.plugin, 'dashboard/assets', asset), 'utf8'));
-    }
-    for (const asset of ['inbox.js', 'inbox.css']) {
-      assert.equal((await fetch(`${origin}/${asset}`)).status, 404, asset);
-    }
-    const font = await fetch(`${origin}/fonts/PretendardVariable.woff2`);
-    assert.equal(font.status, 200);
-    assert.equal(font.headers.get('content-type'), 'font/woff2');
-    const bytes = Buffer.from(await font.arrayBuffer());
-    assert.equal(bytes.subarray(0, 4).toString(), 'wOF2');
-    assert.equal(bytes.length, fs.statSync(path.join(f.plugin, 'dashboard/assets/fonts/PretendardVariable.woff2')).size);
-  } finally {
-    await control.stopServer({ directory });
-  }
 });

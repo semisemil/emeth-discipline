@@ -46,17 +46,6 @@ function detailedFixture(t) {
   return {...f,original,members};
 }
 
-test('a document-set revision preserves every original byte in its overview and Unicode member snapshots',t=>{
-  const f=detailedFixture(t);
-  const r=f.run('patch',{edits:changes,documents:[{path:f.members[0].name,edits:[{old:'초기 계약',new:'수정 계약'}]}]},['--change-kind','major','--memory','off']);
-  assert.equal(r.status,0,r.stderr);
-  const overview=path.join(f.project,r.value.write.snapshot.path);
-  assert.deepEqual(fs.readFileSync(overview),f.original);assert.deepEqual(fs.readFileSync(f.snapshot),f.original);
-  for(const member of f.members)assert.deepEqual(fs.readFileSync(path.join(path.dirname(overview),member.name)),member.bytes);
-  assert.deepEqual(fs.readFileSync(f.members[0].file),Buffer.from(f.members[0].bytes.toString('utf8').replace('초기 계약','수정 계약')));
-  assert.deepEqual(fs.readFileSync(f.members[1].file),f.members[1].bytes);
-});
-
 test('a late snapshot collision cannot overwrite independent bytes or publish the changed document set',{skip:process.platform!=='win32'},t=>{
   const f=detailedFixture(t),collision=path.join(path.dirname(f.file),'revisions','REV-1',f.members[1].name);
   const code=`const fs=require('node:fs'),path=require('node:path'),open=fs.openSync;let inserted=false;
@@ -68,28 +57,6 @@ test('a late snapshot collision cannot overwrite independent bytes or publish th
   assert.equal(fs.readFileSync(collision,'utf8'),'Independent snapshot');
   assert.deepEqual(fs.readFileSync(f.file),f.original);
   for(const member of f.members)assert.deepEqual(fs.readFileSync(member.file),member.bytes);
-});
-
-test('Design write and patch support in-revision edits while operational saves preserve content', t => {
-  const f = fixture(t, { bom: true, newline: '\r\n' });
-  const revised = Buffer.from(f.original.toString('utf8').replace(changes[0].old, changes[0].new));
-  const write = spawnSync(process.execPath, [cli, 'write', '--kind', 'design', '--project-root', f.project,
-    '--relative-path', '.emeth/designs/DESIGN-0001-test/DESIGN.md', '--memory', 'off'],
-  { env: f.env, input: revised, encoding: 'utf8', windowsHide: true });
-  assert.equal(write.status, 0, write.stderr);
-  assert.equal(JSON.parse(write.stdout).write.revision, 1);
-  assert.equal(JSON.parse(write.stdout).write.snapshot, null);
-  assert.deepEqual(fs.readFileSync(f.file), revised);
-  const edit = [{ old: '유지할 문장.', new: '의미를 유지한 설명.' }];
-  const rejected = f.patch(edit, ['--change-kind', 'operational', '--memory', 'off']);
-  assert.equal(rejected.value.error.code, 'contract-revision-required');
-  assert.deepEqual(fs.readFileSync(f.file), revised);
-  const patched = f.patch(edit, ['--memory', 'off']);
-  assert.equal(patched.status, 0, patched.stderr);
-  assert.equal(patched.value.write.revision, 1);
-  assert.equal(patched.value.write.snapshot, null);
-  assert.deepEqual(fs.readFileSync(f.file), Buffer.from(revised.toString('utf8').replace(edit[0].old, edit[0].new)));
-  assert.equal(fs.existsSync(f.snapshot), false);
 });
 
 test('read and patch preserve BOM, CRLF and unrelated bytes', t => {

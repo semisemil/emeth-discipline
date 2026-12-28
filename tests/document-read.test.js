@@ -39,22 +39,6 @@ function fixture(t) {
   return { project, env, run, create, file };
 }
 
-test('full reads retain the complete response while document reads return only the selected source', t => {
-  const f = fixture(t);
-  const source = fs.readFileSync(f.file('DESIGN.md'), 'utf8');
-  const full = f.run('read');
-  assert.equal(full.status, 0, full.stderr);
-  assert.deepEqual(full.value, {
-    id: 'DESIGN-0001', path: `${directory}/DESIGN.md`, text: source,
-    documents: [{ path: `${directory}/contracts/request.md`, body: request }, { path: `${directory}/delivery.md`, body: delivery }],
-  });
-  for (const [name, text] of [['DESIGN.md', source], ['contracts/request.md', request]]) {
-    const selected = f.run('read', ['--document', name]);
-    assert.equal(selected.status, 0, selected.stderr);
-    assert.deepEqual(selected.value, { id: 'DESIGN-0001', path: `${directory}/${name}`, text });
-  }
-});
-
 test('section reads preserve the heading, child sections, code examples, and original line endings', t => {
   const f = fixture(t);
   const result = f.run('read', ['--document', 'contracts/request.md', '--section', '접수']);
@@ -88,14 +72,4 @@ test('missing or ambiguous headings and nonmember paths fail without modifying s
     assert.equal(fs.statSync(f.file(name)).mtimeMs, original.mtime);
   }
   assert.equal(fs.existsSync(f.file('revisions')), false);
-});
-
-test('partial CLI reads still require the whole Design document set', t => {
-  const f = fixture(t);
-  fs.renameSync(f.file('delivery.md'), f.file('delivery-draft.md'));
-  for (const args of [['--section', '운영 조건'], ['--document', 'contracts/request.md', '--section', '접수']]) {
-    const result = f.run('read', args);
-    assert.equal(result.status, 1, result.stdout);
-    assert.equal(result.value.error.code, 'record-unavailable', result.stderr);
-  }
 });

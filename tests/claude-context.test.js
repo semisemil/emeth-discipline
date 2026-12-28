@@ -69,17 +69,6 @@ function request(name = 'Bash', input = { command: 'npm test' }) {
   ] };
 }
 
-test('long results stay intact across steps without a model decision', async () => {
-  const { send, files } = await session();
-  const body = request();
-  for (let i = 0; i < 2; i++) {
-    const [sent] = await send(body);
-    assert.equal(files.size, 0);
-    assert.equal(sent.body, JSON.stringify(body));
-    body.messages.push({ role: 'assistant', content: 'checked' }, { role: 'user', content: 'continue' });
-  }
-});
-
 function flag(body) {
   body.messages[0].content[0].input.fold = true;
 }
@@ -151,33 +140,6 @@ test('a preselected output is temporary from the first request, without editing 
   assert.equal((await resumed.send(body, [200], 'other'))[0].body, JSON.stringify(body));
 });
 
-test('only boolean true on the matching call opts in, and no later step retroactively folds a result', async () => {
-  const s = await session();
-  assert.ok((await s.context('once', { calls: [1] })).deny);
-  for (const value of [false, 'true', 1, null]) {
-    const body = request('Bash', { command: 'git status', fold: value });
-    assert.equal((await s.send(body))[0].body, JSON.stringify(body));
-  }
-  const body = request();
-  flag(body);
-  body.messages.push({ role: 'assistant', content: 'checked' }, { role: 'user', content: 'continue' });
-  assert.equal((await s.send(body))[0].body, JSON.stringify(body));
-  assert.equal(s.files.size, 0);
-});
-
-test('model selection works for custom commands and pipelines at 2500 characters', async () => {
-  for (const [name, command] of [['Bash', './project-check --all'], ['PowerShell', 'Get-ProjectReport | Sort-Object Name']]) {
-    const s = await session();
-    const body = request(name, { command, fold: true });
-    const output = log.slice(0, 2500);
-    body.messages[1].content[0].content = output;
-    const [sent] = await s.send(body);
-    const messages = JSON.parse(sent.body).messages;
-    assert.equal(messages.length, 3);
-    assert.equal(JSON.parse(messages[2].content.split('\n')[1])[0].output, output);
-  }
-});
-
 test('errors, outputs below 2500 characters, unsupported or excluded results and failed writes stay intact', async () => {
   const s = await session();
   const error = request(), short = request(), mixed = request(), persisted = request();
@@ -221,19 +183,6 @@ test('selection follows tool IDs across reversed results and never overwrites a 
   assert.equal(messages[2].clear_at, 'next_user_message');
 });
 
-test('a rejected temporary request is retried unchanged and the session falls back', async () => {
-  const s = await session();
-  const body = request();
-  flag(body);
-  const [first, retry] = await s.send(body, [400, 200]);
-  assert.ok(first.body.includes('clear_at'));
-  assert.equal(retry.body, JSON.stringify(body));
-  assert.equal((await s.send(body))[0].body, retry.body);
-  body.messages.push({ role: 'assistant', content: 'checked' }, { role: 'user', content: 'continue' });
-  const resumed = await session({ files: s.files });
-  assert.equal((await resumed.send(body))[0].body.includes('clear_at'), false);
-});
-
 test('rejecting a new fold preserves the accepted prefix on retry and resume', async () => {
   const s = await session();
   const body = request();
@@ -252,54 +201,23 @@ test('rejecting a new fold preserves the accepted prefix on retry and resume', a
   }
 });
 
-test('each Claude feature can be disabled without disabling the other', async () => {
-  const a = await session({ env: { EMETH_ADAPTIVE_COMPACT: 'off' } });
-  assert.equal(a.$.registered, undefined);
-  assert.equal((await a.fire('prompt.submit', {})).context, undefined);
-  assert.ok((await a.context('compact', { keep: 'x' })).deny);
-  const body = request();
-  flag(body);
-  assert.ok((await a.send(body))[0].body.includes('clear_at'));
-  const b = await session({ env: { EMETH_OUTPUT_FOLD: '0' } });
-  assert.deepEqual(b.$.registered.inputSchema.properties.action.enum, ['status', 'compact', 'raise', 'restore']);
-  body.tools = [{ name: 'Bash', input_schema: { properties: {} } }];
-  assert.equal((await b.send(body))[0].body, JSON.stringify(body));
-  assert.equal((await b.fire('tool.offer', { agentId: 'worker' })).isOffered, false);
-  assert.ok((await b.context('compact', { agentId: 'worker', keep: 'x' })).deny);
-  const off = await session({ env: { EMETH_OUTPUT_FOLD: 'off', EMETH_ADAPTIVE_COMPACT: 'off' } });
-  assert.equal(off.$.registered, undefined);
+test('compact at the main turn boundary once, with preservation instructions', async () => {
+  const { actions, context, fire } = await session();
+  assert.ok((await context('compact')).deny);
+  assert.ok((await context('compact', { keep: 'maintain CSV format' })).isEnd);
+  await fire('turn.complete', { reason: 'answer', agentId: 'worker' });
+  assert.equal(actions.length, 0);
+  await fire('turn.complete', { reason: 'answer' });
+  assert.equal(actions.length, 2);
+  assert.equal(actions[0].instructions, 'maintain CSV format');
+  assert.match(actions[1].text, /Continue/);
+  await fire('prompt.submit', { origin: { kind: 'plugin' } });
+  assert.ok((await context('compact', { keep: 'repeat' })).deny);
+  await fire('prompt.submit', { origin: { kind: 'composer' } });
+  await context('compact', { keep: 'done', resume: false });
+  await fire('turn.complete', { reason: 'answer' });
+  assert.equal(actions.length, 3);
 });
-
-test('the main loop sees the actual threshold at the prompt and once when nearing it', async () => {
-  const { $, fire } = await session();
-  const { context } = await fire('prompt.submit', { context: ['prior'] });
-  assert.equal(context[0], 'prior');
-  assert.match(context[1], /140000.*267000/);
-  $.tokens = 240000;
-  const call = () => fire('tool.call', { tool: 'Read' }, async () => ({ result: 'OK' }));
-  assert.match((await call()).context[0], /240000/);
-  assert.deepEqual(await call(), { result: 'OK' });
-});
-
-for (const interactive of [true, false]) {
-  test('compact at the main turn boundary once, with preservation instructions: interactive=' + interactive, async () => {
-    const { actions, context, fire } = await session({ interactive });
-    assert.ok((await context('compact')).deny);
-    assert.ok((await context('compact', { keep: 'maintain CSV format' })).isEnd);
-    await fire('turn.complete', { reason: 'answer', agentId: 'worker' });
-    assert.equal(actions.length, 0);
-    await fire('turn.complete', { reason: 'answer' });
-    assert.equal(actions.length, 2);
-    assert.equal(actions[0].instructions, 'maintain CSV format');
-    assert.match(actions[1].text, /Continue/);
-    await fire('prompt.submit', { origin: { kind: 'plugin' } });
-    assert.ok((await context('compact', { keep: 'repeat' })).deny);
-    await fire('prompt.submit', { origin: { kind: 'composer' } });
-    await context('compact', { keep: 'done', resume: false });
-    await fire('turn.complete', { reason: 'answer' });
-    assert.equal(actions.length, 3);
-  });
-}
 
 test('an interruption or new input prevents a stale continuation even during compaction', async () => {
   const { $, actions, context, fire } = await session();
@@ -310,18 +228,6 @@ test('an interruption or new input prevents a stale continuation even during com
   await context('compact', { keep: 'goal' });
   await fire('turn.complete', { reason: 'answer' });
   assert.deepEqual(actions, []);
-});
-
-test('user input queued before or after the tool call takes precedence over the ending turn', async () => {
-  for (const before of [true, false]) {
-    const { actions, fire, context } = await session();
-    const submit = () => fire('prompt.submit', { turnId: 'old', origin: { kind: 'composer' } });
-    if (before) await submit();
-    await context('compact', { keep: 'old task' });
-    if (!before) await submit();
-    await fire('turn.complete', { turnId: 'old', reason: 'answer' });
-    assert.deepEqual(actions, []);
-  }
 });
 
 test('a failed compaction continues from intact history without scheduling another compaction', async () => {

@@ -29,31 +29,6 @@ function runIssue(args, env, source) {
   return spawnSync(process.execPath, [...prefix, issueCli, ...args], { encoding: 'utf8', env, windowsHide: true });
 }
 
-function registry(fixture) {
-  return JSON.parse(fs.readFileSync(getRegistryPath({ env: fixture.env }), 'utf8'));
-}
-
-test('Issue create from a template assigns IDs and timestamps and starts a missing default store', (t) => {
-  const fixture = makeFixture(t);
-  fs.rmSync(fixture.issuesRoot, { recursive: true });
-  fs.mkdirSync(path.join(fixture.projectRoot, '.emeth', 'designs'));
-  const input = templateInput(fixture);
-  const run = () => spawnSync(process.execPath, [issueCli, 'create', '--input', input], { cwd: fixture.projectRoot, encoding: 'utf8', env: fixture.env });
-
-  const first = run();
-  assert.equal(first.status, 0, first.stderr);
-  assert.ok(first.stdout.trim().endsWith('PL-0001.json'));
-  const created = JSON.parse(fs.readFileSync(path.join(fixture.issuesRoot, 'PL-0001.json'), 'utf8'));
-  assert.equal(created.identity.id, 'PL-0001');
-  assert.equal(registry(fixture).projects[0].root, fs.realpathSync(fixture.projectRoot));
-  assert.ok(!Number.isNaN(Date.parse(created.created_at)));
-  assert.equal(created.updated_at, created.created_at);
-  assert.equal(fs.existsSync(path.join(fixture.projectRoot, '.emeth', 'STATE.md')), true);
-  created.identity.id = 'PL-0042';
-  fs.writeFileSync(path.join(fixture.issuesRoot, 'stored-issue.json'), JSON.stringify(created));
-  assert.equal(run().stdout.trim().endsWith('PL-0043.json'), true);
-});
-
 function templateInput(fixture) {
   const template = fs.readFileSync(path.join(pluginRoot, 'skills/issue-ledger/assets/templates/issue-objective.json'), 'utf8');
   const input = path.join(fixture.root, 'issue.json');

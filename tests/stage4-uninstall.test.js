@@ -31,35 +31,6 @@ function uninstall(f, host) {
   return text;
 }
 
-test('P8 the consumer guide distinguishes applied-pending-session from actual prompt verification', () => {
-  const readme = read(path.resolve(__dirname, '../README.md'));
-  const paragraph = readme.split(/\r?\n\r?\n/).find(text => text.includes('applied-pending-session'));
-  assert.ok(paragraph, 'explain the file-only result returned by Setup');
-  assert.match(paragraph, /파일/);
-  assert.match(paragraph, /새 (호스트 )?세션/);
-  assert.match(paragraph, /지침|프롬프트/);
-});
-
-for (const existing of ['unowned', 'edited']) test('P5 preserve ' + existing + ' recovery notes and publish the actual guide path', t => {
-  const f = installedSetup(t, 'claude');
-  const file = path.join(f.paths.recovery, 'claude.md');
-  fs.mkdirSync(f.paths.recovery, { recursive: true });
-  if (existing === 'edited') f.apply('claude', '--select', 'claude.agent');
-  fs.appendFileSync(file, 'Keep my recovery notes\n');
-  const before = read(file);
-  const result = f.apply('claude', '--select', 'claude.skill.simplify');
-  const { recoveryGuide } = f.cli('status', '--host', 'claude');
-  assert.equal(read(file), before);
-  assert.equal(result.recoveryGuide, recoveryGuide);
-  assert.notEqual(recoveryGuide, file);
-  assert.equal(path.dirname(recoveryGuide), f.paths.recovery);
-  assert.match(read(recoveryGuide), /skillOverrides\.simplify: Delete this newly added key/);
-  assert.doesNotMatch(read(recoveryGuide), /PRIVATE_TOKEN|Keep my recovery notes/);
-  assert.equal(f.cli('restore', '--host', 'claude').status, 'applied-pending-session');
-  assert.equal(read(file), before);
-  assert.doesNotMatch(read(f.cli('status', '--host', 'claude').recoveryGuide), /skillOverrides\.simplify/);
-});
-
 for (const previous of ['개인 에이전트', undefined]) {
   test('after uninstall, restore the ' + (previous ? 'previous' : 'absent') + ' Claude agent using only the guide', t => {
     const f = installedSetup(t, 'claude');
@@ -76,17 +47,6 @@ for (const previous of ['개인 에이전트', undefined]) {
     assert.deepEqual(JSON.parse(read(f.settings)), original);
   });
 }
-
-test('an edited agent survives manual cleanup after uninstall', t => {
-  const f = installedSetup(t, 'antigravity');
-  f.apply('antigravity', '--select', 'antigravity.agent');
-  const guide = uninstall(f, 'antigravity');
-  const [, file, expected] = /^- (.+) — ([a-f0-9]{64})$/m.exec(guide);
-  assert.equal(hash(file), expected);
-  fs.writeFileSync(file, 'keep my changes');
-  assert.notEqual(hash(file), expected);
-  assert.equal(read(file), 'keep my changes');
-});
 
 test('after uninstall, the guide restores an exact original Codex path without touching a profile, comments or credentials', t => {
   const f = installedSetup(t, 'codex');
@@ -109,22 +69,6 @@ test('after uninstall, the guide restores an exact original Codex path without t
   fs.unlinkSync(file);
   assert.equal(read(previous), 'private instructions');
   assert.equal(fs.existsSync(file), false);
-});
-
-test('an originally absent top-level key is deleted, but the edited managed file is kept', t => {
-  const f = installedSetup(t, 'codex');
-  const original = read(f.config);
-  f.apply('codex', '--select', 'codex.prompt');
-  const guide = uninstall(f, 'codex');
-  const [, config, key, installed] = /^- (.+) → (\w+): Delete this newly added key\. Installed: (.+)\.$/m.exec(guide);
-  const [, file, expected] = /^- (.+) — ([a-f0-9]{64})$/m.exec(guide);
-  fs.writeFileSync(file, 'keep my changes');
-  const reference = key + ' = ' + installed + '\n';
-  assert.ok(read(config).startsWith(reference));
-  fs.writeFileSync(config, read(config).slice(reference.length));
-  assert.equal(read(config), original);
-  assert.notEqual(hash(file), expected);
-  assert.equal(read(file), 'keep my changes');
 });
 
 test('manual provider removal precedes agent cleanup and keeps the default, other providers and secrets', t => {

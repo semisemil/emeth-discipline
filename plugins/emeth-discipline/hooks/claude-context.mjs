@@ -1,4 +1,4 @@
-import { createFoldHandler, supportsFold } from './claude-fold.mjs';
+import { handleFold, supportsFold } from './claude-fold.mjs';
 
 const tool = 'mcp__emeth-discipline__context';
 const enabled = value => !/^(?:off|false|0)$/i.test(value ?? '');
@@ -38,7 +38,7 @@ export function register(on) {
     warnAt = supersededTurn = undefined;
     interactive = e.isInteractive;
     const available = (await $.tool.list()).some(t => !t.mcp);
-    fold = available && enabled(await $.env.get('EMETH_OUTPUT_FOLD')) && createFoldHandler();
+    fold = available && enabled(await $.env.get('EMETH_OUTPUT_FOLD')) && { mode: 'active' };
     adaptive = available && enabled(await $.env.get('EMETH_ADAPTIVE_COMPACT'));
     if (adaptive) {
       await $.tool.register({
@@ -60,7 +60,7 @@ export function register(on) {
 
   on('http.fetch', async ($, e, next) => {
     if (!fold || next.origin?.plugin !== 'engine') return next(e);
-    return fold($, e, next);
+    return handleFold($, e, next, fold);
   }).catch(pass);
 
   on('tool.offer', { tool }, ($, e, next) => adaptive && !e.agentId ? next(e) : { isOffered: false })

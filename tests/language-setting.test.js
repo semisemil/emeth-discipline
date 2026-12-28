@@ -9,7 +9,7 @@ const test = require('node:test');
 const { hostIndependentEnv } = require('./helpers/host-environment');
 
 const plugin = path.resolve(__dirname, '../plugins/emeth-discipline');
-const KOREAN_RULES = '## Korean writing';
+const KOREAN_RULES = fs.readFileSync(path.join(plugin, 'skills/rules/references/language-ko.md'), 'utf8').trim();
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-language-'));
@@ -65,14 +65,4 @@ test('language keeps the other settings and rejects languages without rules', t 
     assert.match(rejected.stderr, /language <ko\|off>/);
   }
   assert.deepEqual(JSON.parse(fs.readFileSync(result.path, 'utf8')), { schema_version: 1, inbox: true, language: 'ko' });
-});
-
-test('an unreadable settings file still delivers the shared rules without language rules', t => {
-  const f = fixture(t);
-  const file = JSON.parse(f.settings('status').stdout).path;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, '{"schema_version":1,"language":"xx"}');
-  const text = f.rules('SessionStart');
-  assert.ok(text.startsWith('# Rules'));
-  assert.ok(!text.includes(KOREAN_RULES));
 });

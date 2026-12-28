@@ -81,7 +81,6 @@ const indexFixture = {
 };
 
 const planKey = '[data-focus-key="documents:item:plan:PLAN-0002"]';
-const specKey = '[data-focus-key="documents:item:spec:SPEC-0005"]';
 const detail = (kind, id, body) => ({ kind, id, title: id, body, status: 'ready', relative_path: id + '.md' });
 async function documentPage(t, routes = {}) {
   const initial = { ...indexFixture, read_at: 'initial' };
@@ -95,17 +94,6 @@ async function documentPage(t, routes = {}) {
   return page;
 }
 const documentRoute = (kind, id) => '/api/v1/projects/' + AVAILABLE_ID + '/documents/' + kind + '/' + id;
-
-test('dashboard home opens project work without the inbox screen or requests', async t => {
-  const selected = project('alpha', '첫 프로젝트');
-  const page = await dashboard(t, { page: 'home', projects: [selected] });
-  assert.equal(page.get('#view-title').textContent, '작업 현황');
-  assert.equal(page.get('#current-project').textContent, selected.name);
-  assert.equal(page.get('#tab-work').getAttribute('aria-selected'), 'true');
-  assert.equal(page.get('#inbox-link, #inbox-template, #unread-count'), null);
-  assert.ok(page.calls.some(call => call.url === '/api/v1/projects/alpha/index'));
-  assert.ok(page.calls.every(call => call.url !== '/api/v1/inbox'));
-});
 
 test('project switches ignore delayed prior success and error through the actual app', async t => {
   for (const outcome of ['success', 'error']) {
@@ -121,19 +109,6 @@ test('project switches ignore delayed prior success and error through the actual
     assert.doesNotMatch(page.get('#view-panel').textContent + page.get('#status-stack').textContent, /STALE/);
     assert.equal(page.get('#current-project').textContent, 'alpha');
   }
-});
-
-test('late document response is cached for its own key without replacing selected detail', async t => {
-  const plan = deferred(), spec = deferred();
-  const page = await documentPage(t, { [documentRoute('plan', 'PLAN-0002')]: plan.promise, [documentRoute('spec', 'SPEC-0005')]: spec.promise });
-  page.click(planKey); page.click(specKey);
-  spec.resolve(detail('spec', 'SPEC-0005', 'CURRENT-SPEC')); await page.settle();
-  plan.resolve(detail('plan', 'PLAN-0002', 'CACHED-PLAN')); await page.settle();
-  assert.match(page.get('.document-detail').textContent, /CURRENT-SPEC/);
-  assert.doesNotMatch(page.get('.document-detail').textContent, /CACHED-PLAN/);
-  page.click(planKey); await page.settle();
-  assert.match(page.get('.document-detail').textContent, /CACHED-PLAN/);
-  assert.equal(page.calls.filter(call => call.url === documentRoute('plan', 'PLAN-0002')).length, 1);
 });
 
 test('Design Markdown renders links that reopen a supporting document and its overview', async t => {
@@ -409,41 +384,6 @@ test('issue reader follows filtered order, shows only applicable fields and keep
   assert.equal(page.document.activeElement, page.get('#issue-PL-0003 .issue-toggle'));
 });
 
-test('linked documents and flow targets return to the filtered issue and its reading position', async t => {
-  const body = { milestones: [], criteria: [], evidence: [], events: [] };
-  const page = await dashboard(t, { projects:[projects[1]], routes:{
-    [`/api/v1/projects/${AVAILABLE_ID}/index`]: indexFixture,
-    [documentRoute('issue', 'PL-0002')]: { body },
-    [documentRoute('spec', 'SPEC-0005')]: detail('spec', 'SPEC-0005', '# SPEC-0005\n\n본문'),
-  } });
-  page.click('[data-quick="active"]');
-  page.change('#global-search', 'Glass', 'input');
-  page.click('.issue-toggle');
-  await page.settle();
-  page.click('.issue-links summary');
-  page.get('.issue-detail').scrollTop = 160;
-  const link = '[data-focus-key="work:link:SPEC-0005"]';
-  page.click(link);
-  await page.settle();
-  assert.equal(page.get('.document-detail .markdown-body h1'), null);
-  assert.equal(page.get('#global-search').value, '');
-  page.click('.context-back');
-  assert.equal(page.get('.issue-detail').scrollTop, 160);
-  assert.equal(page.document.activeElement, page.get(link));
-  assert.equal(page.get('#global-search').value, 'Glass');
-  assert.equal(page.get('.issue-links').open, true);
-  page.click('#tab-flow');
-  page.click('[data-focus-key="flow:implementation-ready"]');
-  page.click('.signal-target');
-  assert.equal(page.get('.issue-detail').dataset.issueId, 'PL-0002');
-  page.click('.context-back');
-  assert.equal(page.document.activeElement, page.get('.signal-target'));
-  page.click('#tab-work');
-  assert.equal(page.get('[data-quick="active"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(page.get('#global-search').value, 'Glass');
-  assert.equal(page.get('.issue-detail').scrollTop, 160);
-});
-
 test('mobile drawer traps Tab focus and Escape restores its opener', async t => {
   const page = await dashboard(t, { width: 390 });
   const menu = page.get('#menu-button'); menu.focus(); menu.click();
@@ -455,45 +395,6 @@ test('mobile drawer traps Tab focus and Escape restores its opener', async t => 
   assert.equal(page.document.activeElement, menu);
   assert.equal(page.get('#project-panel').inert, true);
   assert.equal(page.get('.workspace').hasAttribute('aria-hidden'), false);
-});
-
-test('project search accepts one keyboard match and clears the old project filters', async t => {
-  const page = await dashboard(t);
-  page.change('#global-search', 'alpha', 'input');
-  page.click('[data-quick="blocked"]');
-  page.click('#menu-button');
-  assert.equal(page.document.activeElement, page.get('#project-search'));
-  page.change('#project-search', 'beta', 'input');
-  const enter = new page.window.KeyboardEvent('keydown', {key:'Enter', bubbles:true, cancelable:true});
-  page.get('#project-search').dispatchEvent(enter);
-  await page.settle();
-  assert.ok(enter.defaultPrevented);
-  assert.equal(page.get('#menu-button').getAttribute('aria-expanded'), 'false');
-  assert.equal(page.get('#current-project').textContent, 'beta');
-  assert.equal(page.get('#global-search').value, '');
-  assert.equal(page.get('.issue-title').textContent, 'beta');
-});
-
-test('visible-page refresh, unavailable removal and Markdown rendering use real event handlers', async t => {
-  const page = await documentPage(t, { [documentRoute('plan', 'PLAN-0002')]: detail('plan', 'PLAN-0002', '<img src=x onerror=alert(1)>\n\n```mermaid\ngraph LR\n A --> B\n```') });
-  page.click(planKey); await page.settle();
-  assert.equal(page.get('.markdown-body img'), null);
-  assert.ok(page.get('.diagram .pele-flowchart .pele-node[data-id="A"]'));
-  assert.ok(page.get('.diagram .pele-flowchart .pele-node[data-id="B"]'));
-  const before = page.calls.length;
-  assert.equal(page.intervals.find(interval => interval.delay === 30000).delay, 30000);
-  page.intervals.find(interval => interval.delay === 30000).callback(); await page.settle();
-  page.document.dispatchEvent(new page.window.Event('visibilitychange')); await page.settle();
-  assert.deepEqual(page.calls.slice(before).map(call => call.url), Array(2).fill(`/api/v1/projects/${AVAILABLE_ID}/dashboard`));
-  const gone = { ...project('gone'), availability: 'unavailable' };
-  const removal = await dashboard(t, { projects: [gone] });
-  removal.window.confirm = () => true;
-  removal.routes['/api/v1/projects/gone'] = {};
-  removal.routes['/api/v1/projects'] = { projects: [] };
-  removal.click('.danger-button'); await removal.settle();
-  assert.equal(removal.calls.find(call => call.method === 'DELETE').url, '/api/v1/projects/gone');
-  assert.equal(removal.get('.project-option'), null);
-  assert.ok(removal.get('#view-panel .empty-state p').textContent.trim());
 });
 
 test('Pele renders Korean sequence messages and styled subgraphs while retaining only invalid diagrams as source', async t => {

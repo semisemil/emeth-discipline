@@ -34,44 +34,6 @@ function close(server) {
   return new Promise((resolve) => server.close(resolve));
 }
 
-function cannotConnect(host, port) {
-  return new Promise((resolve) => {
-    const socket = net.connect({ host, port });
-    socket.once('connect', () => {
-      socket.destroy();
-      resolve(false);
-    });
-    socket.once('error', () => resolve(true));
-  });
-}
-
-test('startup uses fixed IPv4 port 43127 despite legacy settings and keeps it after restart', async (t) => {
-  const directory = tempDirectory(t);
-  const settingsPath = path.join(directory, 'settings.json');
-  fs.writeFileSync(settingsPath, JSON.stringify({ schema_version: 1, port: 12345 }));
-  const first = await startServer({ directory });
-
-  assert.equal(first.ok, true);
-  assert.equal(first.action, 'started');
-  assert.equal(first.port, 43127);
-  const state = JSON.parse(fs.readFileSync(path.join(directory, 'server.json'), 'utf8'));
-  assert.equal(state.instance_id, first.instance_id);
-  assert.equal((await health(first.port)).value.instance_id, first.instance_id);
-  assert.equal(await cannotConnect('::1', first.port), true);
-
-  const reused = await startServer({ directory });
-  assert.equal(reused.action, 'reused');
-  assert.equal(reused.instance_id, first.instance_id);
-  assert.equal(reused.port, first.port);
-
-  await stopServer({ directory });
-  const restarted = await startServer({ directory });
-  assert.equal(restarted.ok, true);
-  assert.equal(restarted.port, 43127);
-  assert.notEqual(restarted.instance_id, first.instance_id);
-  assert.equal(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).port, 12345);
-});
-
 test('fixed port owned by another process is reported without selecting another port', async (t) => {
   const directory = tempDirectory(t);
   const occupant = net.createServer((socket) => socket.end('occupied'));

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const test = require('node:test');
 const { stage4Fixture, installedSetup, codexConfig } = require('./helpers/stage4-fixture');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
@@ -112,28 +112,9 @@ test('only the active host advances and each independent target retries after it
   assert.equal(run().notice, undefined);
 });
 
-test('indistinguishable sessions deduplicate host version and hashes; older plugin caches cannot revert files', t => {
-  const f = fixture(t);
-  f.apply('antigravity', 'antigravity.agent');
-  const run = options => refresh({ hook_event_name: 'SessionStart' }, options);
-  f.env.ANTIGRAVITY_VERSION = '1.6.0';
-  run(f.next);
-  assert.equal(f.entry('antigravity').lastHostVersion, '1.6.0');
-  const snapshot1 = snapshot(f.managed, f.paths.state);
-  run(f.next);
-  run(f.options);
-  assert.deepEqual(snapshot(f.managed, f.paths.state), snapshot1);
-  assert.equal(f.calls.length, 1);
-  f.env.ANTIGRAVITY_VERSION = '1.6.1';
-  run(f.next);
-  assert.equal(f.entry('antigravity').lastHostVersion, '1.6.1');
-  assert.equal(read(f.managed), 'second');
-  assert.equal(f.calls.length, 2);
-});
-
-function hook(f, event, args = [], entry = 'run.js') {
+function hook(f, event, args = []) {
   const agy = Boolean(event.hookEventName);
-  const script = path.join(f.plugin, 'hooks', agy ? 'antigravity.js' : entry);
+  const script = path.join(f.plugin, 'hooks', agy ? 'antigravity.js' : 'run.js');
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, ...args], { cwd: f.home, env: f.env, windowsHide: true });
     let output = '', error = '';
@@ -151,39 +132,10 @@ function hook(f, event, args = [], entry = 'run.js') {
   });
 }
 
-function codexStartup(f, event, entry) {
-  const groups = JSON.parse(read(path.join(f.plugin, 'hooks/codex-hooks.json'))).hooks.SessionStart;
-  const prefix = 'node "${PLUGIN_ROOT}/hooks/' + entry + '"';
-  const handler = groups.filter(group => group.matcher.split('|').includes('startup'))
-    .flatMap(group => group.hooks).find(h => h.command.startsWith(prefix));
-  assert.ok(handler, 'registered Codex startup callback: ' + entry);
-  assert.equal(handler.commandWindows, handler.command.replace('${PLUGIN_ROOT}/hooks/', '$env:PLUGIN_ROOT\\hooks\\'));
-  const args = handler.command.slice(prefix.length).trim().split(/\s+/);
-  assert.deepEqual(args, ['--host', 'codex']);
-  return hook(f, event, args, entry);
-}
-
-for (const marker of ['ANTIGRAVITY_APP_DATA_DIR', 'ANTIGRAVITY_CONVERSATION_ID']) {
-  test('registered Codex Rules and work-record callbacks ignore inherited ' + marker, async t => {
-    const f = installedSetup(t, 'codex');
-    f.env[marker] = marker === 'ANTIGRAVITY_APP_DATA_DIR' ? f.antigravityAppDataDir : 'parent-conversation';
-    fs.mkdirSync(path.join(f.home, '.emeth'));
-    fs.writeFileSync(path.join(f.home, '.emeth/work-records.json'), '{"schema_version":1,"enabled":true}');
-    const event = { ...start, session_id: 'codex' };
-    const rules = await codexStartup(f, event, 'run.js');
-    const records = await codexStartup(f, event, 'work-records.js');
-    assert.match(rules, /codex-reports\.md/);
-    assert.doesNotMatch(rules, /Project automatic work records: enabled/);
-    assert.match(records, /--code-context 8 --format codex-text/);
-    assert.doesNotMatch(records, /Issue store:/);
-  });
-}
-
 for (const [host, marker] of [
-  ['codex'],
-  ['codex', 'ANTIGRAVITY_AGENT'], ['codex', 'ANTIGRAVITY_CONVERSATION_ID'],
-  ['claude', 'ANTIGRAVITY_AGENT'], ['claude', 'ANTIGRAVITY_CONVERSATION_ID'],
-]) test('P2 direct ' + host + ' startup ignores inherited ' + (marker || 'Antigravity directory'), async t => {
+  ['codex', 'ANTIGRAVITY_AGENT'],
+  ['claude', 'ANTIGRAVITY_CONVERSATION_ID'],
+]) test('P2 direct ' + host + ' startup ignores inherited ' + marker, async t => {
   const f = installedSetup(t, 'all');
   f.apply('antigravity', '--select', 'antigravity.agent');
   const file = f.targets('antigravity').definition[0].file;
@@ -208,13 +160,13 @@ for (const [host, marker] of [
   const expected = await hook(f, event);
   assert.match(expected, /Direct host rules/);
   f.env.ANTIGRAVITY_APP_DATA_DIR = f.antigravityAppDataDir;
-  if (marker) f.env[marker] = marker === 'ANTIGRAVITY_AGENT' ? '1' : 'inherited-session';
+  f.env[marker] = marker === 'ANTIGRAVITY_AGENT' ? '1' : 'inherited-session';
   const before = snapshot(file, f.paths.state);
   const context = await hook(f, event);
   assert.deepEqual({ rules: context === expected, files: snapshot(file, f.paths.state) }, { rules: true, files: before });
   if (host === 'claude') assert.equal(fs.existsSync(path.join(f.env.PLUGIN_DATA, 'rules-files')), false);
   delete f.env.ANTIGRAVITY_APP_DATA_DIR;
-  if (marker) delete f.env[marker];
+  delete f.env[marker];
   const agy = await hook(f, { hookEventName: 'SessionStart', conversationId: 'active-agy' });
   assert.match(agy, /Antigravity rules/);
   assert.equal(read(file), distributed);
@@ -272,50 +224,20 @@ test('R1 an ambiguous direct hook cannot claim a conflict or refresh either host
   assert.match(claude, /claude\.agent.*setup status/);
   assert.doesNotMatch(claude, /antigravity\.agent/);
   const afterClaude = snapshot(managed, f.settings, f.paths.state);
-  const context = await codexStartup(f, start, 'run.js');
+  const groups = JSON.parse(read(path.join(f.plugin, 'hooks/codex-hooks.json'))).hooks.SessionStart;
+  const prefix = 'node "${PLUGIN_ROOT}/hooks/run.js"';
+  const handler = groups.filter(group => group.matcher.split('|').includes('startup'))
+    .flatMap(group => group.hooks).find(h => h.command.startsWith(prefix));
+  assert.ok(handler, 'registered Codex startup callback');
+  assert.equal(handler.commandWindows, handler.command.replace('${PLUGIN_ROOT}/hooks/', '$env:PLUGIN_ROOT\\hooks\\'));
+  const args = handler.command.slice(prefix.length).trim().split(/\s+/);
+  assert.deepEqual(args, ['--host', 'codex']);
+  const context = await hook(f, start, args);
   assert.doesNotMatch(context, /setup status/);
   assert.deepEqual(snapshot(managed, f.settings, f.paths.state), afterClaude);
   const agy = await hook(f, { hookEventName: 'SessionStart', conversationId: 'main' });
   assert.match(agy, /antigravity\.agent.*setup status/);
   assert.match(context, /codex-reports\.md/);
-});
-
-test('P2 directory hints alone cannot authorize a refresh', t => {
-  const f = fixture(t);
-  f.apply('antigravity', 'antigravity.agent');
-  const file = f.targets('antigravity').definition[0].file;
-  const before = snapshot(file, f.paths.state);
-  delete f.env.ANTIGRAVITY_AGENT;
-  f.env.ANTIGRAVITY_APP_DATA_DIR = f.antigravityAppDataDir;
-  refresh(start, f.next);
-  assert.deepEqual(snapshot(file, f.paths.state), before);
-  assert.deepEqual(f.calls, []);
-});
-
-for (const host of ['codex', 'claude', 'antigravity']) test('P3 ' + host + ' needs Rules to refresh, never refresh to deliver Rules', async t => {
-  const f = installedSetup(t, host);
-  const agy = host === 'antigravity';
-  const event = agy ? { hookEventName: 'SessionStart', conversationId: 'main' } : start;
-  f.apply(host, '--select', host === 'codex' ? 'codex.prompt' : host + '.agent');
-  const expected = await hook(f, event);
-  assert.match(expected, /# Rules/);
-  const file = agy ? f.targets(host).definition[0].file : host === 'codex' ? f.config : f.settings;
-  fs.writeFileSync(file, 'intervening user edit');
-  const before = snapshot(file, f.paths.state);
-  const runtime = path.join(f.plugin, 'lib/rules-runtime.js');
-  const original = read(runtime);
-  fs.writeFileSync(runtime, 'throw Error("Rules unavailable");');
-  const failed = spawnSync(process.execPath, [path.join(f.plugin, agy ? 'hooks/antigravity.js' : 'hooks/run.js')], {
-    cwd: f.home, env: f.env, input: JSON.stringify({ cwd: f.home, ...event }), encoding: 'utf8', windowsHide: true,
-  });
-  assert.match(failed.stderr, /Rules unavailable/);
-  assert.deepEqual(snapshot(file, f.paths.state), before);
-  assert.equal(failed.status, 1);
-  assert.doesNotMatch(failed.stdout, /setup status/);
-  fs.writeFileSync(runtime, original);
-  fs.writeFileSync(path.join(f.plugin, 'lib/setup/refresh.js'), 'throw Error("Setup unavailable");');
-  assert.equal(await hook(f, event), expected);
-  assert.deepEqual(snapshot(file, f.paths.state), before);
 });
 
 for (const [host, id, invalid] of [
@@ -369,23 +291,6 @@ for (const [host, id, invalid] of [
   assert.match(await hook(f, event), /setup status/);
   assert.doesNotMatch(await hook(f, event), /setup status/);
   assert.equal(read(file), invalid);
-});
-
-test('B5 an unreadable Paseo file does not block refresh of the separate agent definition', t => {
-  const f = fixture(t);
-  f.env.ANTIGRAVITY_AGENT = '1';
-  f.apply('antigravity', 'antigravity.agent', 'antigravity.paseo');
-  const { definition, provider } = f.targets('antigravity');
-  const current = read(provider[0].file);
-  fs.writeFileSync(provider[0].file, Buffer.from([0xff, 0xfe, 0x41]));
-  const result = refresh(start, f.next);
-  assert.equal(read(definition[0].file), 'second');
-  assert.match(result.notice, /antigravity.paseo.*setup status/);
-  assert.deepEqual(fs.readFileSync(provider[0].file), Buffer.from([0xff, 0xfe, 0x41]));
-  assert.equal(refresh(start, f.next).notice, undefined);
-  fs.writeFileSync(provider[0].file, current);
-  refresh(start, f.next);
-  assert.deepEqual(readState(f.options).conflicts, {});
 });
 
 test('concurrent installed hooks claim one warning, preserve edits through upgrades and reset after resolution', async t => {

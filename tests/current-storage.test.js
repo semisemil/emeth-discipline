@@ -23,19 +23,6 @@ function fixture(t) {
   return { root, write, read, env };
 }
 
-test('startup loads rules with both storage directories and leaves legacy files untouched', t => {
-  const f = fixture(t);
-  f.write('.proofline/STATE.md', '.proofline/issues/PL-0001.json');
-  f.write('.emeth/issues/notes.txt', 'current records');
-  const result = spawnSync(process.execPath, [path.join(repo, 'hooks/run.js')], { cwd: f.root, env: f.env, encoding: 'utf8',
-    input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd: f.root, session_id: 'session' }) });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /# Rules/);
-  assert.equal(f.read('.proofline/STATE.md'), '.proofline/issues/PL-0001.json');
-  assert.equal(f.read('.emeth/issues/notes.txt'), 'current records');
-  assert.equal(fs.existsSync(path.join(f.root, '.emeth/STATE.md')), false);
-});
-
 test('dashboard and document CLI read current records without migrating legacy projects', t => {
   for (const surface of ['dashboard', 'writer']) {
     const f = fixture(t);

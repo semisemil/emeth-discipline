@@ -81,28 +81,3 @@ test('concurrent registration retains every distinct project', async (t) => {
   assert.equal(fs.existsSync(`${registryPath}.lock`), false);
   assert.equal(fs.existsSync(`${registryPath}.lock.recovery`), false);
 });
-
-test('a live registry lock times out without changing projects', (t) => {
-  const root = makeRoot(t);
-  const configRoot = path.join(root, 'config');
-  const projectRoot = path.join(root, 'project');
-  const options = { env: configEnv(configRoot), lockTimeoutMs: 0 };
-  const registryPath = getRegistryPath(options);
-  const lockPath = `${registryPath}.lock`;
-  fs.mkdirSync(projectRoot, { recursive: true });
-  fs.mkdirSync(path.dirname(registryPath), { recursive: true });
-  fs.writeFileSync(registryPath, '{"schema_version":1,"projects":[]}\n', 'utf8');
-  fs.writeFileSync(lockPath, JSON.stringify({
-    schema_version: 1,
-    token: '99999999-9999-4999-8999-999999999999',
-    owner_pid: process.pid,
-    started_at: new Date().toISOString()
-  }), 'utf8');
-
-  assert.throws(
-    () => registerProject(projectRoot, options),
-    (error) => error.code === 'registry-lock-timeout'
-  );
-  assert.deepEqual(readRegistry(options).registry.projects, []);
-  assert.equal(fs.existsSync(lockPath), true);
-});

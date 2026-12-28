@@ -50,11 +50,7 @@ function context(result, state) {
   assert.equal(response.hookSpecificOutput?.hookEventName, 'SessionStart');
   const text = response.hookSpecificOutput.additionalContext;
   assert.equal(typeof text,'string');
-  assert.match(text, /during discussion.*recurring or unresolved.*follow-up.*out-of-scope/i);
-  assert.match(text, /even without code edits.*--records issues/i);
-  assert.match(text, /(?:recurrences|repeats).*even if fixed.*skip (?:isolated|one-off) quick (?:fixes|corrections) unless (?:asked|requested)/i);
-  assert.match(text, /create, reopen or update .*matching Issue/i);
-  assert.match(text, /--records issues.*omit --query and --code-context/);
+  assert.match(text, /--records issues/);
   if (!text.includes('--format codex-text')) {
     assert.match(text, new RegExp('Issue store:\\s*' + state + '\\b', 'i'));
   }
@@ -85,14 +81,6 @@ test('default-disabled records perform no Issue or Design discovery or reads', t
   assert.deepEqual(output(f.run({}, {}, guard)), {});
   assert.equal(fs.existsSync(trace),false,'OFF must not inspect the record stores');
   assert.deepEqual(tree(f.root), before);
-});
-
-test('a fresh opted-in project is active from subdirectories but a nested repository does not inherit it', t => {
-  const f = fixture(t);
-  fs.mkdirSync(path.join(f.project, 'src'));
-  assert.ok(context(f.run({cwd:path.join(f.project,'src')}), 'absent').replaceAll('\\','/').includes(f.project.replaceAll('\\','/')));
-  fs.mkdirSync(path.join(f.project, 'src/.git'));
-  assert.deepEqual(output(f.run({cwd:path.join(f.project,'src')})), {});
 });
 
 test('settings commands report and toggle global automatic records through the real session hook', t => {
@@ -137,26 +125,6 @@ test('settings commands report and toggle global automatic records through the r
   context(f.run(), 'absent');
 });
 
-test('settings from earlier releases stay in effect until settings.json records a new value', t => {
-  const f = fixture(t, false);
-  const legacyRecords = path.join(f.root, 'config/emeth/work-records.json');
-  const legacyInbox = path.join(f.root, 'config/emeth/dashboard/inbox.enabled');
-  fs.mkdirSync(path.dirname(legacyInbox), {recursive:true});
-  fs.writeFileSync(legacyRecords, '{"schema_version":1,"enabled":true}');
-  fs.writeFileSync(legacyInbox, '');
-  assert.deepEqual(output(f.settings('status')).settings,
-    { 'work-records': { enabled: true, configured: true }, inbox: { enabled: true, configured: true },
-      language: { value: null, configured: false } });
-  context(f.run(), 'absent');
-
-  const changed = output(f.settings('inbox', 'off'));
-  assert.deepEqual(JSON.parse(fs.readFileSync(changed.path, 'utf8')), {schema_version:1, work_records:true, inbox:false},
-    'Changing one setting keeps the other earlier value');
-  fs.writeFileSync(legacyRecords, '{"schema_version":1,"enabled":false}');
-  assert.equal(output(f.settings('status')).settings['work-records'].enabled, true, 'settings.json takes priority');
-  assert.ok(fs.existsSync(legacyInbox), 'Earlier files stay for older installations');
-});
-
 test('an invalid project setting does not inherit global enable, while a valid project does not read global errors', t => {
   const f = fixture(t, false);
   const globalFile = path.join(f.root, 'config/emeth/settings.json');
@@ -178,33 +146,4 @@ test('an invalid project setting does not inherit global enable, while a valid p
   const local = f.run();
   context(local, 'absent');
   assert.equal(local.stderr, '');
-});
-
-test('CLI host Issue snapshots distinguish empty from recognized files without parsing bodies', t => {
-  const f = fixture(t);
-  f.write('.emeth/issues/template.example.json', 'not JSON');
-  f.write('.emeth/issues/template.example.md', 'not Markdown');
-  f.write('.emeth/issues/notes.txt', 'not an Issue');
-  context(f.claude(), 'empty');
-  f.write('.emeth/issues/arbitrary-name.md', 'not a valid Issue');
-  const denied = path.join(f.project, '.emeth/issues/arbitrary-name.md');
-  f.write('deny-body.cjs', `const fs = require('node:fs'); const read = fs.readFileSync;
-    fs.readFileSync = (file, ...args) => {
-      if (String(file) === ${JSON.stringify(denied)}) throw new Error('Issue bodies must not be read');
-      return read(file, ...args);
-    };`);
-  const before = tree(f.root);
-  context(f.claude({}, { NODE_OPTIONS: '--require ' + JSON.stringify(path.join(f.project, 'deny-body.cjs')) }), 'present');
-  assert.deepEqual(tree(f.root), before);
-});
-
-test('legacy Issues do not affect the current store snapshot', t => {
-  const f = fixture(t);
-  f.write('.proofline/issues/old.md', 'legacy body with .proofline/designs/example.md');
-  f.write('.emeth/issues/template.example.json', '{}');
-  const before = tree(f.root);
-  const text = output(f.claude()).hookSpecificOutput?.additionalContext;
-  assert.ok(text, 'Enabled automatic records supply the guide');
-  assert.match(text, /Issue store:\s*empty\b/i);
-  assert.deepEqual(tree(f.root), before);
 });

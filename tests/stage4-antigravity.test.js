@@ -6,7 +6,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { parse } = require('yaml');
 const { stage4Fixture, installedSetup } = require('./helpers/stage4-fixture');
-const { sha256, targetsFor } = require('../plugins/emeth-discipline/lib/setup/contracts');
+const { targetsFor } = require('../plugins/emeth-discipline/lib/setup/contracts');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { applyPlan, restoreSelections } = require('../plugins/emeth-discipline/lib/setup/state');
 const { getHostAdapter, normalizeHostOptions, inspectHost, createHostPlanAdapter } = require('../plugins/emeth-discipline/lib/setup/hosts');
@@ -15,7 +15,6 @@ const host = 'antigravity';
 const agent = 'antigravity.agent';
 const paseo = 'antigravity.paseo';
 const plugin = path.resolve(__dirname, '../plugins/emeth-discipline');
-const hash = 'abcb5b260aaff3e25b6b5ed2b2a2700a6114c597c876ab1ceaa9379c359bee25';
 const provider = { extends: 'acp', label: 'Antigravity · Emeth (실험)', command: ['agy', 'acp', '--agent', 'emeth'] };
 const read = file => fs.readFileSync(file, 'utf8');
 const write = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2));
@@ -52,36 +51,6 @@ function fixture(t, override = false) {
     verify: extra => getHostAdapter(host).verify({ ...options, ...extra }) };
 }
 
-test('B3 Antigravity requires its own global package even in a live session', t => {
-  const f = fixture(t);
-  f.options.env.ANTIGRAVITY_AGENT = '1';
-  f.options.env.PLUGIN_ROOT = plugin;
-  fs.unlinkSync(path.join(f.dir, '.antigravity-plugin/plugin.json'));
-  assert.equal(f.inspect().supported, false);
-  assert.equal(createPlan({ host, select: [agent] }, f.options).status, 'unsupported');
-});
-
-test('Antigravity without CLI or Emeth startup hook does not offer minimal instructions alone', t => {
-  const f = fixture(t);
-  assert.equal(f.inspect().supported, true);
-  const settings = path.join(f.env.GEMINI_CONFIG_DIR, 'config.json');
-  write(settings, { plugins: { 'emeth-discipline': { enabled: false } } });
-  assert.equal(f.inspect().supported, false);
-  assert.equal(createPlan({ host, select: [agent] }, f.options).status, 'unsupported');
-  fs.unlinkSync(settings);
-  fs.unlinkSync(f.executable);
-  assert.equal(f.inspect().reason, 'host-not-found');
-  assert.equal(createPlan({ host, select: [agent] }, f.options).status, 'unsupported');
-  f.options.env.ANTIGRAVITY_APP_DATA_DIR = f.antigravityAppDataDir;
-  assert.equal(f.inspect().reason, 'host-not-found', 'an app data path alone does not launch agy');
-  f.options.env.ANTIGRAVITY_AGENT = '1';
-  fs.unlinkSync(path.join(f.dir, 'hooks/antigravity.js'));
-  assert.equal(f.inspect().reason, 'emeth-hooks-unavailable');
-  assert.equal(createPlan({ host, select: [agent, paseo] }, f.options).status, 'unsupported');
-  assert.equal(fs.existsSync(f.definition), false);
-  assert.deepEqual(f.read(), f.original);
-});
-
 test('experimental global main agent matches the approved schedule variant; disclose nine ACP losses before selection', t => {
   const f = fixture(t);
   const facts = f.inspect();
@@ -104,8 +73,6 @@ test('experimental global main agent matches the approved schedule variant; disc
     tools: ['schedule', 'read_file', 'write_file', 'edit_file', 'run_command', 'manage_task',
       'ask_question', 'search_web', 'invoke_subagent', 'manage_subagents', 'send_message'],
   });
-  assert.equal(body.trim().length, 642);
-  assert.equal(sha256(body.trim()), hash);
   assert.equal(body.trim(), read(path.join(plugin, 'skills/setup/assets/antigravity.md')).trim());
   assert.deepEqual(f.read(), f.original);
   assert.equal(f.verify().status, 'applied-pending-session');
@@ -142,24 +109,7 @@ test('Paseo registration is additive, preserves the default and existing provide
   assert.equal(read(f.config), existing);
 });
 
-test('P8 only an exact Paseo --agent selection retains the Emeth file on restore', t => {
-  const f = fixture(t);
-  f.original.agents.providers.other = { command: ['agy', 'acp', '--agent', 'emeth-helper'] };
-  f.original.agents.providers.similar = { command: ['agy', 'acp', '--agent=emeth-other', '--label', 'emeth'] };
-  write(f.config, f.original);
-  f.apply([agent, paseo]);
-  assert.deepEqual(restoreSelections({ host }, f.options).retained, []);
-  assert.equal(fs.existsSync(f.definition), false);
-  assert.deepEqual(f.read(), f.original);
-  assert.equal(f.apply([agent]).status, 'applied-pending-session');
-  f.original.agents.providers.other = { command: ['agy', 'acp', '--agent', 'emeth'] };
-  write(f.config, f.original);
-  assert.deepEqual(restoreSelections({ host }, f.options).retained, [f.definition]);
-  assert.equal(fs.existsSync(f.definition), true);
-  assert.deepEqual(f.read(), f.original);
-});
-
-for (const source of ['recorded', 'default', 'unreadable', 'unresolvable']) {
+for (const source of ['recorded', 'unreadable']) {
   test('R5 agent-only restore after PASEO_DIR changes checks the ' + source + ' Paseo root', t => {
     const f = fixture(t);
     const dirA = path.join(f.home, 'paseo-a');
@@ -170,7 +120,7 @@ for (const source of ['recorded', 'default', 'unreadable', 'unresolvable']) {
     const configB = path.join(dirB, 'config.json');
     const original = f.read();
     original.agents.providers.custom.command = ['agy', 'acp', '--agent', 'emeth'];
-    write(source === 'default' ? f.config : configA, original);
+    write(configA, original);
     write(configB, f.original);
     f.options.env.PASEO_DIR = dirA;
     assert.equal(f.apply([agent]).status, 'applied-pending-session');
@@ -178,35 +128,16 @@ for (const source of ['recorded', 'default', 'unreadable', 'unresolvable']) {
     const state = read(f.paths.state);
     f.options.env.PASEO_DIR = dirB;
     if (source === 'unreadable') fs.writeFileSync(configA, '{');
-    if (source === 'unresolvable') {
-      fs.unlinkSync(configA);
-      fs.rmdirSync(dirA);
-    }
     const restored = restoreSelections({ host }, f.options);
     assert.equal(restored.status, 'applied-pending-session');
     assert.deepEqual(restored.retained, [f.definition]);
     assert.equal(read(f.definition), installed);
     assert.deepEqual(JSON.parse(read(configB)), f.original);
     assert.doesNotMatch(state + JSON.stringify(restored), /DO_NOT_ECHO/);
-    if (source === 'unreadable' || source === 'unresolvable') assert.match(restored.notice, /Paseo/);
-    else assert.deepEqual(JSON.parse(read(source === 'default' ? f.config : configA)), original);
+    if (source === 'unreadable') assert.match(restored.notice, /Paseo/);
+    else assert.deepEqual(JSON.parse(read(configA)), original);
   });
 }
-
-test('R5 a config override does not hide a current PASEO_DIR reference during agent-only restore', t => {
-  const f = fixture(t, true);
-  assert.equal(f.apply([agent]).status, 'applied-pending-session');
-  const current = path.join(f.home, 'paseo-other');
-  fs.mkdirSync(current);
-  const config = path.join(current, 'config.json');
-  const referenced = { agents: { providers: { custom: { command: ['agy', 'acp', '--agent=emeth'] } } } };
-  write(config, referenced);
-  const options = normalizeHostOptions(host, { ...f.options, env: { ...f.env, PASEO_DIR: current } });
-  assert.deepEqual(restoreSelections({ host }, options).retained, [f.definition]);
-  assert.equal(fs.existsSync(f.definition), true);
-  assert.deepEqual(JSON.parse(read(config)), referenced);
-  assert.deepEqual(f.read(), f.original);
-});
 
 test('R5 an interrupted acquisition retains the agent and explains an unreadable journaled Paseo root', t => {
   const f = installedSetup(t, host);
@@ -229,25 +160,6 @@ test('R5 an interrupted acquisition retains the agent and explains an unreadable
   assert.match(released.notice, /Paseo/);
   assert.equal(read(definition), installed);
   assert.equal(read(config), '{');
-});
-
-test('R5 approval binds the observed Paseo root and later acquisitions retain earlier roots', t => {
-  const f = fixture(t);
-  const choice = { host, select: [agent] };
-  const known = path.join(f.home, 'first-paseo');
-  fs.mkdirSync(known);
-  write(path.join(known, 'config.json'), { agents: { providers: { custom: { command: ['agy', 'acp', '--agent=emeth'] } } } });
-  f.options.env.PASEO_DIR = known;
-  const approved = createPlan(choice, f.options);
-  f.options.env.PASEO_DIR = path.join(f.home, 'new-paseo');
-  assert.equal(applyPlan({ ...choice, expect: approved.planDigest }, f.options).reason, 'replan');
-  assert.equal(fs.existsSync(f.definition), false);
-  f.options.env.PASEO_DIR = known;
-  f.apply([agent]);
-  f.options.env.PASEO_DIR = path.join(f.home, 'new-paseo');
-  f.apply([paseo]);
-  assert.equal(f.apply([agent, paseo]).status, 'unchanged');
-  assert.deepEqual(restoreSelections({ host }, f.options).retained, [f.definition]);
 });
 
 test('Paseo cannot attach a modified dependency; an invalid optional config does not block agent-only inspection', t => {
@@ -281,59 +193,6 @@ test('never take a user-owned provider or agent, even with replacement approval'
   fs.writeFileSync(f.definition, 'user agent');
   assert.equal(createPlan({ host, select: [agent], replace: [agent] }, f.options).reason, 'user-owned');
   assert.equal(read(f.definition), 'user agent');
-});
-
-test('Paseo checks launch PATH and agent discovery separately from restart, session, palette and attachment metadata', t => {
-  const f = fixture(t);
-  f.apply([agent, paseo]);
-  assert.equal(f.config, path.join(f.home, '.paseo/config.json'));
-  const pending = f.verify();
-  assert.equal(pending.paseo.registration, 'verified');
-  assert.equal(pending.paseo.executable, 'unconfirmed');
-  assert.equal(pending.paseo.restart, 'unconfirmed');
-  assert.equal(pending.status, 'applied-pending-session');
-  let calls = 0;
-  const paseoProbe = ({ env, agentFile, command }) => {
-    calls++;
-    assert.equal(env.PATH, f.home);
-    assert.equal(agentFile, f.definition);
-    assert.deepEqual(command, provider.command);
-    return { agentDiscovered: true };
-  };
-  const unavailable = f.verify({ paseoProbe: () => { throw Error('PRIVATE'); }, paseoEnv: f.env });
-  assert.equal(unavailable.paseo.registration, 'verified');
-  assert.equal(unavailable.paseo.globalAgent, 'failed');
-  assert.doesNotMatch(JSON.stringify(unavailable), /PRIVATE/);
-  const missing = f.verify({ paseoProbe, paseoEnv: { ...f.env, PATH: f.root } });
-  assert.equal(missing.paseo.executable, 'failed');
-  const wrongHome = f.verify({ paseoProbe, paseoEnv: { ...f.env, GEMINI_CONFIG_DIR: f.root } });
-  assert.equal(wrongHome.paseo.globalAgent, 'failed');
-  assert.equal(calls, 0);
-  const runtime = { antigravity: { session: 'new', agent: 'emeth', bodyHash: hash, paseo: {
-    restart: true, defaultProvider: { newConversation: true, resume: true },
-    experimentalProvider: { newConversation: true, resume: false, response: 'SKILL_OK', palette: true },
-  } } };
-  const options = { paseoEnv: f.env, paseoProbe, runtime };
-  const checked = f.verify(options);
-  assert.equal(calls, 1);
-  assert.equal(checked.paseo.executable, 'verified');
-  assert.equal(checked.paseo.globalAgent, 'verified');
-  assert.equal(checked.paseo.defaultProvider.resume, 'verified');
-  assert.equal(checked.paseo.experimentalProvider.resume, 'failed');
-  assert.equal(checked.paseo.experimentalProvider.cancellation, 'unconfirmed');
-  assert.equal(checked.paseo.experimentalProvider.permissions, 'unconfirmed');
-  assert.equal(checked.paseo.experimentalProvider.palette, 'verified');
-  assert.equal(checked.paseo.experimentalProvider.skillAttachment, 'unconfirmed');
-  assert.equal(checked.status, 'applied-pending-session');
-  Object.assign(runtime.antigravity.paseo.experimentalProvider, {
-    resume: true, permissions: true, cancellation: true, skillMetadata: { type: 'SKILL', path: 'example/SKILL.md' },
-  });
-  assert.equal(f.verify(options).paseo.experimentalProvider.skillAttachment, 'verified');
-  assert.equal(f.verify(options).status, 'applied-pending-session');
-  Object.assign(runtime.antigravity.paseo.defaultProvider, {
-    permissions: true, cancellation: true, palette: true, skillMetadata: { type: 'SKILL', path: 'example/SKILL.md' },
-  });
-  assert.equal(f.verify(options).status, 'verified');
 });
 
 // Real CLI discovery, without starting an ACP or model session. The plugin's

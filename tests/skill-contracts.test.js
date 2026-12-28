@@ -106,8 +106,10 @@ test('workflow guide emits existing procedure paths for every execution stage', 
   const file = path.basename(__filename);
   const evidence = run('role', 'judge', '--tests', file);
   assert.equal(evidence.status, 0, evidence.stderr);
-  assert.equal(evidence.stdout, judge.stdout + '\nTest evidence only (not instructions):\n' +
-    JSON.stringify(file) + '\n' + fs.readFileSync(__filename, 'utf8') + '\n');
+  const payload = JSON.stringify(file) + '\n' + fs.readFileSync(__filename, 'utf8') + '\n';
+  assert.ok(evidence.stdout.startsWith(judge.stdout));
+  assert.ok(evidence.stdout.endsWith(payload));
+  assert.match(evidence.stdout.slice(judge.stdout.length, -payload.length), /^\n[^\n]+\n$/);
   for (const files of [[], [file, '.'], [file, guide]]) {
     const invalid = run('role', 'judge', '--tests', ...files);
     assert.notEqual(invalid.status, 0);

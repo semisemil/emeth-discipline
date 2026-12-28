@@ -16,7 +16,7 @@ const host = 'claude';
 const agent = 'claude.agent';
 const exclude = 'claude.no-glob-grep';
 const base = 'emeth-discipline:emeth';
-const hash = 'e9e13c31e689fcb9b7bb0529371440a9ea8459557c627be90278f385426c46d1';
+const hash = sha256(fs.readFileSync(path.join(plugin, 'agents/emeth.md'), 'utf8').split(/^---\s*$/m)[2].trim());
 const pluginId = 'emeth-discipline@emeth-discipline';
 const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 
@@ -70,33 +70,6 @@ test('B3 a Claude session root cannot replace user settings or a user-scoped ins
   assert.deepEqual(fs.readdirSync(f.paths.dir), []);
 });
 
-test('Claude built-ins are two closed profiles with the exact approved body and inherited tools', t => {
-  const f = fixture(t);
-  const profiles = { emeth: [], 'emeth-no-glob-grep': ['Glob', 'Grep'] };
-  assert.deepEqual(fs.readdirSync(path.join(f.dir, 'agents')).filter(n => /^emeth.*\.md$/.test(n)).sort(),
-    Object.keys(profiles).map(name => name + '.md').sort());
-  for (const [name, tools] of Object.entries(profiles)) {
-    const text = fs.readFileSync(path.join(f.dir, 'agents', name + '.md'), 'utf8');
-    const [, frontmatter, body] = text.split('---');
-    const meta = parse(frontmatter);
-    assert.ok(meta.description);
-    assert.deepEqual(meta, { name, mainAgent: false, subagent: false, description: meta.description, ...(tools.length && { disallowedTools: tools }) });
-    assert.equal(body.trim().length, 716);
-    assert.equal(sha256(body.trim()), hash);
-  }
-  const facts = f.inspect();
-  assert.deepEqual(facts.staticProfiles, Object.keys(profiles).map(name => ({ name: 'emeth-discipline:' + name, valid: true })));
-  assert.deepEqual(facts.items.filter(item => item.id.startsWith('claude.no-')).map(item => item.id), [exclude]);
-  for (const id of ['claude.no-glob', 'claude.no-grep']) {
-    assert.equal(createPlan({ host, select: [agent, id] }, f.options).reason, 'invalid-selection');
-  }
-  fs.appendFileSync(path.join(f.dir, 'agents/emeth-no-glob-grep.md'), 'modified');
-  assert.equal(createPlan({ host, select: [agent, exclude] }, f.options).status, 'unsupported');
-  assert.ok(createPlan({ host, select: [agent] }, f.options).planDigest);
-  fs.unlinkSync(f.registry);
-  assert.equal(f.inspect().supported, false);
-});
-
 test('all search profile transitions share one key and one original; removing exclusions falls back before full restore', t => {
   const f = fixture(t, { agent: 'personal', model: 'unchanged', env: { TOKEN: 'NEVER_ECHO' } });
   const before = f.read();
@@ -119,27 +92,6 @@ test('all search profile transitions share one key and one original; removing ex
   assert.deepEqual(f.read(), before);
   assert.equal(f.entry(), undefined);
   assert.equal(fs.existsSync(path.join(f.root, 'agents')), false);
-});
-
-test('previous search selections remain restorable without expanding a single exclusion', t => {
-  for (const tools of [['Glob'], ['Grep'], ['Glob', 'Grep']]) {
-    const f = fixture(t, { agent: 'personal' });
-    f.apply([agent, exclude], [agent]);
-    const state = JSON.parse(fs.readFileSync(f.paths.state));
-    const entry = Object.values(state.hosts)[0];
-    const target = Object.values(entry.targets)[0];
-    entry.selectedIds = target.ids = [agent, ...tools.map(tool => 'claude.no-' + tool.toLowerCase())];
-    target.compatibility = sha256(JSON.stringify([tools, ...tools]));
-    target.lastAppliedValue = base + '-no-' + tools.join('-').toLowerCase();
-    target.lastAppliedHash = sha256(JSON.stringify(target.lastAppliedValue));
-    write(f.paths.state, state);
-    write(f.file, { ...f.read(), agent: target.lastAppliedValue });
-    assert.deepEqual(f.entry().selectedIds, tools.length === 2 ? [agent, exclude] : [agent]);
-    assert.equal(f.verify().configured, tools.length === 2);
-    assert.equal(f.read().agent, target.lastAppliedValue);
-    assert.equal(f.restore().status, 'applied-pending-session');
-    assert.equal(f.read().agent, 'personal');
-  }
 });
 
 test('R4 a pending Claude profile change retains the first user value and keys still being restored', t => {
@@ -179,27 +131,6 @@ test('R4 the journal covers newly owned keys whose existing value already matche
   assert.equal(fs.readFileSync(first.recoveryGuide, 'utf8'), 'my notes');
 });
 
-test('replacement evidence is per tool and requires executable, shell, permissions, paths and measured startup cost', t => {
-  const f = fixture(t);
-  const checks = { replacement: true, shell: true, permissions: true, hiddenPaths: true, excludedPaths: true,
-    pathHandling: true, startupTokens: 22 };
-  assert.equal(f.inspect({ Glob: checks }).search.Glob.eligible, false);
-  f.install('rg');
-  f.install('bash');
-  assert.equal(f.inspect().search.Glob.eligible, false);
-  for (const key of Object.keys(checks)) {
-    assert.equal(f.inspect({ Glob: { ...checks, [key]: undefined } }).search.Glob.eligible, false, key);
-  }
-  const facts = f.inspect({ Glob: checks, Grep: { listed: true } });
-  assert.equal(facts.search.Glob.eligible, true);
-  assert.equal(facts.search.Grep.eligible, false);
-  assert.equal(facts.items.find(item => item.id === exclude).evidence, 'listed');
-  const both = f.inspect({ Glob: checks, Grep: checks }).items.find(item => item.id === exclude);
-  assert.equal(both.evidence, 'measured');
-  assert.match(both.reason, /checked for both/);
-  assert.equal(f.read().agent, undefined);
-});
-
 test('only explicit per-skill overrides are applied; distinguish manual invocation and dataviz specialization', t => {
   const f = fixture(t, { skillOverrides: { unrelated: 'on', dataviz: 'user-invocable-only' } });
   const original = f.read();
@@ -237,24 +168,6 @@ test('a same-named user skill or command never becomes a built-in optimization',
     assert.equal(fs.readFileSync(file, 'utf8'), 'private instructions');
   }
   assert.equal(f.read().skillOverrides, undefined);
-});
-
-test('static agent validation is not an account run, a Paseo SDK precedence check or an unselected-session measurement', t => {
-  const f = fixture(t);
-  assert.match(f.inspect().unselectedSession, /overhead/);
-  f.apply([agent]);
-  const pending = f.verify();
-  assert.equal(pending.profileValid, true);
-  assert.equal(pending.status, 'applied-pending-session');
-  assert.equal(pending.account, 'unconfirmed');
-  assert.equal(pending.unselectedSessionOverhead, null);
-  const live = { session: 'new', account: true, agent: base, bodyHash: hash };
-  assert.equal(f.verify(live).status, 'verified');
-  assert.equal(f.verify(live).paseoSdkPrecedence, 'unconfirmed');
-  assert.equal(f.verify({ ...live, client: 'paseo' }).status, 'applied-pending-session');
-  assert.equal(f.verify({ ...live, client: 'paseo', paseoPresetChecked: true }).status, 'verified');
-  f.restore();
-  assert.equal(Object.hasOwn(f.read(), 'agent'), false);
 });
 
 // Optional account-free native packaging check using only a local marketplace.

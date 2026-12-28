@@ -24,34 +24,32 @@ export function supportsFold(name) {
   return ['Bash', 'PowerShell', 'Glob', 'Grep'].includes(name);
 }
 
-export function createFoldHandler() {
-  let mode = 'active';
-  return async ($, event, next) => {
-    if (mode === 'off') return next(event);
-    const change = await prepare($, event, mode === 'active').catch(() => undefined);
-    if (!change) return next(event);
-    const result = await next({ ...event, init: change.init });
-    const status = result.value?.status;
-    if (status >= 200 && status < 300) {
-      // A saved copy alone is not evidence that the API accepted this representation.
-      for (const path of change.pending) {
-        try { await $.fs.write(path + '.accepted', '1', { ifVersion: 0 }); }
-        catch { /* Without a receipt, leave the original intact on replay. */ }
-      }
+// Claude Code only permits passing $ to a statically declared hook helper.
+export async function handleFold($, event, next, state) {
+  if (state.mode === 'off') return next(event);
+  const change = await prepare($, event, state.mode === 'active').catch(() => undefined);
+  if (!change) return next(event);
+  const result = await next({ ...event, init: change.init });
+  const status = result.value?.status;
+  if (status >= 200 && status < 300) {
+    // A saved copy alone is not evidence that the API accepted this representation.
+    for (const path of change.pending) {
+      try { await $.fs.write(path + '.accepted', '1', { ifVersion: 0 }); }
+      catch { /* Without a receipt, leave the original intact on replay. */ }
     }
-    if (status !== 400) return result;
-    // Retry without new folds or schema changes. Keep the already accepted prefix.
-    const fresh = change.extended || change.pending.length > 0;
-    const replay = fresh && await prepare($, event, false).catch(() => undefined);
-    if (replay) {
-      const retry = await next({ ...event, init: replay.init });
-      if (retry.value?.status >= 200 && retry.value.status < 300) mode = 'replay';
-      if (retry.value?.status !== 400) return retry;
-    }
-    const retry = await next(event);
-    if (retry.value?.status >= 200 && retry.value.status < 300) mode = fresh && !replay ? 'replay' : 'off';
-    return retry;
-  };
+  }
+  if (status !== 400) return result;
+  // Retry without new folds or schema changes. Keep the already accepted prefix.
+  const fresh = change.extended || change.pending.length > 0;
+  const replay = fresh && await prepare($, event, false).catch(() => undefined);
+  if (replay) {
+    const retry = await next({ ...event, init: replay.init });
+    if (retry.value?.status >= 200 && retry.value.status < 300) state.mode = 'replay';
+    if (retry.value?.status !== 400) return retry;
+  }
+  const retry = await next(event);
+  if (retry.value?.status >= 200 && retry.value.status < 300) state.mode = fresh && !replay ? 'replay' : 'off';
+  return retry;
 }
 
 async function prepare($, event, allowNew) {

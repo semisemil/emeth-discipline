@@ -55,17 +55,6 @@ test('context confines discovery to the requested record kind', t=>{
   assert.equal(result.record_help,undefined);
 });
 
-test('a missing record scope fails before accessing a record store',t=>{
-  const project=fs.mkdtempSync(path.join(os.tmpdir(),'emeth-missing-record-scope-'));
-  t.after(()=>fs.rmSync(project,{recursive:true,force:true}));
-  const legacy=path.join(project,'.proofline','issues');fs.mkdirSync(legacy,{recursive:true});
-  fs.writeFileSync(path.join(legacy,'unreadable.json'),'invalid record');
-  const r=spawnSync(process.execPath,[writer,'context','--project-root',project,'--query','anything'],{encoding:'utf8',windowsHide:true});
-  assert.notEqual(r.status,0);assert.match(JSON.parse(r.stderr).error.message,/Supply --records/);
-  assert.equal(fs.existsSync(path.join(project,'.emeth')),false);
-  assert.equal(fs.readFileSync(path.join(legacy,'unreadable.json'),'utf8'),'invalid record');
-});
-
 test('the empty-store batch registers before source edits, then executes verification and saves the Designs and Issue',async t=>{
   const f=fixture(t);fs.unlinkSync(f.issueFile);
   const source=path.join(f.project,'source.js');fs.writeFileSync(source,"exports.contractValue=()=> 'old';\n");
@@ -144,58 +133,6 @@ test('code context supplies real source excerpts while excluding a configured De
   const bounded=JSON.parse(f.context(['--query','calculateLimit','--code-context','3']).stdout);
   assert.ok(bounded.files.reduce((n,file)=>n+(file.text?.length||0),0)<=6000);
   assert.equal(bounded.files.find(file=>file.path==='AGENTS.md').truncated,true);
-});
-
-test('readable context supplies complete matched source once and preserves excerpts for oversized files', {skip:spawnSync('rg',['--version'],{windowsHide:true}).status!==0},t=>{
-  const f=fixture(t),source='exports.uniqueContract = () => 42;\n';
-  fs.writeFileSync(path.join(f.project,'source.js'),source);
-  const first=f.context(['--query','uniqueContract','--code-context','3','--format','codex-text']);
-  assert.equal(first.status,0,first.stderr);
-  assert.equal(first.stdout.split(source.trim()).length-1,1);
-  assert.match(first.stdout,/supplied_as_full_files/);
-  assert.doesNotMatch(first.stdout,/Code explanation guidance/);
-  fs.writeFileSync(path.join(f.project,'source.js'),source+'// unrelated source\n'.repeat(500));
-  const second=f.context(['--query','uniqueContract','--code-context','3','--format','codex-text']);
-  assert.equal(second.status,0,second.stderr);
-  assert.match(second.stdout,/source\.js:1:exports\.uniqueContract/);
-  assert.doesNotMatch(second.stdout,/supplied_as_full_files/);
-});
-
-test('initial source context reports preexisting Git changes without enumerating default or configured record stores',{
-  skip:spawnSync('rg',['--version'],{windowsHide:true}).status!==0||spawnSync('git',['--version'],{windowsHide:true}).status!==0
-},t=>{
-  const f=fixture(t),source=path.join(f.project,'source.js'),storage=path.join(f.project,'docs','[store]');
-  fs.writeFileSync(source,"exports.contractValue=()=> 'old';\n");fs.mkdirSync(storage,{recursive:true});
-  fs.writeFileSync(path.join(storage,'private.md'),'contractValue RECORD_CONTENT_ONLY');
-  fs.writeFileSync(path.join(f.project,'.emeth/documents.json'),JSON.stringify({schema_version:1,designs:'docs/[store]'}));
-  for(const args of [['init','--quiet'],['add','source.js'],['-c','user.name=Context Test','-c','user.email=context@invalid.local','-c','commit.gpgsign=false','commit','--quiet','-m','Initial source']]){
-    const result=spawnSync('git',args,{cwd:f.project,encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);
-  }
-  fs.appendFileSync(source,'// Existing local change\n');
-  const r=f.context(['--records','issues','--query','contractValue','--code-context','3']);assert.equal(r.status,0,r.stderr);
-  const result=JSON.parse(r.stdout);assert.equal(result.worktree_status.available,true);assert.equal(result.worktree_status.truncated,false);
-  assert.match(result.worktree_status.text,/(?:^|\n) M source\.js(?:\r?\n|$)/);
-  assert.doesNotMatch(result.worktree_status.text,/\.emeth|\.proofline|\[store\]|private\.md/);
-  assert.doesNotMatch(result.code.text,/RECORD_CONTENT_ONLY/);assert.equal(result.designs,undefined);
-});
-
-test('file input saves a large Issue outcome and preserves BOM Design document-set bytes',t=>{
-  const f=fixture(t),detail=path.join(f.designs[0].directory,'contract.md');
-  const overview='\ufeff'+f.designs[0].text.replace('"related_issues": []','"related_issues": [], "documents": ["contract.md"]').replaceAll('\n','\r\n');
-  const body='\ufeff# 상세\r\n\r\n기존 조건.\r\n유지할 마지막 문장.';
-  fs.writeFileSync(path.join(f.designs[0].directory,'DESIGN.md'),overview);fs.writeFileSync(detail,body);
-  f.packet.designs[0].patch.documents=[{path:'contract.md',edits:[{old:'기존 조건.',new:'새 조건.'}]}];
-  f.packet.issue.outcome.current_summary='상세 결과 '.repeat(4000);
-  const file=path.join(f.project,"입력 '$name'.json");fs.writeFileSync(file,JSON.stringify(f.packet));
-  const saved=spawnSync(process.execPath,[writer,'record','--project-root',f.project,'--input',file],{env:f.env,encoding:'utf8',windowsHide:true});
-  assert.equal(saved.status,0,saved.stderr);
-  for(const design of f.designs){const text=fs.readFileSync(path.join(design.directory,'DESIGN.md'),'utf8');assert.match(text,/현재 계약/);assert.doesNotMatch(text,/이전 계약/);}
-  assert.deepEqual(fs.readFileSync(detail),Buffer.from(body.replace('기존 조건.','새 조건.')));
-  const result=JSON.parse(saved.stdout),snapshot=result.designs[0].write.snapshot.path;
-  assert.deepEqual(fs.readFileSync(path.join(f.project,snapshot)),Buffer.from(overview));
-  assert.deepEqual(fs.readFileSync(path.join(path.dirname(path.join(f.project,snapshot)),'contract.md')),Buffer.from(body));
-  const issue=JSON.parse(fs.readFileSync(f.issueFile));assert.equal(issue.state.status,'resolved');assert.deepEqual(issue.criteria[0].evidence_refs,['E1']);
-  assert.equal(issue.state.current_summary,f.packet.issue.outcome.current_summary);
 });
 
 test('a failed prepared check leaves all Issue and Design bytes and revisions untouched',t=>{

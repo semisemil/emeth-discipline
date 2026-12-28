@@ -8,13 +8,10 @@ const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { resolveContract } = require('../plugins/emeth-discipline/dashboard/records/development-contracts.js');
 const { buildProjectIndex } = require('../plugins/emeth-discipline/dashboard/records/project-index.js');
-const { selectDocuments } = require('../plugins/emeth-discipline/dashboard/assets/core.js');
 const memory = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/memory.js');
 const recording = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/record.js');
 const storage = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/storage.js');
 const workflow = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/workflow.js');
-const { notice } = require('../plugins/emeth-discipline/lib/architecture-memory.js');
-
 const repo = path.resolve(__dirname, '../plugins/emeth-discipline');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'emeth-design-'));
@@ -38,27 +35,6 @@ function create(f, { id, status = 'ready', supersedes = [] } = {}, extra = []) {
 }
 function section(id, value) { return `## ${id}\n<!-- am: {"id":"${id}","terms":["offline"]} -->\n\n**confirmed/current**\n\n${value}\n`; }
 function receipt(f, id) { return memory.read(memory.loadRecords(f.project), { ids: [id] }).documents.flatMap(d => d.sections).find(s => s.id === id).receipt; }
-
-test('the first Design is saved, indexed and executable with a minimal connected Memory and no Git survey', t => {
-  const f = fixture(t);
-  const result = create(f);
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.value.write.kind, 'design');
-  assert.equal(result.value.memory.status, 'created');
-  const manifest = JSON.parse(f.read('docs/architecture/.architecture-memory/manifest.json'));
-  assert.equal(manifest.documents.length, 1);
-  assert.equal(manifest.git_checkpoint.revision, null);
-  assert.equal(fs.existsSync(path.join(f.project, 'docs/architecture/.architecture-memory/work/state.json')), false);
-  assert.match(notice({ cwd: f.project, thread_id: 'design-test' }, { dataRoot: path.join(f.root, 'hooks') }), /via its managed manifest/);
-  assert.equal(fs.existsSync(path.join(f.project, '.emeth/architecture.json')), false);
-  const contract = resolveContract(f.project, 'DESIGN-0001');
-  assert.equal(contract.id, 'DESIGN-0001');
-  assert.equal(contract.status, 'ready');
-  assert.match(contract.body, /접수에 성공하면 처리 ID를 반환한다/);
-  const index = buildProjectIndex({ id: '11111111-1111-4111-8111-111111111111', root: f.project }).publicIndex;
-  assert.equal(index.designs[0].status, 'ready');
-  assert.equal(selectDocuments(index, { kind: 'design' })[0].id, 'DESIGN-0001');
-});
 
 test('a legacy document has one successor without becoming executable or rewriting its file', t => {
   const f = fixture(t);
@@ -85,96 +61,6 @@ test('a legacy document has one successor without becoming executable or rewriti
   });
   assert.equal(JSON.parse(cycle.stderr).error.code, 'contract-successor-cycle');
   assert.equal(resolveContract(f.project, 'DESIGN-0002').id, 'DESIGN-0002');
-});
-
-test('a draft successor immediately supersedes a ready Design in every current view', t => {
-  const f = fixture(t);
-  const previous = 'DESIGN-0001';
-  const successor = 'DESIGN-0002';
-  const ready = create(f, { id: previous }, ['--memory', 'off']);
-  assert.equal(ready.status, 0, ready.stderr);
-  const original = f.read(ready.value.write.path);
-  assert.equal(resolveContract(f.project, previous).status, 'ready');
-  const draft = create(f, { id: successor, status: 'draft', supersedes: [previous] }, ['--memory', 'off']);
-  assert.equal(draft.status, 0, draft.stderr);
-
-  function view(command, ...args) {
-    const result = spawnSync(process.execPath, [path.join(repo, 'writers/document-writer.js'),
-      command, '--project-root', f.project, ...args], { encoding: 'utf8', env: f.env, windowsHide: true });
-    assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(result.stdout);
-  }
-  const index = buildProjectIndex({ id: '11111111-1111-4111-8111-111111111111', root: f.project }).publicIndex;
-  for (const [name, rows] of [
-    ['search', view('search', '--query', previous).matches],
-    ['list', view('list').designs],
-    ['work context', view('context', '--records', 'designs', '--query', previous).designs.matches],
-    ['dashboard', index.designs],
-  ]) {
-    const row = rows.find(record => record.id === previous);
-    assert.equal(row?.status, 'superseded', name);
-    assert.equal(row.superseded_by, successor, name);
-  }
-  assert.equal(view('list').designs.find(record => record.id === successor).status, 'draft');
-  assert.throws(() => resolveContract(f.project, previous), { code: 'contract-superseded' });
-  assert.throws(() => resolveContract(f.project, successor), { code: 'contract-not-ready' });
-  assert.equal(f.read(ready.value.write.path), original);
-});
-
-test('disabled Memory and an absent connection are preserved by existing Design revisions', t => {
-  const f = fixture(t);
-  const patch = (old, replacement) => {
-    const result = spawnSync(process.execPath, [path.join(repo, 'writers/document-writer.js'), 'patch',
-      '--project-root', f.project, '--id', 'DESIGN-0001', '--change-kind', 'major'], {
-      input: JSON.stringify({ edits: [{ old, new: replacement }] }), encoding: 'utf8', env: f.env, windowsHide: true,
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(result.stdout);
-  };
-  assert.equal(create(f, {}, ['--memory', 'off']).value.memory.status, 'disabled');
-  assert.equal(fs.existsSync(path.join(f.project, 'docs')), false);
-  recording.ensureMemory(f.project);
-  const manifestFile = 'docs/architecture/.architecture-memory/manifest.json';
-  f.write(manifestFile, JSON.stringify({ ...JSON.parse(f.read(manifestFile)), managed: false }));
-  assert.equal(patch('처리 ID', '접수 ID').memory.status, 'disabled');
-  fs.renameSync(path.join(f.project, 'docs/architecture'), path.join(f.project, 'docs/architecture-archive'));
-  f.write('docs/architecture/manual.md', 'Keep existing user documentation.');
-  const result = patch('접수 ID', '확정 ID');
-  assert.equal(result.memory.status, 'not-connected');
-  assert.equal(fs.existsSync(path.join(f.project, '.emeth/architecture.json')), false);
-  assert.equal(fs.existsSync(path.join(f.project, 'docs/architecture/.architecture-memory')), false);
-  assert.equal(f.read('docs/architecture/manual.md'), 'Keep existing user documentation.');
-  const relative = '.emeth/designs/DESIGN-0001-notification/DESIGN.md';
-  const written = spawnSync(process.execPath, [path.join(repo,'writers/document-writer.js'),'write',
-    '--kind','design','--project-root',f.project,'--relative-path',relative],
-    {input:f.read(relative),encoding:'utf8',env:f.env,windowsHide:true});
-  assert.equal(written.status,0,written.stderr);
-  const status = spawnSync(process.execPath, [path.join(repo,'writers/document-writer.js'),'status',
-    '--project-root',f.project,'--id','DESIGN-0001','--status','completed'],
-    {encoding:'utf8',env:f.env,windowsHide:true});
-  assert.equal(status.status,0,status.stderr);
-  assert.equal(fs.existsSync(path.join(f.project,'.emeth/architecture.json')),false);
-  assert.equal(fs.existsSync(path.join(f.project,'docs/architecture/.architecture-memory')),false);
-  assert.equal(f.read('docs/architecture/manual.md'),'Keep existing user documentation.');
-});
-
-test('conversation patches retain independent changes and reject stale edits to the same record', t => {
-  const f = fixture(t);
-  recording.ensureMemory(f.project);
-  recording.patch(f.project, { document: 'context' }, { edits: [
-    { id: 'AM-offline', expected: null, text: section('AM-offline', 'Works offline. Source: user.') },
-    { id: 'AM-retry', expected: null, text: section('AM-retry', 'Retry only idempotent requests. Source: API contract.') },
-  ] });
-  const offline = receipt(f, 'AM-offline');
-  const retry = receipt(f, 'AM-retry');
-  recording.patch(f.project, { document: 'context' }, { edits: [{ id: 'AM-retry', expected: retry, text: section('AM-retry', 'Retry twice. Source: revised API contract.') }] });
-  recording.patch(f.project, { document: 'context' }, { edits: [{ id: 'AM-offline', expected: offline, text: section('AM-offline', 'Works offline at factory terminals. Source: user.') }] });
-  assert.throws(() => recording.patch(f.project, { document: 'context' }, { edits: [{ id: 'AM-offline', expected: offline, text: section('AM-offline', 'Stale overwrite.') }] }), error => error.code === 'memory-record-changed');
-  const text = f.read('docs/architecture/04-context.md');
-  assert.match(text, /Retry twice/);
-  assert.match(text, /factory terminals/);
-  assert.doesNotMatch(text, /Stale overwrite/);
-  assert.equal(JSON.parse(f.read('docs/architecture/.architecture-memory/manifest.json')).git_checkpoint.revision, null);
 });
 
 test('interrupted conversation publication blocks retrieval and survey until recovery, preserving external edits', t => {

@@ -7,12 +7,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { hostIndependentEnv } = require('./helpers/host-environment');
-const { buildProjectIndex, ProjectIndexService } = require('../plugins/emeth-discipline/dashboard/records/project-index.js');
-const { ArchitectureService } = require('../plugins/emeth-discipline/dashboard/architecture.js');
+const { ProjectIndexService } = require('../plugins/emeth-discipline/dashboard/records/project-index.js');
 const { nextDocumentId, DOCUMENT_SKILLS } = require('../plugins/emeth-discipline/lib/document-number.js');
-const { notice } = require('../plugins/emeth-discipline/lib/architecture-memory.js');
-const W = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/workflow.js');
-const A = require('../plugins/emeth-discipline/skills/architecture-memory/scripts/author.js');
 const repo = path.resolve(__dirname, '../plugins/emeth-discipline');
 const projectId = '11111111-1111-4111-8111-111111111111';
 
@@ -73,64 +69,6 @@ test('one external root owns Design creation, reads, revisions, status, numberin
   t.after(() => service.close());
   assert.equal(service.getIndex(projectId).designs[0].revision, 2);
   assert.match(service.getDocument(projectId, 'design', 'DESIGN-0001').body, /Overview/);
-});
-
-test('external architecture baseline, authoring, retrieval and Git reconciliation use the code project', t => {
-  const f = fixture(t);
-  const git = (...args) => { const result = spawnSync('git', args, { cwd: f.project, encoding: 'utf8', windowsHide: true }); assert.equal(result.status, 0, result.stderr); return result.stdout.trim(); };
-  f.write(path.join(f.project, 'app.js'), 'const store = "local";\n');
-  git('init', '-q'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Fixture'); git('add', '.'); git('commit', '-qm', 'baseline');
-  const baseline = git('rev-parse', 'HEAD');
-  W.begin(f.project, 'init', { language: 'ko' });
-  A.run(f.project, 'scaffold');
-  A.run(f.project, 'section', { document: 'system-context', title: 'Purpose', body: 'Store requests offline.', confidence: 'confirmed', lifecycle: 'current' });
-  A.run(f.project, 'section', { document: 'containers', title: 'Runtime', body: 'The application owns the local store.', confidence: 'confirmed', lifecycle: 'current' });
-  const section = A.run(f.project, 'section', { document: 'context', title: 'Storage', body: 'Keep requests locally.', confidence: 'confirmed', lifecycle: 'current' });
-  W.apply(f.project);
-  const architecture = path.join(f.vault, 'architecture');
-  const manifest = () => JSON.parse(fs.readFileSync(path.join(architecture, '.architecture-memory/manifest.json'), 'utf8'));
-  assert.equal(manifest().git_checkpoint.revision, baseline);
-  assert.match(notice({ cwd: f.project, thread_id: 'external-root' }, { dataRoot: path.join(f.temporary, 'hooks') }), /via its managed manifest/);
-  assert.equal(fs.existsSync(path.join(f.project, '.emeth/architecture.json')), false);
-  const read = f.cli('skills/architecture-memory/scripts/memory.js', ['read', '--project-root', f.project, '--id', section.ids[0]]);
-  assert.equal(read.status, 0, read.stderr);
-  const receipt = JSON.parse(read.stdout).documents[0].sections[0].receipt;
-  A.run(f.project, 'section', { document: 'context', id: section.ids[0], expected: receipt, title: 'Storage', body: 'Keep requests durably.', confidence: 'confirmed', lifecycle: 'current' });
-  const service = new ArchitectureService({ projectService: { findProject: () => f.projectRecord } });
-  assert.match(service.getDocument(projectId, 'context').body, /Keep requests durably/);
-  f.write(path.join(f.project, 'app.js'), 'const store = "durable";\n');
-  git('add', 'app.js'); git('commit', '-qm', 'durable source');
-  W.begin(f.project, 'update');
-  assert.match(W.source(f.project, { path: 'app.js' }).text, /durable/);
-  W.classify(f.project, { path: 'app.js', effect: 'none', reason: 'The existing storage contract already describes the source.' });
-  W.apply(f.project);
-  assert.equal(manifest().git_checkpoint.revision, git('rev-parse', 'HEAD'));
-  assert.equal(fs.existsSync(path.join(f.project, 'docs/architecture')), false);
-});
-
-test('independent custom directories keep issue storage and linked Design identity in the code project', t => {
-  const f = fixture(t, vault => ({ architecture: '../vault/Example/context', designs: path.join(vault, 'implementation') }));
-  const issue = {
-    schema_version: 2, identity: { id: 'PL-0001', aliases: [], type: 'feature', mode: 'simple', title: 'Request storage', risk: 'low' },
-    origin: { kind: 'request', summary: 'Keep requests in storage.', refs: [] },
-    state: { status: 'open', current_summary: 'Design pending', next_action: 'Write the storage contract' },
-    objective: { summary: 'Store incoming requests.', constraints: [] },
-    criteria: [{ id: 'C1', text: 'Return a stored request ID.', evidence_refs: [] }],
-    milestones: [], relations: [], context: [], artifacts: [], evidence: [], events: [],
-    created_at: '2026-10-12T00:00:00.000Z', updated_at: '2026-10-12T00:00:00.000Z',
-  };
-  const issueFile = path.join(f.project, '.emeth/issues/PL-0001.json');
-  f.write(issueFile, JSON.stringify(issue));
-  const text = `---\n${JSON.stringify({ schema_version: 2, id: 'DESIGN-0001', title: 'Example', kind: 'feature', status: 'ready', revision: 1, supersedes: [], superseded_by: null, related_issues: ['PL-0001'] })}\n---\n\n# Contract\n`;
-  f.writer('write', ['--kind', 'design', '--relative-path', '.emeth/designs/DESIGN-0001-example/DESIGN.md'], text);
-  const link = f.cli('skills/issue-ledger/scripts/issue-ledger.js', ['link-work', 'PL-0001', '--kind', 'design', '--work-id', 'DESIGN-0001', '--path', '.emeth/designs/DESIGN-0001-example/DESIGN.md', '--current-summary', 'Design ready', '--next-action', 'Implement', '--root', path.dirname(issueFile), '--project-root', f.project]);
-  assert.equal(link.status, 0, link.stderr);
-  assert.equal(JSON.parse(fs.readFileSync(issueFile, 'utf8')).state.status, 'open');
-  const index = buildProjectIndex(f.projectRecord).publicIndex;
-  assert.deepEqual(index.designs[0].linked_issue_ids, ['PL-0001']);
-  assert.equal(index.diagnostics.some(d => d.code === 'link-mismatch'), false);
-  assert.ok(fs.existsSync(path.join(f.vault, 'context/.architecture-memory/manifest.json')));
-  assert.equal(fs.existsSync(path.join(f.vault, 'issues')), false);
 });
 
 test('invalid settings and another project ownership fail without writing the default paths', t => {

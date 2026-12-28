@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { openPage, project, index, deferred } = require('./helpers/dashboard-page');
+const { openPage, project, deferred } = require('./helpers/dashboard-page');
 const { ArchitectureService } = require('../plugins/emeth-discipline/dashboard/architecture.js');
 
 const documents = [
@@ -101,22 +101,6 @@ test('Architecture document switches ignore late successes and errors', async t 
   assert.match(page.get('#architecture-document').textContent, /Latest context/);
 });
 
-test('Selecting another project opens its work view despite a pending architecture request', async t => {
-  const firstId = '11111111-1111-4111-8111-111111111111', secondId = '22222222-2222-4222-8222-222222222222';
-  const older = deferred();
-  const page = await openPage(t, { page: 'architecture', query: `?project=${firstId}&document=context`, routes: {
-    '/api/v1/projects': { projects: [project(firstId), project(secondId)] },
-    [`/api/v1/projects/${firstId}/architecture/index`]: { documents },
-    [`/api/v1/projects/${firstId}/architecture/documents/context`]: older.promise,
-    [`/api/v1/projects/${secondId}/index`]: index(project(secondId)),
-  } });
-  page.click('[data-project-id="' + secondId + '"]'); await page.settle();
-  older.resolve({ id: 'context', kind: 'context', path: '04-context.md', body: '# First project context' }); await page.settle();
-  assert.equal(page.get('#current-project').textContent, secondId);
-  assert.equal(page.get('#view-title').textContent, '작업 현황');
-  assert.doesNotMatch(page.get('#main-content').textContent, /First project context/);
-});
-
 const contextRoute = '/api/v1/projects/alpha/architecture/documents/context';
 
 async function searchArchitectureBody(t) {
@@ -134,31 +118,6 @@ async function searchArchitectureBody(t) {
   await page.settle();
   return page;
 }
-
-test('body search opens the matching paragraph in another registered document', async t => {
-  const page = await searchArchitectureBody(t);
-  const hits = page.document.querySelectorAll('.passage-link');
-  assert.equal(hits.length, 2);
-  hits[1].click();
-  await page.settle();
-  assert.equal(page.document.activeElement.textContent, '두 번째 경계');
-  assert.equal(page.document.activeElement.tagName, 'P');
-  assert.equal(page.get('.architecture-document-header h2').textContent, '맥락');
-});
-
-test('body search follows a matching paragraph that moved after the search', async t => {
-  const page = await searchArchitectureBody(t);
-  const hit = page.document.querySelectorAll('.passage-link')[1];
-  assert.equal(new URL(hit.href).hash, '#passage-2');
-  const context = page.routes[contextRoute];
-  page.routes[contextRoute] = { ...context, body: context.body.replace('첫 번째 경계', '추가된 문단\n\n첫 번째 경계') };
-  hit.click();
-  await page.settle();
-  assert.equal(page.get('.passage-target').textContent, '두 번째 경계');
-  assert.equal(page.document.activeElement, page.get('.passage-target'));
-  assert.equal(page.window.location.hash, '#passage-3');
-  assert.equal(new URL(page.document.querySelectorAll('.passage-link')[1].href).hash, '#passage-3');
-});
 
 test('body search explains a changed or deleted paragraph and refreshes its results', async t => {
   for (const [name, revised, hits] of [

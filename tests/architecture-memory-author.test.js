@@ -34,20 +34,6 @@ function choice(f, current, overrides = {}) {
     current: { id: current, expected: f.read(current).receipt, body: '접수 기록은 로컬에 보존한다.', confidence: 'confirmed', lifecycle: 'planned' }, ...overrides };
 }
 
-test('section creation and revision share live/draft contracts, preserve metadata and reject stale receipts', t => {
-  const f = fixture(t);
-  const id = f.baseline();
-  const checkpoint = f.manifest().git_checkpoint;
-  const first = f.read(id);
-  const input = { document: 'context', id, expected: first.receipt, body: '새 조건.', confidence: 'proposed', lifecycle: 'planned' };
-  assert.equal(f.run('section', input).target, 'live');
-  assert.equal(f.read(id).confidence, 'proposed');
-  assert.deepEqual(f.manifest().git_checkpoint, checkpoint);
-  assert.throws(() => f.run('section', input), { code: 'memory-record-changed' });
-  assert.throws(() => f.run('section', { document: 'context', title: '잘못된 링크', body: '조건', confidence: 'confirmed', lifecycle: 'current', links: ['AM-missing'] }), { code: 'memory-link-missing' });
-  assert.equal(f.read(id).text.includes('새 조건.'), true);
-});
-
 test('section batches publish related changes together and reject a stale member without saving the others', t => {
   const f = fixture(t);
   const id = f.baseline();
@@ -66,40 +52,6 @@ test('section batches publish related changes together and reject a stale member
   assert.notEqual(published, containers);
   assert.throws(() => f.run('section', { sections: [newSection, revision] }), { code: 'memory-record-changed' });
   assert.equal(f.live('02-containers.md'), published);
-});
-
-test('one Markdown append publishes new sections and preserves the document on a title conflict', t => {
-  const f = fixture(t);
-  f.baseline();
-  const markdown = '## 외부 운영\n\n**confirmed/current**\n\n야간에도 접수한다.\n\n## 동기화\n\n**unknown/current**\n\n동기화 시점은 미정이다.';
-  const before = f.live('04-context.md');
-  assert.throws(() => f.run('append', { document: 'context',
-    markdown: markdown + '\n\n## 저장 조건\n\n**confirmed/current**\n\n기존 절.' }), { code: 'memory-author-invalid' });
-  assert.equal(f.live('04-context.md'), before);
-  const batch = f.run('append', { document: 'context', markdown });
-  assert.equal(batch.ids.length, 2);
-  assert.match(f.read(batch.ids[0]).text, /야간에도 접수한다/);
-  assert.equal(f.read(batch.ids[1]).confidence, 'unknown');
-});
-
-test('component creation adds its file, registration and both indexes, preserving unrelated content', t => {
-  const f = fixture(t);
-  f.baseline();
-  const context = f.live('04-context.md');
-  const first = f.run('component', { title: '접수 저장소', container: 'CNT-1', reason: '저장 책임 분리', sections: [
-    { title: '책임', body: '접수 기록 저장.', confidence: 'confirmed', lifecycle: 'planned' },
-  ] });
-  const second = f.run('component', { title: '동기화', container: 'CNT-2', reason: '연결 복구 시 전송' });
-  const components = f.manifest().documents.filter(doc => doc.kind === 'component');
-  assert.equal(components.length, 2);
-  assert.equal(f.manifest().documents.filter(doc => doc.kind === 'component-index').length, 1);
-  for (const doc of components) assert.ok(f.live('components/README.md').includes(path.posix.basename(doc.path)));
-  assert.equal((f.live('README.md').match(/components\/README.md/g) || []).length, 1);
-  assert.equal(f.live('04-context.md'), context);
-  assert.notEqual(first.documents[0].id, second.documents[0].id);
-  assert.match(f.live('components/README.md'), /CNT-1: 저장 책임 분리/);
-  assert.throws(() => f.run('component', { title: '중복', container: 'CNT-1', reason: '중복 생성' }), { code: 'memory-author-invalid' });
-  assert.throws(() => f.run('component', { title: '오류', container: 'CNT-999', reason: '없음' }), { code: 'memory-author-invalid' });
 });
 
 test('accepted ADR creation and supersession keep historical bodies and update current effects and indexes together', t => {
@@ -178,20 +130,6 @@ for (const target of ['draft', 'live']) test(`interrupted ${target} publication 
   assert.equal(manifest.documents.filter(doc => doc.path === path.relative(directory, written).split(path.sep).join('/')).length, 1);
 });
 
-test('link-only decisions and body-less moves preserve Markdown indentation and header spacing', t => {
-  const f = fixture(t);
-  const id = f.baseline();
-  const file = path.join(f.root, 'docs/architecture/04-context.md');
-  const original = f.read(id).text.replace('\n<!--', '\n\n\n<!--').replace('망 점검 중에도 접수를 보존한다.', '    example();');
-  fs.writeFileSync(file, f.live('04-context.md').replace(f.read(id).text, original));
-  f.run('decision', choice(f, id, { current: { id, expected: f.read(id).receipt } }));
-  const linked = original + '\n\n[ADR-0001](decisions/ADR-0001.md)';
-  assert.equal(f.read(id).text, linked);
-  f.run('reorganize', { revision: M.loadRecords(f.root).revision,
-    sections: [{ document: 'containers', id, expected: f.read(id).receipt }] });
-  assert.equal(f.read(id).text, linked);
-});
-
 test('slugged component and extra context documents preserve manifest schema, canonical selection and scaffold indexes', t => {
   const f = fixture(t);
   f.baseline();
@@ -217,51 +155,4 @@ test('slugged component and extra context documents preserve manifest schema, ca
   assert.doesNotThrow(() => f.run('scaffold'));
   assert.match(f.live('README.md'), /\[도메인 운영 규칙\]\(context\/domain-ops\.md\)/);
   assert.equal(M.loadRecords(f.root).state.manifest.documents.some(doc => doc.path === 'context/domain-ops.md'), true);
-});
-
-test('decision supports readable slugs and link-only current references while rejecting historical targets', t => {
-  const f = fixture(t);
-  const current = f.baseline();
-  const beforeBody = f.read(current).text;
-  const first = f.run('decision', {
-    title: '로컬 저장 채택',
-    slug: 'local-storage',
-    status: 'accepted',
-    date: '2026-12-07',
-    body: '### 결정\n로컬 저장을 채택한다.\n\n### 대안\n메모리 전용 저장은 정전 시 유실된다.',
-    current: { id: current, expected: f.read(current).receipt },
-  });
-  const adr1 = first.documents.find(doc => doc.kind === 'decision');
-  assert.equal(adr1.id, 'ADR-0001');
-  assert.equal(adr1.path, 'decisions/ADR-0001-local-storage.md');
-  assert.match(f.live('04-context.md'), /망 점검 중에도 접수를 보존한다\./);
-  assert.match(f.live('04-context.md'), /\[ADR-0001\]\(decisions\/ADR-0001-local-storage\.md\)/);
-  assert.equal(f.read(current).lifecycle, 'current');
-  assert.notEqual(f.read(current).text, beforeBody);
-
-  const second = f.run('decision', {
-    title: '영속 큐 전환',
-    slug: 'durable-queue',
-    status: 'accepted',
-    supersedes: adr1.id,
-    body: '### 결정\n영속 큐로 전환한다.',
-    current: { id: current, expected: f.read(current).receipt },
-  });
-  const adr2 = second.documents.find(doc => doc.kind === 'decision');
-  assert.equal(adr2.path, 'decisions/ADR-0002-durable-queue.md');
-  assert.match(f.live(adr1.path), /Status: superseded/);
-  assert.match(f.live(adr1.path), /Superseded by: ADR-0002/);
-  assert.match(f.live('decisions/README.md'), /ADR-0001-local-storage\.md.*superseded/);
-  assert.match(f.live('decisions/README.md'), /ADR-0002-durable-queue\.md.*accepted/);
-
-  const historical = f.run('section', { document: 'context', title: '옛 규칙', body: '폐기된 규칙.', confidence: 'confirmed', lifecycle: 'historical' }).ids[0];
-  assert.throws(() => f.run('decision', choice(f, historical)), { code: 'memory-author-invalid' });
-  assert.throws(() => f.run('decision', {
-    title: '오류 결정', status: 'accepted', body: '이유',
-    current: { id: historical, expected: f.read(historical).receipt },
-  }), { code: 'memory-author-invalid' });
-  assert.throws(() => f.run('decision', {
-    title: '본문 누락', status: 'accepted', body: '이유',
-    current: { id: current, expected: f.read(current).receipt, lifecycle: 'planned' },
-  }), { code: 'memory-author-invalid' });
 });

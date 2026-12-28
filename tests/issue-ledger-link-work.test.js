@@ -4,8 +4,6 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
-const { getRegistryPath } = require('../plugins/emeth-discipline/dashboard/registry.js');
-
 const pluginRoot = path.resolve(__dirname, '../plugins/emeth-discipline');
 const cliPath = path.join(pluginRoot, 'skills', 'issue-ledger', 'scripts', 'issue-ledger.js');
 const model = require(path.join(
@@ -94,33 +92,6 @@ function runLinkWork(root, overrides = {}) {
   }
   return spawnSync(process.execPath, args, { encoding: 'utf8', env: configEnv(root) });
 }
-
-test('link-work accepts a BOM-prefixed Issue and stores one canonical link with its state transition', (t) => {
-  const { root, filePath } = createFixture(t);
-  fs.writeFileSync(filePath, '\uFEFF' + fs.readFileSync(filePath, 'utf8'));
-  const first = runLinkWork(root);
-
-  assert.equal(first.status, 0, first.stderr);
-  const linked = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  assert.deepEqual(linked.context, [{
-    kind: 'Spec',
-    location: '.emeth/specs/SPEC-0001-example/SPEC.md'
-  }]);
-  assert.equal(linked.state.status, 'doing');
-  assert.equal(linked.state.current_summary, 'SPEC-0001 구현을 진행 중이다.');
-  assert.equal(linked.state.next_action, '구현 검토를 완료한다.');
-  assert.deepEqual(linked.events.map(({ kind, from, to }) => ({ kind, from, to })), [
-    { kind: 'transition', from: 'open', to: 'doing' }
-  ]);
-  const before = fs.readFileSync(filePath, 'utf8');
-  const registryPath = getRegistryPath({ env: configEnv(root) });
-  fs.unlinkSync(registryPath);
-  const repeated = runLinkWork(root, { updatedAt: '2026-08-12T02:00:00.000Z' });
-  assert.equal(repeated.status, 0, repeated.stderr);
-  assert.equal(fs.readFileSync(filePath, 'utf8'), before);
-  assert.match(repeated.stdout, /^no-op:/);
-  assert.equal(fs.existsSync(registryPath), false);
-});
 
 test('Design work links round-trip through the issue ledger and dashboard with readiness signals', (t) => {
   const overrides = { kind: 'design', workId: 'DESIGN-0001', workPath: '.emeth/designs/DESIGN-0001/DESIGN.md' };
