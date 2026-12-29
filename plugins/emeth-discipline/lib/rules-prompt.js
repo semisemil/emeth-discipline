@@ -155,8 +155,8 @@ function composeEmethPrompt(options = {}) {
   const baseline = resolved.replace(AUDIENCE_BLOCK, (_match, reader, content) => reader === audience ? content : '');
   const skills = baseline.includes('{{explicit-only-skills}}') ? publicSkills(pluginRoot) : [];
   let withSkills = baseline.replaceAll('{{explicit-only-skills}}', () => formatExplicitOnlySkills(skills));
-  // Codex can list only names and paths. Supply the entry descriptions verbatim, without classifying the request.
-  if (host === 'codex') {
+  // Surface the main entry skills without classifying the user's request in the hook.
+  if (host === 'codex' || host === 'claude') {
     const entries = skills.filter(s => ['request', 'intent'].includes(s.name) && !s['disable-model-invocation']);
     if (entries.length) withSkills += '\n## Skill descriptions\n\n' + entries.map(s => `- emeth-discipline:${s.name}: ${s.description}`).join('\n');
   }
