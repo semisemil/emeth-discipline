@@ -81,6 +81,7 @@ Comment only on non-obvious intent.
 ## Tests
 
 Test public outcomes against independent expectations.
+Check failed expectations against the contract before editing code or tests.
 For bug repro or test isolation, read `references/tests.md`.
 
 <!-- claude-only -->
