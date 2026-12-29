@@ -5,7 +5,7 @@
     "lib/document-roots.js": "b64c3eb0cccbb45f5c8a1d3e5913db73750c9f5b0cdb051811d2a6daab3b1e0a",
     "lib/file-lock.js": "4d9617c972764cd07919c4f59c233a37567445d70450d31900cea4021141b38d",
     "lib/host.js": "6ea1422fdb4a8a418ee016fd4769d01f4a5e494357dc17441c88857b131c3f11",
-    "lib/rules-prompt.js": "947aba61933d7e858e4e23ea84469e1d38c31afe7c875038ed3e13aa1b65061b",
+    "lib/rules-prompt.js": "b7fa529a28f9abc5ba2efc64df4ace4e27947941539fd87763086452afc6cd91",
     "lib/rules-runtime.js": "a3a8334b4701fdba2c414bbb8b7ce22f235a9b9a8676ed3a7862dd747cc4e924",
     "lib/rules-state.js": "636afa25b49dc5c7f475405db37546a60fb1adb2278798089c4e585b64e6c3e0",
     "lib/settings.js": "80e14975f9c8a1184ad72ebf7a5b979e2d4b6e590bf8f453aa7a71afcfbebd3a",
