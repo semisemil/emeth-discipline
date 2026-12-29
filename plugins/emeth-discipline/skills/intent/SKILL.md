@@ -1,7 +1,6 @@
 ---
 name: intent
-description: "Interview to resolve abstract goals or missing behavior even when the user has decided what to build."
-when_to_use: "The intended experience, tradeoffs or constraints need exploration beyond a local choice."
+description: "Interview to resolve abstract goals, missing behavior or tradeoffs beyond a local choice, even when the target is decided."
 ---
 
 # Intent

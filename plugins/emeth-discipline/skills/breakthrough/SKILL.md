@@ -1,7 +1,6 @@
 ---
 name: breakthrough
 description: "Explicit request only: reframe a problem and agree on a direction."
-when_to_use: "The user selects a search for a breakthrough."
 disable-model-invocation: true
 ---
 

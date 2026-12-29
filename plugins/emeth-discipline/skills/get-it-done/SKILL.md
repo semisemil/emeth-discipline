@@ -1,7 +1,6 @@
 ---
 name: get-it-done
-description: "Coordinate delivery when requested or when dependencies between outcomes, roles or checkpoints need orchestration."
-when_to_use: "Coordinate dependent work or carry out an explicitly assigned plan."
+description: "Coordinate delivery when requested, execute an assigned plan, or orchestrate dependent outcomes, roles and checkpoints."
 ---
 
 # Get It Done

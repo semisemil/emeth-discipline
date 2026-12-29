@@ -1,7 +1,6 @@
 ---
 name: request
-description: "Default entry for general work requests, including clear requests to implement, add features, fix or refactor code. Excludes standalone reviews and interviews."
-when_to_use: "Intake for a new task or agreement on its scope and completion. Direct specialist requests go to the relevant skill."
+description: "Default entry for general work (implement, add, fix, refactor) to agree scope and completion; excludes standalone reviews, interviews or direct specialist asks."
 ---
 
 # Request

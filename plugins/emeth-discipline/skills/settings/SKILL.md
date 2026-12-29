@@ -1,8 +1,7 @@
 ---
 name: settings
-when_to_use: "Explicit request only: view or change Emeth settings, or manage the dashboard."
 disable-model-invocation: true
-description: "Explicit request only: view or change Emeth settings such as the dashboard inbox and automatic work recording, or register a project and manage the dashboard server."
+description: "Explicit request only: view or change Emeth settings, automatic work recording, project registration and the dashboard."
 argument-hint: "[status] | inbox on|off | records on|off | language ko|off | dashboard add|open|status|stop"
 ---
 

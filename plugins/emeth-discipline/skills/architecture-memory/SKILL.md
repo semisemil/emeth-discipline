@@ -1,7 +1,6 @@
 ---
 name: architecture-memory
-description: "Retrieve project meanings and decisions, and record durable context established in conversation in connected architecture documents."
-when_to_use: "Durable architecture context or incomplete lookups."
+description: "Retrieve project meanings and decisions or record durable context in connected architecture docs."
 ---
 
 # Architecture Memory

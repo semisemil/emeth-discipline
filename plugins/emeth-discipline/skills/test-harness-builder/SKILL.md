@@ -1,7 +1,6 @@
 ---
 name: test-harness-builder
-description: "Build or repair test infrastructure with E2E, property-based and differential tests as needed."
-when_to_use: "Missing or unusable test infrastructure."
+description: "Build or repair missing or unusable test infrastructure (E2E, property-based, differential)."
 ---
 
 # Test Harness Builder

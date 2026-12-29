@@ -1,7 +1,6 @@
 ---
 name: architecture-audit
-description: "Diagnose why code is hard to change, prioritize structural improvements or manage project design preferences."
-when_to_use: "Assess the structural impact of changed code, diagnose maintenance problems or manage project design preferences."
+description: "Diagnose structural friction, audit change impact, prioritize improvements, or manage project design preferences."
 ---
 
 # Architecture Audit

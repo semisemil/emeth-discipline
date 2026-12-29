@@ -1,7 +1,7 @@
 ---
 name: sharpen
 disable-model-invocation: true
-description: "Explicit request only: strengthen task execution by establishing expert methods, tools and procedures first, executing and verifying with external tools, and selectively consulting independent disciplinary perspectives."
+description: "Explicit request only: establish expert methods and tools first, verify externally, and consult independent perspectives when needed."
 ---
 
 # Sharpen

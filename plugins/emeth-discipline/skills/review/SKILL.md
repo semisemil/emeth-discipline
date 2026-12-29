@@ -1,7 +1,6 @@
 ---
 name: review
-description: "Review requirements, designs, code, documents or UI. Audit complexity, verify structural refactors (refactor-proof) and check source equivalence (exact-port)."
-when_to_use: "Review completed changes, assess a requested target or help with authorized cleanup, refactoring or ports."
+description: "Review requirements, designs, code, docs or UI; audit complexity and cleanup, verify refactors (refactor-proof) and ports (exact-port)."
 ---
 
 # Review

@@ -1,6 +1,5 @@
 ---
 name: rules
-when_to_use: "Injected automatically by hooks; do not invoke directly."
 disable-model-invocation: true
 user-invocable: false
 description: "Internal Emeth baseline rules injected automatically by hooks; do not invoke directly."

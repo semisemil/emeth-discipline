@@ -1,7 +1,6 @@
 ---
 name: architecture-memory-manage
-description: "Initialize architecture documents, reconcile them with committed code changes, or reorganize them for better retrieval when that work is requested."
-when_to_use: "Requested initialization, commit reconciliation or reorganization of architecture documents."
+description: "Initialize, reconcile with committed changes, or reorganize architecture documents on request."
 ---
 
 # Architecture Memory Management

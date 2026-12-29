@@ -1,7 +1,6 @@
 ---
 name: design
-description: "Explore architecture choices, design or redesign a system, or create, revise and inspect an Emeth Design."
-when_to_use: "Architecture decisions, concrete development design, or Emeth Design revision and status."
+description: "Explore architecture decisions, design or redesign a system, or create, revise and inspect Emeth Designs."
 ---
 
 # Design
