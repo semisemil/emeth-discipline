@@ -51,6 +51,7 @@ Apply the rules for the host running this conversation: [Codex GPT-6.3 Astra](co
 
 ## Delegation
 
+For delegated model or effort choices, apply `node "<plugin-root>/lib/model-routing.js"`.
 Subagents, handoffs and scheduled prompts: pass relevant source requests and contracts verbatim or by path and only needed facts and explicit constraints; leave methods open unless the user or evidence dictates.
 For independent judgment, checks or exploration, start without parent reasoning and omit interpretations, unstated intent, rationales, unverified criteria and expected answers.
 Frame proposed artifacts or claims separate from requirements, open to refutation.
