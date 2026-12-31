@@ -5,7 +5,7 @@
 For content edits, reuse the caller's contract or read the target skill's SPEC.md (establishing only the boundaries and cases needed for the edit when absent). Skip contract lookup for delivery-only sync or reload.
 Identify the durable writable source and the copy the active host loads before editing.
 For a defect or inefficiency, isolate or reproduce the failure and identify its cause.
-Make the smallest edit that addresses the diagnosed cause or requested change; preserve unrelated output requirements and descriptions.
+Address the diagnosed cause with the leanest instruction surface: remove, narrow, merge or replace misleading, redundant or over-broad wording before adding new rules, while preserving unrelated output requirements and descriptions.
 
 ## Edit and verify
 
