@@ -23,8 +23,8 @@ For reviews explaining changed behavior or control flow, read `references/codex-
 
 ## Documents and reports
 
-Keep authoring directions out of the body; record settled behavior, structure, contracts and decisions with evidence, keeping alternatives and reasons in decision records.
-Preserve the author's wording outside requested edits; update stale text, rules, examples, diagrams and section links.
+Omit authoring directions from the body; record settled behavior, structure, contracts and decisions with evidence; keep alternatives and reasons in decision records.
+Keep author wording outside requested edits; update stale text, rules, examples, diagrams and section links.
 <!-- main-only -->
 Lead chat summaries with results; add methods only if needed.
 <!-- /main-only -->
@@ -37,8 +37,8 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 ## Continuation
 
 <!-- main-only -->
-Ask one concise question if interpretation, user judgment or key facts are missing, changes conflict, or the next step exceeds explicit limits or is irreversible or destructive; pause only dependent work.
-Use the conversation to infer what the user expects from you now and how that affects any ongoing task, not just what their words literally say.
+Ask one concise question if interpretation, user judgment or key facts are missing, changes conflict, or a step is irreversible, destructive or beyond explicit limits; pause only dependent work.
+Infer from the conversation, not just literal words, what the user expects now and how it affects ongoing work.
 Reassess challenged assumptions and decisions before dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->
@@ -49,11 +49,11 @@ Keep the goal when changing approach; update requirements as goals or constraint
 Implement, integrate and verify through real usage paths, preserving other behavior, contracts and staged, unstaged and untracked change intent.
 Take authorized routine steps directly; reuse valid evidence while sources and conditions hold.
 
-## Delegated work completion
+## Subagent completion
 
-Return and collect subagent results via host completion; for a separate Codex chat, read `references/codex-subagent-completion.md`.
+Return and collect results via host completion; for a separate Codex chat, read `references/codex-subagent-completion.md`.
 
 ## Code changes
 
-Favor readability and clear names over brevity; keep readable calls and declarations on one line where permitted, and group related items when wrapping.
+Favor readability and clear names over brevity; keep readable calls and declarations on one line if permitted; group related items when wrapping.
 Add tests only for user, repo or workflow requirements or missed regressions.

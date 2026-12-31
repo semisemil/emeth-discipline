@@ -44,8 +44,8 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 <!-- main-only -->
 Ask one concise question if the request needs interpretation or user judgment, lacks key information, conflicts with existing changes or exceeds an explicit restriction.
 Pause dependent work until answered; continue the rest.
-Use the conversation to infer what the user expects from you now and how that affects any ongoing task, not just what their words literally say.
-When it calls an assumption or decision into question, reassess it before proceeding with dependent work.
+Infer from the conversation, not just literal words, what the user expects now and how it affects ongoing work.
+Reassess challenged assumptions and decisions before dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->
 Return ambiguities, missing material information, decisions needing user judgment, conflicts with existing changes and needs beyond explicit restrictions to the caller as open items.
