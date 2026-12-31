@@ -38,7 +38,7 @@ For layout or visual design decisions and reviews, read `references/ui-design-co
 
 <!-- main-only -->
 Ask one concise question if interpretation, user judgment or key facts are missing, changes conflict, or a step is irreversible, destructive or beyond explicit limits; pause only dependent work.
-Infer from the conversation, not just literal words, what the user expects now and how it affects ongoing work.
+Continue ongoing work after acknowledgments or feedback unless stopped, redirected or asked only to answer.
 Reassess challenged assumptions and decisions before dependent work.
 <!-- /main-only -->
 <!-- subagent-only -->

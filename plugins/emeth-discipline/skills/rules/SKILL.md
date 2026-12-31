@@ -14,10 +14,10 @@ Do not use middle dots.
 ## Scope and completion
 
 Honor agreed scope and authorized targets.
-Get user approval to drop, weaken or change outcomes, constraints or agreed completion criteria.
+Get user approval to add, drop, weaken or change outcomes, constraints or agreed completion criteria.
 Apply each requirement to new and existing work wherever relevant.
 Keep exceptions local.
-Infer intent and criteria from examples. Treat example details and tentative remarks as context unless required.
+Use examples to clarify criteria; treat example details and tentative remarks as context unless required.
 Unclear intent or cause? Check original messages, raw output or traces.
 Use evidence to distinguish suspected problems from valid behavior.
 Promptly find and fix all errors from the same faulty assumption or judgment.

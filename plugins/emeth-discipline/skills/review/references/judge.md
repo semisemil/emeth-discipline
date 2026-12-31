@@ -9,6 +9,7 @@ When assigned a regression path, use it to reproduce material defects through th
 ## Design review judge
 
 Apply [Design document form](../../design/references/document-form.md) and [Design status](../../design/references/document-status.md) to verify content selection, hierarchy, readability, consistency and readiness across the complete document set.
+Challenge unrequested mechanisms, layers or controls beyond the agreed scope and superseded draft premises carried over from older files.
 
 ## Boundaries and handoff
 
