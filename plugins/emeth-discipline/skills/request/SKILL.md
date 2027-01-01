@@ -1,6 +1,6 @@
 ---
 name: request
-description: "Default entry for general work (implement, add, fix, refactor) to agree scope and completion; excludes standalone reviews, interviews or direct specialist asks."
+description: "Default for general work (implement, add, fix, refactor): agree scope and completion. Excludes standalone reviews, interviews and direct specialist asks."
 ---
 
 # Request
@@ -9,7 +9,7 @@ Handle direct explanation, review, design and status requests without general in
 
 ## Brief
 
-Use the conversation, prior decisions and relevant sources. Ask only about unresolved choices that change scope or completion. For a local gap ask directly. Proceed without questions when the request settles the work.
+Use the conversation, prior decisions and relevant sources. Ask only about unresolved choices that change scope or completion. Ask directly about a bounded, self-contained choice. Proceed without questions when the request settles the work.
 
 - **Purpose:** users, problem, desired change and any explicitly chosen solution.
 - **Scope:** outcomes, boundaries, constraints, priorities, dependencies and deliverable formats that matter. Separate user decisions from delegated choices.

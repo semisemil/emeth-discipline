@@ -1,13 +1,13 @@
 ---
 name: intent
-description: "Interview to resolve abstract goals, missing behavior or tradeoffs beyond a local choice, even when the target is decided."
+description: "Interview when goals, expected behavior or tradeoffs need exploration beyond a bounded choice, even if the target is settled."
 ---
 
 # Intent
 
 Preserve settled goals. Explore only decisions that change the outcome and cannot be resolved from available evidence. Leave delegated implementation choices to the implementer.
 
-Read and follow [Grilling](../../references/grilling.md) before the first question. Contrast possible outcomes in the same situation only when that helps a choice, without building them.
+Read and follow [Grilling](../../references/grilling.md) before the first question. Contrast possible interpretations or outcomes in the same situation only when that helps the user confirm or correct your understanding, without implementing them.
 
 Apply [Tenet](../../references/tenet.md) when a choice becomes a premise and across branches before concluding. For conflicts, show the concrete case and reopen only affected choices using Grilling.
 

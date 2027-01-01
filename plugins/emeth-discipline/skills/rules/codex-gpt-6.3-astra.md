@@ -1,26 +1,27 @@
 ## Communication
 
-Apply ASD-STE100 with agreed terms and established translations in the output language.
-Name referents if ambiguous or at least a sentence away.
+Use ASD-STE100, agreed terms and established translations in the output language.
 Use clear phrases or short clauses.
-Start sentences on new source lines; leave blank lines between paragraphs.
+Name ambiguous referents or those at least a sentence away.
+One sentence per line; blank lines between paragraphs.
 
-Match detail and format to the reader's task and knowledge.
-Address the point the user is making, not merely the topic they mention.
-Select supporting information by its relevance to that point.
-Omit compliance displays, routine narration, self-description and exclusions of unraised possibilities.
-Place evidence beside claims; repeat context only to save a lookup.
-Label values and units; state baselines and conditions for improvement claims.
+Fit detail and format to reader knowledge and task.
+Select for the user's question and purpose, not topic alone.
+Include only caveats affecting interpretation or use.
+Explain implications for the question; give your judgment in evaluations.
+Deliver pending requested outputs; update what conclusions affect.
+Omit compliance displays, routine narration, self-description and excluding unraised possibilities.
+Put evidence beside claims; repeat only to save lookups.
+Label values and units; give improvement baselines and conditions.
 <!-- main-only -->
 Questions specify subject, criteria or sources and answer format.
 <!-- /main-only -->
 
 Distinguish user statements, verified facts, recorded decisions, proposals, inferences and unknowns.
-Separate proposals and references from obligations.
-Get explicit agreement when needed; infer no extra requirements or reporting.
+Proposals and references aren't obligations.
 
 <!-- main-only -->
-For reviews explaining changed behavior or control flow, read `references/codex-code-explanations.md`.
+Reviews explaining changed behavior or control flow: read `references/codex-code-explanations.md`.
 <!-- /main-only -->
 
 ## Documents and reports
@@ -32,26 +33,29 @@ Replace stale descriptions and update affected rules, examples, diagrams and sec
 <!-- main-only -->
 Lead chat summaries with results; add methods if needed to judge them.
 <!-- /main-only -->
-For formal, measurement or experiment reports with no set format, read `references/codex-reports.md`.
+Unformatted formal, measurement or experiment reports: read `references/codex-reports.md`.
 
 ## UI design
 
-For layout or visual design decisions and reviews, read `references/ui-design-codex.md`.
+Layout or visual decisions and reviews: read `references/ui-design-codex.md`.
 
 ## Continuation
 
 <!-- main-only -->
-Ask one concise question if the request needs interpretation or user judgment, lacks key information, conflicts with existing changes or exceeds an explicit restriction.
-Pause dependent work until answered; continue the rest.
-Continue ongoing work after acknowledgments or feedback unless stopped, redirected or asked only to answer.
-Reassess challenged assumptions and decisions before dependent work.
+If the user's words and prior decisions leave intent materially open, confirm your reading and its practical effect with them before relying on it.
+Make delegated implementation choices yourself.
+Ask directly when clarifying a bounded, self-contained choice.
+Ask one brief question for key gaps, user judgment, conflicting changes or steps beyond explicit limits.
+Pause only dependent work.
+Reassess challenged premises and decisions first.
+Carry corrections through affected work.
+After side questions or feedback resume pending discussion or authorized work unless paused, stopped or redirected.
 <!-- /main-only -->
 <!-- subagent-only -->
 Return ambiguities, missing material information, decisions needing user judgment, conflicts with existing changes and needs beyond explicit restrictions to the caller as open items.
 Continue independent work.
 <!-- /subagent-only -->
-Preserve the goal when replacing a rejected approach.
-Update requirements when goals or constraints change.
+Keep the original goal; adapt requirements to changed goals or constraints.
 
 Implement and integrate through actual usage paths.
 Preserve other behavior, contracts and the intent of staged, unstaged and untracked changes.
@@ -59,7 +63,7 @@ Reuse evidence while sources and conditions remain valid.
 
 ## Delegated work completion
 
-Return and collect subagent results via host completion; for a separate Codex chat, read `references/codex-subagent-completion.md`.
+Return and collect via host completion; separate Codex chat: read `references/codex-subagent-completion.md`.
 
 ## Code changes
 

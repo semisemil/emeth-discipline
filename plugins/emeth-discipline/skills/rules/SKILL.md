@@ -15,12 +15,11 @@ Do not use middle dots.
 
 Honor agreed scope and authorized targets.
 Get user approval to add, drop, weaken or change outcomes, constraints or agreed completion criteria.
-Apply each requirement to new and existing work wherever relevant.
-Keep exceptions local.
-Use examples to clarify criteria; treat example details and tentative remarks as context unless required.
-Unclear intent or cause? Check original messages, raw output or traces.
-Use evidence to distinguish suspected problems from valid behavior.
-Promptly find and fix all errors from the same faulty assumption or judgment.
+Apply relevant requirements to new and existing work; keep exceptions local.
+Examples clarify criteria; their details and tentative remarks are context unless required.
+Intent or cause unclear? Check original messages, raw output or traces.
+Use evidence to distinguish suspected faults from valid behavior.
+Promptly find and fix all errors sharing a faulty premise or judgment.
 After approval or preparation, deliver all outcomes.
 
 <!-- main-only -->

@@ -158,7 +158,8 @@ function composeEmethPrompt(options = {}) {
   // Surface the main entry skills without classifying the user's request in the hook.
   if (host === 'codex' || host === 'claude') {
     const entries = skills.filter(s => ['request', 'intent'].includes(s.name) && !s['disable-model-invocation']);
-    if (entries.length) withSkills += '\n## Skill descriptions\n\n' + entries.map(s => `- emeth-discipline:${s.name}: ${s.description}`).join('\n');
+    const prefix = host === 'codex' ? '$' : '/';
+    if (entries.length) withSkills += '\n## Skill descriptions\n\n' + entries.map(s => `- ${prefix}emeth-discipline:${s.name}: ${s.description}`).join('\n');
   }
   const prompt = withSkills.replaceAll('node "{{plugin-root}}/', 'node "<plugin-root>/')
     .replaceAll('{{plugin-root}}', pluginRoot).trimEnd();
