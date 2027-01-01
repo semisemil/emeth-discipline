@@ -30,6 +30,6 @@ Integrate deliverables and check their interactions and combined result against 
 ## Final code review
 
 For code changes, finish the integrated implementation and its tests. Run the initial checks and wait for their results before loading either review skill. Do not prefetch them during planning, editing or verification.
-Then run [review](../review/SKILL.md) with its [slop checks](../review/references/quality/references/code-audit.md) and [architecture-audit](../architecture-audit/SKILL.md) on the same stable result. These two checks can run in parallel.
-Group repairs before handoff; rerun affected checks, the repaired failing cases, and existing passing cases for other callers sharing the same rule, then supply the delta and new evidence. Recheck both verdicts only for judgments invalidated by the change and the affected scope, reusing valid verdicts and evidence. Close the review checklist item only with evidence for behavior and structure on the version being delivered.
+Then run [review](../review/SKILL.md) and [architecture-audit](../architecture-audit/SKILL.md) on the same stable result. These two checks can run in parallel.
+Group repairs from both verdicts before editing; rerun affected checks, the repaired failing cases, and existing passing cases for other callers sharing the same rule, then supply the delta and new evidence. Recheck both verdicts only for judgments invalidated by the change and the affected scope, reusing valid verdicts and evidence. Close the review checklist item only when both verdicts are complete and supported on the version being delivered.
 Report remaining blockers, missing proof and their impact.

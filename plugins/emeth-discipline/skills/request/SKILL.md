@@ -31,5 +31,5 @@ Before editing, collect evidence the change would erase. Reproduce a reported fa
 ## Final code review
 
 For code changes, finish the integrated implementation and its tests. Run the initial checks and wait for their results before loading either review skill. Do not prefetch them during planning, editing or verification.
-Then run [review](../review/SKILL.md) with its [slop checks](../review/references/quality/references/code-audit.md) and [architecture-audit](../architecture-audit/SKILL.md) on the same stable result. These two checks can run in parallel.
-After repairs, rerun affected checks and recheck both verdicts where the result changed. Close the review checklist item only with evidence for behavior and structure on the version being delivered.
+Then run [review](../review/SKILL.md) and [architecture-audit](../architecture-audit/SKILL.md) on the same stable result. These two checks can run in parallel.
+Combine both verdicts before editing. After repairs, rerun affected checks and recheck both verdicts where the result changed. Close the review checklist item only when both verdicts are complete and supported on the version being delivered.

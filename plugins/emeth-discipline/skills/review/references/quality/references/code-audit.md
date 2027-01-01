@@ -9,6 +9,7 @@ Identify what would break or cost more without each suspect layer. If uncertain 
 |---|---|---|
 | Bypass or regression | A supported case loses a required result or effect. Show the entry point, condition, and loss. | An agreed change supersedes the behavior, or the separate path meets its caller's contract. |
 | Pass-through | An intermediate form has no reader or a wrapper adds no behavior. | It serves a boundary, serialization, ownership, lifetime, or compatibility role. |
+| Unnecessary test | Compare with the remaining suite. Show why removing or merging the case loses no required coverage or meaningful regression detection, or why it rejects a valid implementation. | A requirement or distinct failure justifies the test and its upkeep. Similar assertions can exercise different paths. Preserve useful coverage when replacing brittle checks. |
 | Parallel implementation | Name a callable alternative in nearby or shared code that meets the contract, or cite the rule and paths that must change together. | The paths have separate reasons to change or distinct input, timing, error, lifetime, or dependency needs. |
 | Symptom patch | A special case compensates for a shared mechanism. Show how changing the responsible rule would remove the workaround for affected callers. | The difference belongs to this caller or the shared behavior is required elsewhere. |
 | Redundant state | A second source of truth can be derived from authoritative data at the point of use. | A snapshot, independent lifecycle or demonstrated cost justifies storage. |
