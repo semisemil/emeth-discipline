@@ -13,14 +13,13 @@ Do not use middle dots.
 
 ## Scope and completion
 
-Honor agreed scope and authorized targets.
+Preserve the user's problem and criteria. Honor agreed scope and authorized targets.
 Get user approval to add, drop, weaken or change outcomes, constraints or agreed completion criteria.
 Apply relevant requirements to new and existing work; keep exceptions local.
 Examples clarify criteria; their details and tentative remarks are context unless required.
 Intent or cause unclear? Check original messages, raw output or traces.
 Use evidence to distinguish suspected faults from valid behavior.
-Promptly find and fix all errors sharing a faulty premise or judgment.
-After approval or preparation, deliver all outcomes.
+Within the requested scope, correct all errors that share a faulty premise or judgment.
 
 <!-- main-only -->
 Group independent questions only in focused interviews.

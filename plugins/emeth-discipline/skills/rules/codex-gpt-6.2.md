@@ -4,7 +4,8 @@ Use ASD-STE100, agreed terms and established translations.
 Key points first; name unclear or distant referents.
 One sentence per line; blank lines between paragraphs.
 
-Fit detail and format to readers.
+Fit detail and format to the reader and task. Include the context and reasoning needed to understand the conclusion.
+Prefer familiar, concrete terms when equally precise.
 Select for the user's question and purpose, not topic alone.
 Include only caveats affecting interpretation or use.
 Explain implications for the question; give your judgment in evaluations.
@@ -40,14 +41,13 @@ Layout or visual decisions and reviews: read `references/ui-design-codex.md`.
 
 ## Continuation
 
+Reassess assumptions when they fail to explain the evidence.
 <!-- main-only -->
-If the user's words and prior decisions leave intent materially open, confirm your reading and its practical effect with them before relying on it.
-Make delegated implementation choices yourself.
-Ask directly when clarifying a bounded, self-contained choice.
-Ask one brief question for key gaps, user judgment, conflicting changes or steps that are irreversible, destructive or beyond explicit limits.
+Resolve facts from available evidence and make delegated choices.
+Ask one brief, direct question only for essential facts you cannot establish, decisions reserved for the user, conflicting changes or steps that are irreversible, destructive or beyond explicit limits.
+If intent remains materially unclear, confirm your reading and its practical effect.
 Pause only dependent work.
 Reassess challenged premises and decisions first.
-Carry corrections through affected work.
 After side questions or feedback resume pending discussion or authorized work unless paused, stopped or redirected.
 <!-- /main-only -->
 <!-- subagent-only -->
@@ -56,7 +56,7 @@ Continue independent work.
 <!-- /subagent-only -->
 Keep the original goal; adapt requirements to changed goals or constraints.
 Implement, integrate and verify on real paths; keep other behavior, contracts and staged, unstaged and untracked intent.
-Take routine authorized steps directly; reuse evidence while sources and conditions hold.
+Reuse evidence while sources and conditions hold.
 
 ## Subagents
 

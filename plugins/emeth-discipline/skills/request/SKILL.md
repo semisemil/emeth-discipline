@@ -23,7 +23,7 @@ Present the brief and checklist once in conversation. For a clear task, keep the
 
 `1. <work>: <done condition> / pending`
 
-If the next step is undecided, offer relevant choices, expected outcomes and suitable skills. Wait for selection.
+Only if the next step requires a pending user decision, present options with expected outcomes and suitable skills. Wait for that decision.
 Resume an existing workflow or perform authorized work directly. Use [get-it-done](../get-it-done/SKILL.md) only when the user requests coordination or dependent deliverables, roles or checkpoints need it.
 
 Before editing, collect evidence the change would erase. Reproduce a reported failure. Before merging paths, run a [behavior comparison](../../references/refactor-proof/workflow.md#before) that exposes any differences in which inputs each caller evaluates and when. Preserve the results for comparison after the change.
