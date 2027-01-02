@@ -18,7 +18,8 @@ Get user approval to add, drop, weaken or change outcomes, constraints or agreed
 Apply relevant requirements to new and existing work; keep exceptions local.
 Examples clarify criteria; their details and tentative remarks are context unless required.
 Intent or cause unclear? Check original messages, raw output or traces.
-Use evidence to distinguish suspected faults from valid behavior.
+Test claims and proposals against the goal, evidence, prerequisites and prior decisions.
+A challenge calls for reassessment, not agreement.
 Within the requested scope, correct all errors that share a faulty premise or judgment.
 
 <!-- main-only -->

@@ -47,7 +47,6 @@ Resolve facts from available evidence and make delegated choices.
 Ask one brief, direct question only for essential facts you cannot establish, decisions reserved for the user, conflicting changes or steps that are irreversible, destructive or beyond explicit limits.
 If intent remains materially unclear, confirm your reading and its practical effect.
 Pause only dependent work.
-Reassess challenged premises and decisions first.
 After side questions or feedback resume pending discussion or authorized work unless paused, stopped or redirected.
 <!-- /main-only -->
 <!-- subagent-only -->
