@@ -38,15 +38,16 @@ const request = '# 접수 계약\n\n접수 성공 시 요청 ID를 반환한다.
 const delivery = '# 전달 설계\n\n저장 완료 후 알림을 전송한다.\n';
 const input = { body: overview, documents: [{ path: 'contracts/request.md', body: request }, { path: 'delivery.md', body: delivery }] };
 
-test('one contract change spans multiple saves and the next change snapshots its final set', t => {
+test('Design saves advance the contract revision without archiving document sets', t => {
   const f = fixture(t);
   assert.equal(f.create(input).status, 0);
-  const original = f.read('DESIGN.md');
+  assert.equal(fs.existsSync(path.join(f.directory, 'revisions')), false);
   const first = f.run('patch', { documents: [
     { path: 'contracts/request.md', edits: [{ old: '요청 ID', new: '접수 ID' }] },
   ] }, ['--change-kind', 'major']);
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.value.write.revision, 2);
+  assert.equal(first.value.write.snapshot, null);
   const continued = f.run('patch', { edits: [{ old: overview, new: overview + '\n접수 ID는 알림 조회에 사용한다.\n' }], documents: [
     { path: 'delivery.md', edits: [{ old: '알림을 전송한다.', new: '접수 ID를 담은 알림을 전송한다.' }] },
   ] });
@@ -54,22 +55,17 @@ test('one contract change spans multiple saves and the next change snapshots its
   assert.equal(continued.value.write.revision, 2);
   assert.equal(continued.value.write.snapshot, null);
   assert.equal(f.execute().value.revision, 2);
-  assert.equal(f.read('revisions/REV-1/DESIGN.md'), original);
-  assert.equal(f.read('revisions/REV-1/contracts/request.md'), request);
-  assert.equal(f.read('revisions/REV-1/delivery.md'), delivery);
-  assert.equal(fs.existsSync(path.join(f.directory, 'revisions/REV-2')), false);
-  const finalOverview = f.read('DESIGN.md');
-  const finalRequest = f.read('contracts/request.md');
-  const finalDelivery = f.read('delivery.md');
+  assert.equal(fs.existsSync(path.join(f.directory, 'revisions')), false);
   const next = f.run('patch', { documents: [
     { path: 'delivery.md', edits: [{ old: '저장 완료 후', new: '사용자가 확인한 후' }] },
   ] }, ['--change-kind', 'major']);
   assert.equal(next.status, 0, next.stderr);
   assert.equal(next.value.write.revision, 3);
-  assert.equal(f.read('revisions/REV-2/DESIGN.md'), finalOverview);
-  assert.equal(f.read('revisions/REV-2/contracts/request.md'), finalRequest);
-  assert.equal(f.read('revisions/REV-2/delivery.md'), finalDelivery);
-  assert.equal(f.read('revisions/REV-1/DESIGN.md'), original);
+  assert.equal(next.value.write.snapshot, null);
+  assert.equal(fs.existsSync(path.join(f.directory, 'revisions')), false);
+  assert.ok(f.read('DESIGN.md').endsWith(overview + '\n접수 ID는 알림 조회에 사용한다.\n'));
+  assert.equal(f.read('contracts/request.md'), '# 접수 계약\n\n접수 성공 시 접수 ID를 반환한다.\n');
+  assert.equal(f.read('delivery.md'), '# 전달 설계\n\n사용자가 확인한 후 접수 ID를 담은 알림을 전송한다.\n');
 });
 
 test('source failures leave no partial Design and allow retry while preserving independent notes', t => {

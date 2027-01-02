@@ -24,5 +24,5 @@ For explicit issue targets, apply [linked work](../../issue-ledger/references/wo
 
 # Save results
 
-Create, write, patch, and status responses retain `write` status, kind, ID, path, revision, and snapshot, with registration status and architecture document recording result reported separately.
+Create, write, patch, and status responses include `write` status, kind, ID, path, revision, and `snapshot: null`, with registration and architecture document recording results reported separately.
 Status responses also include `document_status`; registration and architecture document recording failures retain their error code and message even when saving succeeds.

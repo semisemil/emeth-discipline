@@ -36,6 +36,43 @@ function create(f, { id, status = 'ready', supersedes = [] } = {}, extra = []) {
 function section(id, value) { return `## ${id}\n<!-- am: {"id":"${id}","terms":["offline"]} -->\n\n**confirmed/current**\n\n${value}\n`; }
 function receipt(f, id) { return memory.read(memory.loadRecords(f.project), { ids: [id] }).documents.flatMap(d => d.sections).find(s => s.id === id).receipt; }
 
+test('a major Spec write still archives the previous Spec', t => {
+  const f = fixture(t);
+  const file = '.emeth/specs/SPEC-0001-original/SPEC.md';
+  const original = legacySpec('SPEC-0001');
+  f.write(file, original);
+  const updated = original.replace('"revision": 1', '"revision": 2').replace('기존 계약', '변경 계약');
+  const result = spawnSync(process.execPath, [path.join(repo, 'writers/document-writer.js'), 'write',
+    '--project-root', f.project, '--kind', 'spec', '--relative-path', file, '--change-kind', 'major'],
+  { input: updated, encoding: 'utf8', env: f.env, windowsHide: true });
+  assert.equal(result.status, 0, result.stderr);
+  const snapshot = '.emeth/specs/SPEC-0001-original/revisions/REV-1.md';
+  assert.deepEqual(JSON.parse(result.stdout).write.snapshot, { status: 'created', path: snapshot });
+  assert.equal(f.read(snapshot), original);
+  assert.equal(f.read(file), updated);
+});
+
+test('Windows fallback never overwrites a late Spec snapshot or publishes the change', { skip: process.platform !== 'win32' }, t => {
+  const f = fixture(t);
+  const file = '.emeth/specs/SPEC-0001-original/SPEC.md';
+  const original = legacySpec('SPEC-0001');
+  f.write(file, original);
+  const snapshot = '.emeth/specs/SPEC-0001-original/revisions/REV-1.md';
+  const code = `const fs = require('node:fs');
+    fs.linkSync = (from, to) => {
+      fs.writeFileSync(to, 'Independent snapshot', { flag: 'wx' });
+      throw Object.assign(new Error('hardlink unavailable'), { code: 'EPERM' });
+    };
+    require(process.argv[1]).main(process.argv.slice(2));`;
+  const result = spawnSync(process.execPath, ['-e', code, path.join(repo, 'writers/document-writer.js'), 'write',
+    '--project-root', f.project, '--kind', 'spec', '--relative-path', file, '--change-kind', 'major'],
+  { input: original.replace('"revision": 1', '"revision": 2'), encoding: 'utf8', env: f.env, windowsHide: true });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(JSON.parse(result.stderr).error.code, 'EEXIST');
+  assert.equal(f.read(snapshot), 'Independent snapshot');
+  assert.equal(f.read(file), original);
+});
+
 test('a legacy document has one successor without becoming executable or rewriting its file', t => {
   const f = fixture(t);
   const legacy = legacySpec('SPEC-0001');

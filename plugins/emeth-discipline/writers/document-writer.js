@@ -286,60 +286,31 @@ function writeTemporary(target, buffer) {
   }
 }
 
-function installNewFiles(root, files) {
-  const staged = [];
+function publishNewFile(temporary, target) {
   try {
-    for (const file of files) {
-      ensureSafeDirectory(root, path.dirname(file.target));
-      staged.push({ temporary: writeTemporary(file.target, file.buffer), target: file.target });
+    fs.linkSync(temporary, target);
+  } catch (error) {
+    if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+    // MXC can reject hardlinks. File.Move also refuses to replace an existing file.
+    const moved = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      '$ErrorActionPreference="Stop"; [IO.File]::Move($env:EMETH_STAGED_FILE,$env:EMETH_TARGET_FILE)'], {
+      env: { ...process.env, EMETH_STAGED_FILE: temporary, EMETH_TARGET_FILE: target },
+      encoding: 'utf8', windowsHide: true,
+    });
+    if (moved.status !== 0) {
+      if (fs.existsSync(target)) throw Object.assign(new Error(`File already exists: ${target}`), { code: 'EEXIST' });
+      throw Object.assign(new Error(moved.stderr || moved.error?.message || 'File publication failed'), { code: 'EPERM' });
     }
-    let index = 0;
-    for (; index < staged.length; index += 1) {
-      const file = staged[index];
-      try {
-        fs.linkSync(file.temporary, file.target);
-      } catch (error) {
-        if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
-        break;
-      }
-      fs.unlinkSync(file.temporary);
-    }
-    if (index < staged.length) {
-      // MXC can reject hardlinks. Keep ordered, atomic, no-replace publication in one helper process.
-      const pending = staged.slice(index);
-      const single = pending.length === 1;
-      const moved = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-        single ? '$ErrorActionPreference="Stop"; [IO.File]::Move($env:EMETH_STAGED_FILE,$env:EMETH_TARGET_FILE)'
-          : '$ErrorActionPreference="Stop"; $files=[Console]::In.ReadToEnd(); $i=0; '
-            + 'try { foreach($line in $files.Split([char]10)) { $paths=$line.Split([char]58); '
-            + '$from=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($paths[0])); '
-            + '$to=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($paths[1])); '
-            + '[IO.File]::Move($from,$to); $i++ } } '
-            + 'catch { [Console]::Out.Write($i); [Console]::Error.Write($_.Exception.Message); exit 1 }'], {
-        ...(single ? {env:{...process.env,EMETH_STAGED_FILE:pending[0].temporary,EMETH_TARGET_FILE:pending[0].target}}
-          : {input:pending.map(file=>[file.temporary,file.target].map(value=>Buffer.from(value,'utf8').toString('base64')).join(':')).join('\n')}),
-        encoding: 'utf8', windowsHide: true,
-      });
-      if (moved.status !== 0) {
-        const failed = pending[Number(moved.stdout?.trim()) || 0];
-        if (failed && fs.existsSync(failed.target)) {
-          throw Object.assign(new Error(`File already exists: ${failed.target}`), { code: 'EEXIST' });
-        }
-        throw Object.assign(new Error(moved.stderr || moved.error?.message || 'File publication failed'), { code: 'EPERM' });
-      }
-    }
-  } finally {
-    for (const file of staged) {
-      try { fs.unlinkSync(file.temporary); } catch { /* already linked or moved, or preserve the original error */ }
-    }
+    return;
   }
+  fs.unlinkSync(temporary);
 }
 
 function installFile(root, target, buffer, existing) {
-  if (existing === null) return installNewFiles(root, [{ target, buffer }]);
   ensureSafeDirectory(root, path.dirname(target));
   const temporary = writeTemporary(target, buffer);
   try {
+    if (existing === null) return publishNewFile(temporary, target);
     const latest = readExisting(root, target);
     if (!latest || !latest.equals(existing)) {
       throw writerError('document-changed', '문서가 읽은 뒤 변경되어 덮어쓰지 않았습니다.');
@@ -386,7 +357,7 @@ function validateTransition(kind, existingMetadata, nextMetadata, changeKind) {
   }
 }
 
-function ensureSnapshot(root, target, existing, revision, publications) {
+function prepareSpecSnapshot(root, target, existing, revision) {
   const relativePath = `${path.relative(root, path.dirname(target)).split(path.sep).join('/')}/revisions/REV-${revision}.md`;
   const snapshot = path.join(root, ...relativePath.split('/'));
   const current = readExisting(root, snapshot);
@@ -396,7 +367,6 @@ function ensureSnapshot(root, target, existing, revision, publications) {
     }
     return { status: 'reused', path: relativePath };
   }
-  publications.push({ target: snapshot, buffer: existing });
   return { status: 'created', path: relativePath };
 }
 
@@ -575,32 +545,8 @@ function prepareDocumentWrite(options, sourceBuffer, expectedSource, documentCha
     }
   }
 
-  let snapshot = null;
-  const publications = [];
-  if (options.kind !== 'plan' && existing && options.change_kind === 'major') {
-    const setOverview = path.join(path.dirname(target), 'revisions', `REV-${existingMetadata.revision}`, 'DESIGN.md');
-    if (existingMetadata.documents?.length) {
-      const saved = readExisting(storageRoot, setOverview);
-      if (saved && !saved.equals(existing)) throw writerError('snapshot-conflict', 'Document-set overview snapshot differs');
-    }
-    for (const name of existingMetadata.documents || []) {
-      const file = path.join(path.dirname(target), ...name.split('/'));
-      const destination = path.join(path.dirname(target), 'revisions', `REV-${existingMetadata.revision}`, ...name.split('/'));
-      const original = readExisting(storageRoot, file);
-      const saved = readExisting(storageRoot, destination);
-      if (saved && !saved.equals(original)) throw writerError('snapshot-conflict', `Detailed snapshot differs: ${name}`);
-    }
-    snapshot = ensureSnapshot(storageRoot, target, existing, existingMetadata.revision, publications);
-    if (existingMetadata.documents?.length) {
-      if (!readExisting(storageRoot, setOverview)) publications.push({ target: setOverview, buffer: existing });
-      snapshot = { ...snapshot, path: path.relative(storageRoot, setOverview).split(path.sep).join('/') };
-    }
-    for (const name of existingMetadata.documents || []) {
-      const file = path.join(path.dirname(target), ...name.split('/'));
-      const destination = path.join(path.dirname(target), 'revisions', `REV-${existingMetadata.revision}`, ...name.split('/'));
-      if (!readExisting(storageRoot, destination)) publications.push({ target: destination, buffer: readExisting(storageRoot, file) });
-    }
-    if (custom) snapshot = { ...snapshot, absolute_path: path.join(storageRoot, snapshot.path), path: roots.DESIGN_PREFIX + snapshot.path };
+  if (options.kind === 'spec' && existing && options.change_kind === 'major') {
+    write.snapshot = prepareSpecSnapshot(storageRoot, target, existing, existingMetadata.revision);
   }
 
   const documentSet = prepareDocumentSet(target, sourceBuffer, existing, details);
@@ -611,10 +557,9 @@ function prepareDocumentWrite(options, sourceBuffer, expectedSource, documentCha
   }
 
   return {
-    options, projectRoot, storageRoot, target, sourceBuffer, existing, publications, documentSet, metadata: nextMetadata,
+    options, projectRoot, storageRoot, target, sourceBuffer, existing, documentSet, metadata: nextMetadata,
     write: {
       ...write,
-      snapshot,
       ...(options.kind === 'design' ? { documents: nextMetadata.documents || [] } : {}),
     },
   };
@@ -624,8 +569,10 @@ function publishDocumentWrite(prepared) {
   const { options, projectRoot, write } = prepared;
   const changed = write.status !== 'no-op';
   if (changed) {
-    const { storageRoot, target, sourceBuffer, existing, publications, documentSet } = prepared;
-    installNewFiles(storageRoot, publications);
+    const { storageRoot, target, sourceBuffer, existing, documentSet } = prepared;
+    if (write.snapshot?.status === 'created') {
+      installFile(storageRoot, path.join(storageRoot, write.snapshot.path), existing, null);
+    }
     try {
       publishDocumentSet(storageRoot, target, sourceBuffer, existing, documentSet);
     } catch (error) {
@@ -1305,7 +1252,7 @@ function main(argv = process.argv.slice(2), sourceBuffer) {
     process.stdout.write(USAGE + '; ' + CONTEXT_USAGE + '\n\nCreate options: --kind feature|bug|refactor|exact_port|maintenance --status draft|ready|blocked|completed|cancelled --language TAG --memory off\n'
       + 'Create JSON: {"body":"overview","documents":[{"path":"detail.md","body":"text"}]}\n'
       + 'Design write/patch options: --change-kind edit|major|operational (default: edit)\n'
-      + 'edit saves within the current revision; major starts a new revision and snapshots the previous one. Use major once per change to the agreed Design contract, then edit for subsequent saves.\n'
+      + 'edit saves within the current revision; major increments the revision without saving a copy. Use major once per change to the agreed Design contract, then edit for subsequent saves.\n'
       + PATCH_SHAPE + '\n'
       + 'New document JSON: {"documents":[{"path":"new.md","source":"absolute artifact path"}]}\n'
       + 'Use edits for registered documents. An unregistered artifact already in the Design directory can be registered unchanged with source pointing to that file.\n');

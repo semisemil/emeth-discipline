@@ -27,7 +27,7 @@ For composite milestones, decisions, blocked/cancelled/superseded states, explic
 Update governing contracts and acceptance conditions, following replacement links and preserving cancelled/unrelated scope.
 Replace only changed fragments within sentences; include enough surrounding text in `old` for one match.
 Use `patch.documents` for registered details.
-Changed behavior or acceptance conditions use `change_kind:"major"` once, preserving the previous document set.
+Changed behavior or acceptance conditions use `change_kind:"major"` once to increment the revision.
 Wording corrections and subsequent saves within that same contract change use `edit`.
 After partial failure, retry pending patches only and add saved links to `issue.outcome.work:[{kind,id,location}]` when updating an Issue.
 

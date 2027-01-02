@@ -69,10 +69,10 @@ Keep its relative links valid at the destination path.
 
 The revision identifies an agreed Design contract, not a save operation.
 Use the default `edit` for draft development, wording and explanation fixes, and subsequent saves within the same design change.
-It preserves the revision and creates no snapshot, including when changing detailed documents or membership.
+It preserves the revision even when changing detailed documents or membership.
 
 When changing agreed scope, behavior, contracts, or acceptance conditions, use `--change-kind major` on the first save of that change.
-It increments the revision once and snapshots the previous document set.
+It increments the revision without saving a copy.
 Continue that change with `edit` across saves and conversation turns; use `major` again when a later change revises the resulting agreed contract.
 Pass `--change-kind` to `patch`, which sets the next revision automatically.
 

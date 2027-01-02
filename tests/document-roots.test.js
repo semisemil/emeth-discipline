@@ -41,13 +41,12 @@ test('one external root owns Design creation, reads, revisions, status, numberin
   assert.equal(created.memory.status, 'created');
   assert.equal(fs.existsSync(path.join(f.project, '.emeth/designs')), false);
   assert.equal(fs.existsSync(path.join(f.project, 'docs/architecture')), false);
-  const overview = fs.readFileSync(path.join(directory, 'DESIGN.md'), 'utf8');
   const read = f.writer('read', ['--id', 'DESIGN-0001', '--document', 'contract.md', '--section', 'Contract']);
   assert.equal(read.absolute_path, path.join(directory, 'contract.md'));
   assert.equal(read.text, '# Contract\n\nReturn the request ID.');
-  f.writer('patch', ['--id', 'DESIGN-0001', '--change-kind', 'major'], JSON.stringify({ documents: [{ path: 'contract.md', edits: [{ old: 'request ID', new: 'receipt ID' }] }] }));
-  assert.equal(fs.readFileSync(path.join(directory, 'revisions/REV-1/DESIGN.md'), 'utf8'), overview);
-  assert.equal(fs.readFileSync(path.join(directory, 'revisions/REV-1/contract.md'), 'utf8'), '# Contract\n\nReturn the request ID.');
+  const patched = f.writer('patch', ['--id', 'DESIGN-0001', '--change-kind', 'major'], JSON.stringify({ documents: [{ path: 'contract.md', edits: [{ old: 'request ID', new: 'receipt ID' }] }] }));
+  assert.equal(patched.write.snapshot, null);
+  assert.equal(fs.existsSync(path.join(directory, 'revisions')), false);
   const status = f.writer('status', ['--id', 'DESIGN-0001', '--status', 'completed']);
   assert.equal(status.document_status, 'completed');
   assert.equal(status.write.revision, 2);

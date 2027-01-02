@@ -13,7 +13,7 @@ function fixture(t) {
   const issueFile=path.join(project,'.emeth/issues/PL-0001.json');
   fs.mkdirSync(path.dirname(issueFile),{recursive:true});
   const template=fs.readFileSync(path.resolve(__dirname,'../plugins/emeth-discipline/skills/issue-ledger/assets/templates/issue-objective.json'),'utf8');
-  const issue=JSON.parse(template.replace(/REPLACE: [^"]*/g,'관련 계약 두 개를 갱신하고 이전 리비전을 보존한다.'));
+  const issue=JSON.parse(template.replace(/REPLACE: [^"]*/g,'관련 계약 두 개를 사본 없이 갱신한다.'));
   issue.identity.id='PL-0001'; issue.created_at=issue.updated_at='2026-11-01T00:00:00.000Z';
   fs.writeFileSync(issueFile,JSON.stringify(issue,null,2)+'\n');
   const designs=[1,2].map(n=>{
@@ -22,7 +22,7 @@ function fixture(t) {
     const text='---\n'+JSON.stringify({schema_version:2,id,title:'계약 '+n,kind:'feature',status:'completed',revision:3,supersedes:[],superseded_by:null,related_issues:[]},null,2)+'\n---\n\n# 계약\n\n이전 계약\n';
     fs.writeFileSync(path.join(directory,'DESIGN.md'),text);return {id,directory,text};
   });
-  const packet={designs:designs.map(d=>({id:d.id,change_kind:'major',patch:{edits:[{old:'이전 계약',new:'현재 계약'}]}})),issue:{id:'PL-0001',outcome:{current_summary:'두 계약을 갱신하고 이전 리비전과 연결을 보존했다.',evidence:[{kind:'verification',location:'Design 저장 결과',observation:'두 계약과 이전 리비전 저장을 확인했다.',targets:['C1']}],status:'resolved'}}};
+  const packet={designs:designs.map(d=>({id:d.id,change_kind:'major',patch:{edits:[{old:'이전 계약',new:'현재 계약'}]}})),issue:{id:'PL-0001',outcome:{current_summary:'두 계약을 갱신하고 연결을 보존했다.',evidence:[{kind:'verification',location:'Design 저장 결과',observation:'두 계약의 갱신을 확인했다.',targets:['C1']}],status:'resolved'}}};
   const run=(input,nodeArgs=[])=>spawnSync(process.execPath,[...nodeArgs,writer,'record','--project-root',project],{encoding:'utf8',input:JSON.stringify(input),env,windowsHide:true});
   const context=extra=>spawnSync(process.execPath,[writer,'context','--project-root',project,...(extra.includes('--records')?[]:['--records','both']),...extra],{encoding:'utf8',env,windowsHide:true});
   return {project,issueFile,designs,packet,run,context,env};
@@ -71,7 +71,10 @@ test('the empty-store batch registers before source edits, then executes verific
   assert.ok(patched);assert.equal(executed.exited,false);
   for(const {result} of executed.executions)assert.equal(result.status,0,result.stderr);
   const issue=JSON.parse(fs.readFileSync(f.issueFile));assert.equal(issue.state.status,'resolved');assert.deepEqual(issue.criteria[0].evidence_refs,['E1']);
-  for(const design of f.designs)assert.match(fs.readFileSync(path.join(design.directory,'DESIGN.md'),'utf8'),/현재 계약/);
+  for(const design of f.designs){
+    assert.match(fs.readFileSync(path.join(design.directory,'DESIGN.md'),'utf8'),/현재 계약/);
+    assert.equal(fs.existsSync(path.join(design.directory,'revisions')),false);
+  }
 });
 
 test('the existing-Issue code example executes edits, verification and record saves in one cell',async t=>{

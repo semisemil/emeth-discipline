@@ -14,7 +14,7 @@ function fixture(t, { bom = false, newline = '\n' } = {}) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const project = path.join(root, 'project');
   const file = path.join(project, '.emeth/designs/DESIGN-0001-test/DESIGN.md');
-  const snapshot = path.join(path.dirname(file), 'revisions/REV-1.md');
+  const revisions = path.join(path.dirname(file), 'revisions');
   const metadata = { schema_version: 2, id: 'DESIGN-0001', title: '부분 수정', kind: 'feature', status: 'draft', revision: 1,
     supersedes: [], superseded_by: null, related_issues: [] };
   const original = Buffer.from((bom ? '\ufeff' : '') + ('---\n' + JSON.stringify(metadata, null, 2)
@@ -31,7 +31,7 @@ function fixture(t, { bom = false, newline = '\n' } = {}) {
   const read = () => run('read').value;
   const patch = (edits, extra = ['--change-kind', 'major', '--memory', 'off']) =>
     run('patch', { edits }, extra);
-  return { project, file, snapshot, original, env, run, read, patch };
+  return { project, file, revisions, original, env, run, read, patch };
 }
 const changes = [
   { old: 'ID', new: '접수 ID' },
@@ -46,17 +46,23 @@ function detailedFixture(t) {
   return {...f,original,members};
 }
 
-test('a late snapshot collision cannot overwrite independent bytes or publish the changed document set',{skip:process.platform!=='win32'},t=>{
-  const f=detailedFixture(t),collision=path.join(path.dirname(f.file),'revisions','REV-1',f.members[1].name);
-  const code=`const fs=require('node:fs'),path=require('node:path'),open=fs.openSync;let inserted=false;
-    fs.linkSync=()=>{throw Object.assign(new Error('hardlink unavailable'),{code:'EPERM'});};
-    fs.openSync=(file,flags,...rest)=>{if(!inserted&&flags==='wx'&&typeof file==='string'&&file!==process.argv[2]&&path.dirname(file)===path.dirname(process.argv[2])){inserted=true;fs.writeFileSync(process.argv[2],'Independent snapshot',{flag:'wx'});}return open(file,flags,...rest);};
-    require(process.argv[1]).main(process.argv.slice(3));`;
-  const r=spawnSync(process.execPath,['-e',code,cli,collision,'patch','--project-root',f.project,'--id','DESIGN-0001','--change-kind','major','--memory','off'],{input:JSON.stringify({edits:changes,documents:[{path:f.members[0].name,edits:[{old:'초기 계약',new:'수정 계약'}]}]}),env:f.env,encoding:'utf8',windowsHide:true});
-  assert.equal(r.status,1,r.stderr);assert.equal(JSON.parse(r.stderr).error.code,'EEXIST');
-  assert.equal(fs.readFileSync(collision,'utf8'),'Independent snapshot');
-  assert.deepEqual(fs.readFileSync(f.file),f.original);
-  for(const member of f.members)assert.deepEqual(fs.readFileSync(member.file),member.bytes);
+test('existing REV files do not block Design changes and remain untouched', t => {
+  const f = detailedFixture(t);
+  const oldDetail = path.join(f.revisions, 'REV-1', f.members[1].name);
+  fs.mkdirSync(path.dirname(oldDetail), { recursive: true });
+  fs.writeFileSync(oldDetail, 'Archived detail');
+  fs.writeFileSync(path.join(f.revisions, 'REV-1.md'), 'Archived overview');
+  const result = f.run('patch', { edits: changes, documents: [
+    { path: f.members[0].name, edits: [{ old: '초기 계약', new: '수정 계약' }] },
+  ] }, ['--change-kind', 'major', '--memory', 'off']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.value.write.snapshot, null);
+  assert.match(fs.readFileSync(f.file, 'utf8'), /접수 ID/);
+  assert.match(fs.readFileSync(f.members[0].file, 'utf8'), /수정 계약/);
+  assert.deepEqual(fs.readFileSync(f.members[1].file), f.members[1].bytes);
+  assert.equal(fs.readFileSync(oldDetail, 'utf8'), 'Archived detail');
+  assert.equal(fs.readFileSync(path.join(f.revisions, 'REV-1.md'), 'utf8'), 'Archived overview');
+  assert.deepEqual(fs.readdirSync(path.join(f.revisions, 'REV-1')), ['contracts']);
 });
 
 test('read and patch preserve BOM, CRLF and unrelated bytes', t => {
@@ -70,7 +76,8 @@ test('read and patch preserve BOM, CRLF and unrelated bytes', t => {
   assert.equal(result.value.write.revision, 2);
   assert.equal(result.value.memory.status, 'disabled');
   assert.notEqual(result.value.registration.status, 'failed');
-  assert.deepEqual(fs.readFileSync(f.snapshot), f.original);
+  assert.equal(result.value.write.snapshot, null);
+  assert.equal(fs.existsSync(f.revisions), false);
   const expected = Buffer.from(f.original.toString('utf8').replace('"revision": 1', '"revision": 2')
     .replace('성공하면 ID를 반환한다.', '성공하면 접수 ID를 반환한다.'));
   assert.deepEqual(fs.readFileSync(f.file), expected);
@@ -82,7 +89,7 @@ test('all edits are checked before saving; absent and ambiguous matches leave no
     const result = f.patch([changes[0], { old, new: 'replacement' }]);
     assert.equal(result.value.error.code, 'document-patch-match');
     assert.deepEqual(fs.readFileSync(f.file), f.original);
-    assert.equal(fs.existsSync(f.snapshot), false);
+    assert.equal(fs.existsSync(f.revisions), false);
   }
 });
 
@@ -90,10 +97,19 @@ test('filesystem and registration failures preserve the document publication bou
   const f = fixture(t);
   const registry = getRegistryPath({ env: f.env });
   const source = `const fs = require('node:fs');
+    const unlink = fs.unlinkSync;
+    let failCleanup = process.argv[3] === 'EBUSY';
+    fs.unlinkSync = file => {
+      if (failCleanup && require('node:path').basename(file).startsWith('.DESIGN.md.')) {
+        failCleanup = false;
+        throw Object.assign(new Error('temporary file busy'), { code: 'EBUSY' });
+      }
+      return unlink(file);
+    };
     for (const name of ['linkSync', 'renameSync']) {
       const original = fs[name];
       fs[name] = (from, to, ...args) => {
-        if (to === process.argv[2]) throw Object.assign(new Error(process.argv[3] + ': publication failed'), { code: process.argv[3] });
+        if (to === process.argv[2] && process.argv[3] !== 'EBUSY') throw Object.assign(new Error(process.argv[3] + ': publication failed'), { code: process.argv[3] });
         return original(from, to, ...args);
       };
     }
@@ -112,6 +128,11 @@ test('filesystem and registration failures preserve the document publication bou
     assert.equal(fs.existsSync(created), false);
     assert.equal(fs.existsSync(registry), false);
   }
+  const cleanup = run(created, 'EBUSY', ['create', '--id', 'DESIGN-0002', '--title', 'Failed creation', '--slug', 'failed', '--memory', 'off'], '# New document');
+  assert.equal(cleanup.status, 1, cleanup.stderr);
+  assert.equal(JSON.parse(cleanup.stderr).error.code, 'document-write-failed');
+  assert.deepEqual(fs.readdirSync(path.dirname(created)), ['DESIGN.md']);
+  assert.equal(fs.existsSync(registry), false);
   const result = run(registry, 'EACCES', ['patch', '--id', 'DESIGN-0001', '--change-kind', 'major', '--language', 'ko'], JSON.stringify({ edits: changes }));
   assert.equal(result.status, 0, result.stderr);
   const value = JSON.parse(result.stdout);
@@ -124,6 +145,6 @@ test('filesystem and registration failures preserve the document publication bou
   assert.equal(fs.existsSync(path.join(f.project, 'docs/architecture')), false);
   assert.deepEqual(fs.readFileSync(f.file), Buffer.from(f.original.toString('utf8')
     .replace('"revision": 1', '"revision": 2').replace(changes[0].old, changes[0].new)));
-  assert.deepEqual(fs.readFileSync(f.snapshot), f.original);
+  assert.equal(fs.existsSync(f.revisions), false);
   assert.equal(fs.existsSync(registry), false);
 });
