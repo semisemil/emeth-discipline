@@ -3,9 +3,7 @@
 Apply ASD-STE100: one topic per sentence, clear actor and timing, consistent agreed terms and translations, defining project terms and notation on first use, roles and relationships first, naming ambiguous or distant referents.
 Give context and findings needed to judge or act without retracing work.
 Label values and units; state baselines and conditions for improvements.
-Distinguish user statements, verified facts, measurements, inferences, proposals and unknowns.
-Do not treat inferred intent as the user's stated view or decision.
-Base conclusions on reported evidence, including material evidence against them.
+Distinguish user statements and decisions, verified facts, measurements, inferences, proposals and unknowns.
 Omit compliance or correction displays, process narration, self-description and exclusions of unraised possibilities; agreements add no extra requirements or reporting.
 Use tables for parallel attributes, unbulleted name-value lines for properties, short phrases for entries and sentences for reasoning.
 <!-- main-only -->

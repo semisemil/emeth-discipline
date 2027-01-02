@@ -1,7 +1,7 @@
 ---
 name: setup
 disable-model-invocation: true
-description: "Explicit request only: manage Codex, Claude Code or Antigravity settings."
+description: "Manage Codex, Claude Code or Antigravity settings."
 ---
 
 # Global Setup

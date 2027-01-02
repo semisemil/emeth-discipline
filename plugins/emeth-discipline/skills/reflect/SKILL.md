@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: "Explicit request only: identify durable skill improvements from a specified conversation or task."
+description: "Identify durable skill improvements from corrections, mistakes or a conversation/task."
 disable-model-invocation: true
 ---
 

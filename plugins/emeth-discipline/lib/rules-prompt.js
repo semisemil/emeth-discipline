@@ -77,8 +77,10 @@ function publicSkills(pluginRoot) {
   return skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+const UNLISTED_EXPLICIT_SKILLS = new Set(['settings', 'setup']);
+
 function explicitOnly(skills) {
-  return skills.filter(meta => meta['disable-model-invocation'] === true)
+  return skills.filter(meta => meta['disable-model-invocation'] === true && !UNLISTED_EXPLICIT_SKILLS.has(meta.name))
     .map(({ name, description }) => ({ name, description }));
 }
 
@@ -88,7 +90,7 @@ function listExplicitOnlySkills(pluginRoot) {
 
 function formatExplicitOnlySkills(skills) {
   return explicitOnly(skills)
-    .map(({ name, description }) => `- \`${name}\`: ${description.replace(/^Explicit request only:\s*/, '')}`)
+    .map(({ name, description }) => `- \`${name}\`: ${description}`)
     .join('\n');
 }
 

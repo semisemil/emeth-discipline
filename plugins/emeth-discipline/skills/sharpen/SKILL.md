@@ -1,7 +1,7 @@
 ---
 name: sharpen
 disable-model-invocation: true
-description: "Explicit request only: establish expert methods and tools first, verify externally, and consult independent perspectives when needed."
+description: "Establish expert methods and tools first, verify externally, and consult independent perspectives when needed."
 ---
 
 # Sharpen

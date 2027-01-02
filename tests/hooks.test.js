@@ -213,7 +213,7 @@ test('a mid-session switch to another Codex model generation replaces the inject
 test('main-only rules dynamically inject public explicit-only skills without leaking into subagents', (t) => {
   const { composeEmethPrompt, listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
   const listed = listExplicitOnlySkills(pluginRoot);
-  assert.deepEqual(listed.map(skill => skill.name), ['breakthrough', 'reflect', 'settings', 'setup', 'sharpen']);
+  assert.deepEqual(listed.map(skill => skill.name), ['breakthrough', 'reflect', 'sharpen']);
 
   for (const options of [
     { host: 'codex', audience: 'main', records: false },
@@ -226,10 +226,9 @@ test('main-only rules dynamically inject public explicit-only skills without lea
     assert.doesNotMatch(mainPrompt, /Explicit request only:/);
     assert.doesNotMatch(mainPrompt, /\{\{explicit-only-skills\}\}/);
     for (const { name, description } of listed) {
-      const summary = description.replace('Explicit request only: ', '');
-      assert.ok(mainPrompt.includes(`- \`${name}\`: ${summary}`), `${options.host}:${name}`);
+      assert.ok(mainPrompt.includes(`- \`${name}\`: ${description}`), `${options.host}:${name}`);
     }
-    for (const excluded of ['rules', 'adaptive-reasoning', 'request', 'intent', 'get-it-done', 'design', 'explore', 'review', 'architecture-audit']) {
+    for (const excluded of ['rules', 'adaptive-reasoning', 'request', 'intent', 'get-it-done', 'design', 'explore', 'review', 'architecture-audit', 'settings', 'setup']) {
       assert.ok(!mainPrompt.includes(`- \`${excluded}\`:`), `${options.host}:excluded:${excluded}`);
     }
   }

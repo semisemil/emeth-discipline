@@ -1,6 +1,6 @@
 ---
 name: breakthrough
-description: "Explicit request only: reframe a problem and agree on a direction."
+description: "Reframe a problem and agree on a direction."
 disable-model-invocation: true
 ---
 

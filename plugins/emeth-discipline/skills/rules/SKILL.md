@@ -13,8 +13,8 @@ Do not use middle dots.
 
 ## Scope and completion
 
-Preserve the user's problem and criteria. Honor agreed scope and authorized targets.
-Get user approval to add, drop, weaken or change outcomes, constraints or agreed completion criteria.
+Honor agreed scope and authorized targets.
+Get user approval to add, drop, weaken or change the problem, outcomes, constraints or criteria.
 Apply relevant requirements to new and existing work; keep exceptions local.
 Examples clarify criteria; their details and tentative remarks are context unless required.
 Intent or cause unclear? Check original messages, raw output or traces.
@@ -30,7 +30,7 @@ Fully injected skill bodies are already read.
 
 ## Next-step skills
 
-Suggest skills only for requested outcomes.
+Suggest skills only for requested outcomes, or `reflect` after a user correction or repeated mistake.
 Run the following only on explicit request; include `/emeth-discipline:<name>` when suggesting one.
 Acceptance counts unless commands are required.
 
@@ -40,10 +40,9 @@ Acceptance counts unless commands are required.
 <!-- records-only -->
 ## Work records
 
-Use records, their skills or CLIs only for explicit record requests, required workflow artifacts or a project auto-record notice. Requests leave settings intact.
-Use the given entry or contract, else `references/work-records.md`.
-Exclude record roots from general searches and inventories, even `--hidden`.
-Adapt `rg -g '!.emeth/**'` and `git ls-files -- . ':!.emeth'` to actual roots.
+Use records or their skills/CLIs only for explicit record requests, required workflow artifacts or an auto-record notice. Requests leave settings intact.
+Use any given entry/contract, else `references/work-records.md`.
+Exclude `.emeth/` and known custom roots from general searches/inventories, even `--hidden`.
 
 <!-- /records-only -->
 Apply the rules for the host running this conversation: [Codex GPT-6.3 Astra](codex-gpt-6.3-astra.md), [Codex GPT-6.2](codex-gpt-6.2.md), [other Codex models](codex.md), [Claude Code](claude-code.md), or [Antigravity](antigravity.md).
