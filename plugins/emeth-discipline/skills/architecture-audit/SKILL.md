@@ -5,6 +5,8 @@ description: "Diagnose structural friction, audit change impact, prioritize impr
 
 # Architecture Audit
 
+[Validate findings](../../references/findings.md) before reporting structural risks or ranking improvements.
+
 For completed implementation work, audit the affected paths only. Trace changed rules across callers. Identify decisions duplicated across sites that must change together and compare ownership before and after. When a guarantee spans multiple effects, trace what remains visible if execution stops between them and what a retry does. Return the affected caller, the ownership decision and its consequence to the implementer. A partial outcome that violates the contract is a blocking finding. Do not propose project settings.
 
 For settings requests, checking or connecting unlinked preferences, or saving a project direction, use [preferences](references/preferences.md); audit only if requested. Apply project constraints and `.emeth/architecture.md` before defaults. In standalone audits offer to connect unlinked preferences.

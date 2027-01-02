@@ -36,7 +36,7 @@ For integration, use a judge forked from the original task before any proposed s
 Include candidate artifacts and comparison criteria when alternatives need comparison. Request a recommended base and decisive differences in that case.
 The judge may write a requested review report. Clearance applies to the reviewed target only; a cleared decision does not verify its implementation.
 
-Have the artifact owner correct material findings. For an assigned executable finding, the judge can delegate confirmation of that exact outcome to an unchanged rerun on the repaired target. Send changed assumptions or tests, uncovered effects, unresolved decisions and any required rechecks to the same judge.
+[Validate findings](../findings.md) against the target before adopting the judge's verdict. Have the artifact owner correct material findings. For an assigned executable finding, the judge can delegate confirmation of that exact outcome to an unchanged rerun on the repaired target. Send changed assumptions or tests, uncovered effects, unresolved decisions and any required rechecks to the same judge.
 If the contract conflicts or no in-scope correction or new evidence can resolve a finding, stop the review loop and ask the user for the blocking decision; the target remains unapproved.
 The calling workflow owns integration, verification and delivery. The judge uses existing evidence and checks open questions.
 

@@ -9,7 +9,7 @@ Read the contract first. For simplification alone, limit correctness checks to p
 Use [Tenet](../../references/tenet.md) to assess requested outcomes and affected existing behavior independently. If the caller supplies integrated results, probe what those results could miss. Run complementary checks together and reuse valid observations rather than repeating the same execution.
 Assess [slop](references/quality/references/audit.md) independently of correctness in every review. What could be removed, reused or simplified without losing a needed outcome? Which departures from applicable conventions lack justification? Apply the [code audit](references/quality/references/code-audit.md) to code and tests, and [quality guidance](references/quality/workflow.md) to other artifacts or simplification.
 For code changes, inspect the full integrated diff, including tests and new files. Compare with prior behavior and test a plausible failure the initial checks missed. Check requirements and regressions through real callers. For merged paths, compare the original and saved versions on the same distinguishing input through each caller, including failure behavior.
-Include the deciding case and a distinct slop assessment in every verdict. If no cleanup is warranted, explain what the strongest candidate preserves or why no excess was found. Report gaps. A known way to violate a required outcome blocks completion.
+[Validate findings](../../references/findings.md) before reporting or acting on them. Include the deciding case, verification gaps and a distinct slop assessment in every verdict. If no cleanup is warranted, explain why. A known way to violate a required outcome blocks completion.
 
 Route by requested task and write authorization:
 
