@@ -5,7 +5,9 @@ description: "Interview when goals, expected behavior or tradeoffs need explorat
 
 # Intent
 
-Preserve settled goals. Explore only consequential decisions unresolved by available evidence. Leave delegated implementation choices to the implementer.
+Preserve settled goals. Infer intent conservatively. Distinguish possible interpretations from user decisions.
+Explore only consequential decisions unresolved by available evidence. Leave delegated implementation choices to the implementer.
+If you lack enough information to answer, say what you cannot determine and what you need to know.
 
 Apply [Tenet](../../references/tenet.md) before proposing options (need and feasibility), when choices become premises, and before concluding (compatibility across branches). Raise a concern only if it changes a user decision or its outcome. For conflicts, show the concrete case and reopen only affected choices.
 

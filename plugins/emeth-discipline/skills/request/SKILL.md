@@ -9,7 +9,11 @@ Handle direct explanation, review, design and status requests without general in
 
 ## Brief
 
-Use the conversation, prior decisions and relevant sources. Ask only about unresolved choices that change scope or completion. Ask directly about a bounded, self-contained choice. Proceed without questions when the request settles the work.
+Infer intent conservatively. Distinguish assumptions from confirmed requirements.
+For unstated conditions, ask yourself: **Would changing this condition change the conclusion?**
+If so, check the conversation, prior decisions and relevant sources. Ask only when the user's judgment is still needed, explaining what would change.
+If you lack enough information to answer, say what you cannot determine and what you need to know.
+Ask directly about a bounded, self-contained choice. Proceed without questions when the request settles the work.
 
 - **Purpose:** users, problem, desired change and any explicitly chosen solution.
 - **Scope:** outcomes, boundaries, constraints, priorities, dependencies and deliverable formats that matter. Separate user decisions from delegated choices.
