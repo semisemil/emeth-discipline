@@ -6,6 +6,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const test = require('node:test');
 const { stage4Fixture, installedSetup, codexConfig } = require('./helpers/stage4-fixture');
+const { listExplicitOnlySkills } = require('../plugins/emeth-discipline/lib/rules-prompt');
 const { createPlan } = require('../plugins/emeth-discipline/lib/setup/plan');
 const { refresh } = require('../plugins/emeth-discipline/lib/setup/refresh');
 const { applyPlan, readState, withSetupLock } = require('../plugins/emeth-discipline/lib/setup/state');
@@ -325,7 +326,8 @@ test('Antigravity child and prompt translation never refreshes, and Setup errors
   const before = snapshot(file, f.paths.state);
   const child = await hook(f, { ...event, conversationId: 'child' });
   assert.match(child, /# Rules/);
-  assert.doesNotMatch(child, /Next-step skills|setup status/);
+  assert.doesNotMatch(child, /setup status/);
+  for (const { name } of listExplicitOnlySkills(f.plugin)) assert.ok(!child.includes(`- \`${name}\`:`), name);
   for (const source of ['resume', 'compact']) assert.doesNotMatch(await hook(f, { ...event, source }), /setup status/);
   await hook(f, { ...event, hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: 'Hello' });
   assert.deepEqual(snapshot(file, f.paths.state), before);

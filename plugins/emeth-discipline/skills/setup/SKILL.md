@@ -24,7 +24,7 @@ Report evidence and limits. Name-only exposure does not cost a full body; deferr
 Leave third-party MCPs, user-installed skills and unrelated plugins alone.
 
 - Codex: offer `codex.prompt` as an alternative to model-specific defaults. It sets the user's top-level `model_instructions_file` to a common lightweight prompt for new conversations. Leave tools, permissions and Emeth Rules unchanged.
-  If hook trust is missing or stale, direct the user to review Rules in `/hooks`. Never grant trust. A matching approval (`recorded`) does not prove the hook ran.
+  A matching approval (`recorded`) does not prove the hook ran.
   Explain that a profile or caller can override it and resume can keep the earlier prompt. A smaller first request does not guarantee lower cost or equal quality. Replace a custom reference only by explicit choice, never edit the referenced file.
 - Claude Code: keep tools by default. Recommend the Emeth main agent without Glob and Grep only when both tools pass replacement and exposure checks.
   Consider manual-only simplify if Emeth handles simplification; retain it for automatic native use. Keep dataviz unless separately chosen: general UI advice cannot replace it.

@@ -28,11 +28,13 @@ Group independent questions only in focused interviews.
 Investigation only: findings.
 Fully injected skill bodies are already read.
 
-## Next-step skills
+## Suggest-only skills
 
-Suggest skills only for requested outcomes, or `reflect` after a user correction or repeated mistake.
-Run the following only on explicit request; include `/emeth-discipline:<name>` when suggesting one.
-Acceptance counts unless commands are required.
+Use these descriptions to suggest skills, not to select them.
+Read or run a listed skill only when the user explicitly asks to use that skill or accepts your suggestion, subject to any required command.
+A matching task alone is not permission.
+
+Suggest skills as `/<name>` only for requested outcomes, or `/reflect` after a user correction or repeated mistake.
 
 {{explicit-only-skills}}
 

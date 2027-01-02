@@ -143,9 +143,7 @@ function composeEmethPrompt(options = {}) {
     throw invalidPrompt('Emeth Discipline host-rules line must appear exactly once.', 'INVALID_HOST_SLOT', skillPath);
   }
   const hostRules = readFileWithRetry(hostPath).replace(/^\uFEFF/, '').trim();
-  const hostShared = host === 'codex' ? shared.replaceAll('`skills/rules/references/', '`references/')
-    : host === 'antigravity' ? shared.replace('include `/emeth-discipline:<name>` when suggesting one.', 'name the skill when suggesting one.')
-    : shared;
+  const hostShared = host === 'codex' ? shared.replaceAll('`skills/rules/references/', '`references/') : shared;
   const audience = options.audience === 'subagent' ? 'subagent' : 'main';
   const resolved = resolveReferences(hostShared.replace(HOST_RULES, () => hostRules), skillPath);
   if (audience === 'subagent' && options.inherited) {
