@@ -1,0 +1,7 @@
+interface:
+  display_name: "Emeth: Fresh Start"
+  short_description: "Turn a tangled conversation into a fresh prompt"
+  default_prompt: "Use $fresh-start to write a first message I can paste into a new chat."
+
+policy:
+  allow_implicit_invocation: true

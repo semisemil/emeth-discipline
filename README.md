@@ -176,6 +176,7 @@ Emeth Rules 지침은 새 세션에 훅으로 자동으로 주입됩니다.
 | --- | --- | --- |
 | `/emeth-discipline:request` | 일반 작업 접수 | 범위와 완료 기준을 정리하고 요청한 실행으로 연결 |
 | `/emeth-discipline:intent` | 추상적인 목표나 미정인 동작 구체화 | 인터뷰로 원하는 결과를 구체화하고 결정과 근거 정리 |
+| `/emeth-discipline:fresh-start` | 대화가 꼬여 새 대화에서 다시 묻고 싶을 때 | 대화에 흩어진 조건을 모아 새 대화에 붙여 넣을 첫 요청문 작성 |
 | `/emeth-discipline:architecture-audit` | 구조적 불편 진단과 프로젝트 설계 방향 관리 | 문제의 심각성과 개선 가치를 구분해 후보와 우선순위 제시 |
 | `/emeth-discipline:breakthrough` | 기존 접근으로 풀리지 않는 문제 | 전제와 해결 수단을 다시 살펴 사용자와 최종 방향 합의 |
 | `/emeth-discipline:explore` | 코드 이해, 학습과 구조 파악 | 동작과 설계 이유 설명, 코드 및 아키텍처 관계도 |

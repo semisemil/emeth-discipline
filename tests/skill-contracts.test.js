@@ -9,7 +9,7 @@ const { parse } = require('yaml');
 const { routedSources } = require('./helpers/guide-route');
 
 const root = path.resolve(__dirname, '../plugins/emeth-discipline');
-const publicSkills = ['architecture-audit', 'architecture-memory', 'architecture-memory-manage', 'breakthrough', 'correct', 'design', 'explore', 'get-it-done', 'intent', 'issue-ledger', 'make-skill', 'reflect', 'request', 'review', 'settings', 'setup', 'sharpen', 'test-harness-builder'];
+const publicSkills = ['architecture-audit', 'architecture-memory', 'architecture-memory-manage', 'breakthrough', 'correct', 'design', 'explore', 'fresh-start', 'get-it-done', 'intent', 'issue-ledger', 'make-skill', 'reflect', 'request', 'review', 'settings', 'setup', 'sharpen', 'test-harness-builder'];
 
 test('installed skill inventory has integrated entries and preserves explicit invocation boundaries', () => {
   const names = fs.readdirSync(path.join(root, 'skills')).filter(name => fs.existsSync(path.join(root, 'skills', name, 'SKILL.md')));
