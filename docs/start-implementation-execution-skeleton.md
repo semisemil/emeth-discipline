@@ -47,7 +47,7 @@ pstack 0.15.25, 커밋 `6f131f137de64fdaf928278c0fd9ecec520ccbee`에서 가져�
 | 구조 변경 | [refactoring](../plugins/emeth-discipline/references/implementation/references/playbooks/refactoring.md): 동작 동등성과 구조 및 독자 부담의 변화 |
 | 맞는 유형 없음 | `tailored`: 목표와 제약을 판별할 수 있는 간결한 맞춤 절차 |
 
-유형과 규모를 따로 판단한다. 작은 맞춤 작업에는 단계 추적을 붙이지 않는다. 크거나 긴밀히 결합된 변경은 유형과 무관하게 [추적과 중간 검증](../plugins/emeth-discipline/references/implementation/references/large-change.md)을 **추가**한다. 예를 들어 `route refactoring --large`는 동등성 검증과 단계 추적을 함께 제공한다. `route feature bug-fix --coupled`는 두 절차와 결합 경계 검증을 조합한다.
+크거나 긴밀히 결합된 변경은 유형과 무관하게 `workflow.md`에서 연결한 [추적과 중간 검증](../plugins/emeth-discipline/references/implementation/references/large-change.md)을 추가한다.
 
 서로 독립적인 조회는 묶고 앞선 결과가 필요한 판단은 순서대로 한다. 유효한 상태와 근거를 재사용하고 반복 조회보다 완료 알림을 우선한다. 작업 환경에서 확인한 명령과 파일 편집 방법을 재사용하고 실패한 방법은 바꿔 재시도한다.
 

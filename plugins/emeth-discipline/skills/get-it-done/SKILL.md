@@ -15,10 +15,10 @@ Inspect the contract and affected paths first. Use the route only for decisions 
 The route supplies `workflow.md` and selected procedures once. Omit `--defer-roles` for required independent work or checkpoints. If needed later, read [coordination](../../references/workflow/independent-work.md) before assignments.
 
 ```text
-node "<plugin-root>/skills/get-it-done/scripts/guide.js" route --defer-roles [feature|bug-fix|refactoring|tailored]... [--large|--coupled]
+node "<plugin-root>/skills/get-it-done/scripts/guide.js" route --defer-roles [feature|bug-fix|refactoring|tailored]...
 ```
 
-Choose change types and scale independently. Select only procedures needed now; use the links to read only missing procedures.
+Select only procedures needed now; use the links to read only missing procedures.
 If the preview is truncated, read the full saved output before proceeding. If unavailable, read the missing sources.
 
 ## Delivery

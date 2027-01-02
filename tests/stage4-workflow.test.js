@@ -33,22 +33,23 @@ function occurrences(body, fragment) {
   return body.split(fragment).length - 1;
 }
 
-test('a coupled feature route fits the preview with a long installation path', t => {
+test('a feature route fits the preview with a long installation path', t => {
   const f = stage4Fixture(t);
   const installed = path.join(f.root, 'plugin with spaces ' + 'x'.repeat(Math.max(1, 100 - f.root.length)));
   fs.cpSync(root, installed, { recursive: true });
   const script = path.join(installed, path.relative(root, guide));
-  const route = output(script, ['route', 'feature', '--coupled'], { cwd: f.home, env: f.env });
+  const route = output(script, ['route', 'feature'], { cwd: f.home, env: f.env });
   const bytes = Buffer.byteLength(route);
-  t.diagnostic(bytes + ' coupled feature bytes');
+  t.diagnostic(bytes + ' feature bytes');
   assert.ok(bytes <= 9700, 'leave room for the tool wrapper in the visible preview');
   const wrapped = 'Command exited with code 0.\n\nCommand output:\n' + route;
   assert.ok(Buffer.byteLength(wrapped) < 9824, 'Antigravity must show the entire assignment');
   assert.equal(occurrences(route, installed.split(path.sep).join('/')), 1);
   assert.equal(occurrences(route, roles), 1);
-  const blueprint = path.join(installed, procedures, 'blueprint.md');
-  assert.deepEqual(routedSources(route, installed).flatMap(row => row.links).filter(link => link === blueprint),
-    [blueprint], 'scale does not duplicate the shared structural guidance');
+  const links = routedSources(route, installed).flatMap(row => row.links);
+  for (const name of ['blueprint.md', 'large-change.md']) {
+    assert.equal(links.filter(link => link === path.join(installed, procedures, name)).length, 1, name);
+  }
 });
 
 test('a longer profile with automatic records and changes since the architecture checkpoint fits every startup', t => {
@@ -123,14 +124,13 @@ test('a longer profile with automatic records and changes since the architecture
   }
 });
 
-for (const [scenario, selections, extra] of [
-  ['undecided', [], []],
-  ['defer roles on mixed work', ['refactoring', 'bug-fix', '--defer-roles'], ['--coupled']],
-  ['mixed', ['feature', 'bug-fix', 'feature', 'tailored'], []],
-  ['large and coupled', ['feature'], ['--large', '--coupled']],
+for (const [scenario, selections] of [
+  ['undecided', []],
+  ['defer roles on mixed work', ['refactoring', 'bug-fix', '--defer-roles']],
+  ['mixed', ['feature', 'bug-fix', 'feature', 'tailored']],
 ]) {
   test('route delivers all shared decisions and only selected bodies once: ' + scenario, () => {
-    const result = output(guide, ['route', ...selections, ...extra]);
+    const result = output(guide, ['route', ...selections]);
     const files = routedSources(result, root).map(source => source.file);
     assert.equal(files.length, new Set(files).size, 'one copy per routed file');
     const prose = text => text.replace(/\]\([^)]+\)/g, ']').replace(/\s+/g, ' ').trim();
@@ -143,8 +143,7 @@ for (const [scenario, selections, extra] of [
       const body = read(procedures + 'playbooks/' + type + '.md');
       assert.equal(occurrences(result, body), Number(selections.includes(type)), type);
     }
-    const scale = read(procedures + 'large-change.md');
-    assert.equal(occurrences(result, scale), Number(extra.length > 0), 'scale overlay');
+    assert.ok(!files.includes(path.join(root, procedures, 'large-change.md')), 'intermediate verification stays linked');
     const code = read('references/implementation/references/code.md');
     assert.equal(occurrences(result, code), Number(selections.some(type => playbooks.includes(type))), 'shared quality guidance');
   });
@@ -185,7 +184,7 @@ test('workflow sources, execution guide and routed links resolve to existing fil
     for (const [, target] of body.matchAll(/<plugin-root>\/([\w.\/-]+\.(?:md|js))/g)) check(source, path.join(root, target));
     for (const [, target] of body.matchAll(/`(references\/[^\s`]+\.md)`/g)) check(source, target);
   }
-  for (const args of [[], [...playbooks, '--coupled']]) {
+  for (const args of [[], playbooks]) {
     for (const { file, links } of routedSources(output(guide, ['route', ...args]), root)) {
       assert.ok(path.isAbsolute(file), file);
       for (const target of links) {

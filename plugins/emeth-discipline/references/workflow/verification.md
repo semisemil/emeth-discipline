@@ -10,6 +10,7 @@ For test authoring, add tests through the project's existing test interfaces and
 Keep test execution, test authoring and product fixes within the requested scope. Use the calling skill's implementation procedure for requested product fixes.
 
 Check the real target and resulting effects through the relevant public path.
+For hands-on verification where individual checks leave material user-flow risks, use a [runbook](runbook.md).
 When discoverability matters, start at the normal entry point with only the goal and guidance users receive.
 Report the checks performed, their results and material coverage limits, including checks that could not run.
 Retain the requested proof artifacts.

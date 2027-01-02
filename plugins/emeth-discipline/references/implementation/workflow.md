@@ -23,6 +23,7 @@ Add [intermediate verification](references/large-change.md) for large or tightly
 Before implementation, set invariants. For required methods or structure, choose separate checks that expose violations even when behavior matches. Test competing interpretations on the smallest case where predictions differ.
 For each affected subject independently decide which rules apply. Derive expected outcomes from contract even if code and new tests agree.
 If integration is riskiest, first test the smallest real end-to-end path.
+Use a [runbook](../workflow/runbook.md) when passing checks could still miss material user-flow failures.
 Batch independent reads; keep dependent decisions in order. Reuse valid evidence and status; prefer completion notices to polling.
 Reuse proven shell and file-edit methods; adapt failed ones before retrying.
 Apply local patterns. Settle shared boundaries before dependent edits. Decide each question separately:
